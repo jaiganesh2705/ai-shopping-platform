@@ -1,0 +1,36 @@
+# docker-compose — Local development
+# Usage: docker-compose up --build
+#
+# Versioning:
+#   image tags follow  <service>:v<major>.<minor>.<patch>
+#   Update image tag when you release a new version to JFrog
+
+version: "3.9"
+
+services:
+
+  user-service:
+    build:
+      context: ./backend/user-service
+      dockerfile: Dockerfile
+    image: user-service:v1.0.0
+    container_name: user-service
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/user-service/.env
+    volumes:
+      - ./backend/user-service:/app
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ai-shopping-frontend:v1.0.0
+    container_name: frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - user-service
+    restart: unless-stopped
