@@ -67,3 +67,46 @@ project-root/
 ## ✅ Status
 
 POC in progress 🚀
+
+---
+
+## 🐳 Day 6-7: Docker Build & Push to JFrog
+
+### Prerequisites on Ubuntu VM
+- Docker installed (`docker --version`)
+- Git installed & repo cloned
+- JFrog Artifactory access configured
+
+### Steps
+
+**1. Push code from Windows (develop branch):**
+```bash
+git push origin develop
+```
+
+**2. SSH into Ubuntu VM and pull latest:**
+```bash
+git pull origin develop
+```
+
+**3. Build Docker image:**
+```bash
+docker build -t user-service:v1.0.0 ./backend/user-service
+```
+
+**4. Tag for JFrog:**
+```bash
+docker tag user-service:v1.0.0 <jfrog-url>/docker-local/user-service:v1.0.0
+```
+
+**5. Login to JFrog:**
+```bash
+docker login <jfrog-url>
+```
+
+**6. Push image:**
+```bash
+docker push <jfrog-url>/docker-local/user-service:v1.0.0
+```
+
+> Started: June 4, 2026 — 10:30 AM

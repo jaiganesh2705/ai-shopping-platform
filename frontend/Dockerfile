@@ -1,18 +1,8 @@
 # syntax=docker/dockerfile:1
-FROM node:20-alpine AS builder
-
-WORKDIR /app
-COPY package.json .
-RUN npm install
-COPY . .
-RUN npm run build
-
-FROM nginx:alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
-
+FROM infyartifactory.jfrog.io/rai-jp/nginx:alpine
+COPY dist/ /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN chmod -R a+rX /usr/share/nginx/html
 EXPOSE 80
-
-# Version label — update on each release
 LABEL version="1.0.0" service="frontend"
-
 CMD ["nginx", "-g", "daemon off;"]

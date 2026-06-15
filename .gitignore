@@ -34,3 +34,10 @@ frontend/build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated presentation / documentation artifacts (not source)
+docs/*.html
+docs/*.pptx
+docs/*.pdf
+docs/.$*.dtmp
+docs/.$*.bkp

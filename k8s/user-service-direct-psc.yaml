@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: user-service-db
+type: Opaque
+stringData:
+  # Direct PSC connection — no proxy sidecar needed
+  # ECOMMERCEPOC must be UPPERCASE (case-sensitive)
+  # sslmode=require is mandatory
+  # Keep credentials out of Git; set real values during deployment.
+  database_url: "postgresql://ECOMMERCEPOC:<DB_PASSWORD_URLENCODED>@<PSC_ENDPOINT_IP>:5432/<DB_NAME>?sslmode=require"
+  jwt_secret: "<JWT_SECRET_KEY>"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  labels:
+    app: user-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: user-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/user-service:v1.0.0
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-db
+                  key: database_url
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-db
+                  key: jwt_secret
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  labels:
+    app: user-service
+spec:
+  selector:
+    app: user-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP

@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  labels:
+    app: user-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        # ----- Main app container -----
+        - name: user-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/user-service:v1.1.0
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-db
+                  key: database_url
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-db
+                  key: jwt_secret
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+
+        # ----- Cloud SQL Auth Proxy sidecar -----
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.0
+          args:
+            - "--psc"
+            - "--port=5432"
+            - "--credentials-file=/secrets/sa-key.json"
+            - "pcs-gcp-cr-10055-prj-infy-hck:asia-south1:cs-pcs-gcp-cr-10055-postgresql-pcs-10055-postgresql"
+          securityContext:
+            runAsNonRoot: true
+          volumeMounts:
+            - name: sa-key
+              mountPath: /secrets
+              readOnly: true
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+
+      volumes:
+        - name: sa-key
+          secret:
+            secretName: cloud-sql-sa-key
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  labels:
+    app: user-service
+spec:
+  selector:
+    app: user-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
