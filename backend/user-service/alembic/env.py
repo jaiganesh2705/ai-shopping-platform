@@ -26,6 +26,11 @@ if config.config_file_name is not None:
 database_url = os.getenv("DATABASE_URL")
 if database_url:
     config.set_main_option("sqlalchemy.url", database_url)
+elif os.getenv("KUBERNETES_SERVICE_HOST"):
+    raise RuntimeError(
+        "DATABASE_URL is required for migrations in Kubernetes. "
+        "Refusing to use the sqlite fallback from alembic.ini."
+    )
 
 target_metadata = Base.metadata
 
