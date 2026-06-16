@@ -42,8 +42,8 @@ def upgrade() -> None:
             sa.Column("email", sa.String(length=150), nullable=False),
             sa.Column("password", sa.String(length=255), nullable=False),
             sa.Column("phone", sa.String(length=20), nullable=True),
-            sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.text("1")),
-            sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.text("true")),
+            sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.text("false")),
             sa.Column("last_login_at", sa.DateTime(timezone=True), nullable=True),
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
             sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
@@ -55,7 +55,7 @@ def upgrade() -> None:
         if not _has_column("users", "is_verified"):
             op.add_column(
                 "users",
-                sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+                sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.text("false")),
             )
         if not _has_column("users", "last_login_at"):
             op.add_column("users", sa.Column("last_login_at", sa.DateTime(timezone=True), nullable=True))
@@ -78,7 +78,7 @@ def upgrade() -> None:
         sa.Column("state", sa.String(length=100), nullable=True),
         sa.Column("postal_code", sa.String(length=20), nullable=False),
         sa.Column("country", sa.String(length=100), nullable=False),
-        sa.Column("is_default", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        sa.Column("is_default", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
@@ -97,7 +97,7 @@ def upgrade() -> None:
         sa.Column("user_agent", sa.String(length=500), nullable=True),
         sa.Column("device_type", sa.String(length=50), nullable=True),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("is_revoked", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        sa.Column("is_revoked", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
