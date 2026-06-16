@@ -25,7 +25,9 @@ if config.config_file_name is not None:
 # Allow DATABASE_URL to drive migrations in any environment.
 database_url = os.getenv("DATABASE_URL")
 if database_url:
-    config.set_main_option("sqlalchemy.url", database_url)
+    # configparser uses % as interpolation marker, so escape all % chars in the URL.
+    # This handles URL-encoded passwords like Test%40Password (where %40 = @).
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 elif os.getenv("KUBERNETES_SERVICE_HOST"):
     raise RuntimeError(
         "DATABASE_URL is required for migrations in Kubernetes. "
