@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: product-service-db-migrate-table-design
+  labels:
+    app: product-service
+    job: db-migration
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: product-service
+        job: db-migration
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: migrate
+          # Replace tag with the exact pushed image, e.g. product-service-v1.0.0
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:product-service-REPLACE_ME
+          command: ["/bin/sh", "-c"]
+          args:
+            - alembic -c alembic.ini upgrade head
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: product-service-db
+                  key: database_url
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"

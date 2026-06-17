@@ -1,0 +1,7 @@
+# Database and migrations
+sqlalchemy==2.0.36
+alembic==1.13.3
+psycopg2-binary==2.9.9
+
+# Environment
+python-dotenv==1.0.1
