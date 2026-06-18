@@ -9,6 +9,20 @@ version: "3.9"
 
 services:
 
+  product-service:
+    build:
+      context: ./backend/product-service
+      dockerfile: Dockerfile
+    image: product-service:v1.0.0
+    container_name: product-service
+    ports:
+      - "8001:8000"
+    env_file:
+      - ./backend/product-service/.env.example
+    volumes:
+      - ./backend/product-service:/app
+    restart: unless-stopped
+
   user-service:
     build:
       context: ./backend/user-service
@@ -32,5 +46,6 @@ services:
     ports:
       - "80:80"
     depends_on:
+      - product-service
       - user-service
     restart: unless-stopped

@@ -1,0 +1,23 @@
+﻿<mxfile host="app.diagrams.net">
+  <diagram name="Cloud SQL Architecture">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0" /><mxCell id="1" parent="0" />
+        <mxCell id="2" value="AI Shopping Platform — Cloud SQL Architecture" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=16;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="200" y="30" width="750" height="40" as="geometry" /></mxCell>
+        <mxCell id="3" value="GKE Cluster" style="rounded=1;whiteSpace=wrap;fillColor=#E1F5FE;strokeColor=#00BCD4;fontSize=13;fontStyle=1;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="80" y="100" width="620" height="400" as="geometry" /></mxCell>
+        <mxCell id="4" value="Pod" style="rounded=1;whiteSpace=wrap;fillColor=#E8EAF6;strokeColor=#3F51B5;fontSize=12;fontStyle=1;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="130" y="170" width="510" height="280" as="geometry" /></mxCell>
+        <mxCell id="5" value="&lt;b&gt;Container 1&lt;/b&gt;&lt;br/&gt;user-service&lt;br/&gt;&lt;br/&gt;FastAPI | port: 8000&lt;br/&gt;&lt;br/&gt;IMAGE:&lt;br/&gt;infyartifactory.jfrog.io/docker-local/&lt;br/&gt;ai-shopping-platform/user-service:v1.0.0" style="rounded=1;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1"><mxGeometry x="160" y="220" width="200" height="180" as="geometry" /></mxCell>
+        <mxCell id="6" value="&lt;b&gt;Container 2 (Sidecar)&lt;/b&gt;&lt;br/&gt;cloud-sql-proxy&lt;br/&gt;&lt;br/&gt;Google Auth Proxy&lt;br/&gt;port: 5432&lt;br/&gt;&lt;br/&gt;IMAGE:&lt;br/&gt;gcr.io/cloud-sql-connectors/&lt;br/&gt;cloud-sql-proxy:2.11.0" style="rounded=1;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1"><mxGeometry x="420" y="220" width="200" height="180" as="geometry" /></mxCell>
+        <mxCell id="7" value="Shared Pod Network (127.0.0.1)" style="text;html=1;fillColor=#FFF9C4;strokeColor=#d6b656;align=center;fontSize=10;fontStyle=2;rounded=1;" vertex="1" parent="1"><mxGeometry x="195" y="415" width="390" height="25" as="geometry" /></mxCell>
+        <mxCell id="8" value="DATABASE_URL=postgresql://127.0.0.1:5432" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;fontSize=10;" edge="1" source="5" target="6" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="9" value="GCP Managed Services" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#EA6B00;fontSize=13;fontStyle=1;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="780" y="200" width="280" height="220" as="geometry" /></mxCell>
+        <mxCell id="10" value="&lt;b&gt;Cloud SQL&lt;/b&gt;&lt;br/&gt;PostgreSQL 15&lt;br/&gt;&lt;br/&gt;Instance: ai-shopping-db&lt;br/&gt;DB: shopping_platform&lt;br/&gt;User: shopping_user" style="rounded=1;html=1;fillColor=#FFE0B2;strokeColor=#EA6B00;fontSize=11;" vertex="1" parent="1"><mxGeometry x="830" y="250" width="180" height="130" as="geometry" /></mxCell>
+        <mxCell id="11" value="Secure IAM tunnel (TLS)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#82b366;strokeWidth=2;fontSize=10;" edge="1" source="6" target="10" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="12" value="&lt;b&gt;JFrog Artifactory&lt;/b&gt;&lt;br/&gt;docker-local/ai-shopping-platform/&lt;br/&gt;user-service:v1.0.0" style="rounded=1;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="560" width="250" height="90" as="geometry" /></mxCell>
+        <mxCell id="13" value="docker pull" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;dashed=1;fontSize=10;" edge="1" source="12" target="5" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="14" value="&lt;b&gt;Kubernetes Secret&lt;/b&gt;&lt;br/&gt;DATABASE_URL&lt;br/&gt;JFROG_TOKEN&lt;br/&gt;SECRET_KEY" style="rounded=1;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1"><mxGeometry x="830" y="430" width="180" height="90" as="geometry" /></mxCell>
+        <mxCell id="15" value="env vars injected" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;dashed=1;fontSize=10;" edge="1" source="14" target="5" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
