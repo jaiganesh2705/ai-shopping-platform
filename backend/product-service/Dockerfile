@@ -23,10 +23,11 @@ RUN pip install \
 
 COPY . .
 
+EXPOSE 8000
+
 # Version label — update on each release
 LABEL version="1.0.0" service="product-service"
 
-# Default: run migrations
-# For Kubernetes Job: alembic -c alembic.ini upgrade head
-# For future API: uvicorn app.main:app --host 0.0.0.0 --port 8000
-CMD ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+# Runtime: start Product API service
+# Migration is handled separately via Kubernetes Job manifest.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

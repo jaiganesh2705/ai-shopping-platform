@@ -1,0 +1,61 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Direct PSC Architecture">
+    <mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" pageWidth="1169" pageHeight="827">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" value="AI Shopping Platform — Final GKE Architecture (Direct PSC)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="200" y="30" width="750" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="3" value="GKE Autopilot Cluster&lt;br&gt;&lt;i&gt;ecommerce-poc-autopilot-opentofu&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;fillColor=#E1F5FE;strokeColor=#00BCD4;fontSize=13;fontStyle=1;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="80" y="100" width="620" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="&lt;b&gt;Pod: user-service-front&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;nginx + React UI&lt;br/&gt;port: 80&lt;br/&gt;&lt;br/&gt;IMAGE:&lt;br/&gt;.../frontend:v1.4.0" style="rounded=1;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="130" y="170" width="220" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="5" value="&lt;b&gt;Pod: user-service&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;FastAPI Backend&lt;br/&gt;port: 8000&lt;br/&gt;&lt;br/&gt;IMAGE:&lt;br/&gt;.../user-service:v1.0.0" style="rounded=1;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="430" y="170" width="220" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="6" value="&lt;b&gt;Service: user-service-front&lt;/b&gt;&lt;br/&gt;ClusterIP&lt;br/&gt;Exposes pod on port 80" style="rounded=1;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="130" y="340" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="7" value="&lt;b&gt;Service: user-service&lt;/b&gt;&lt;br/&gt;ClusterIP&lt;br/&gt;DNS: user-service:8000" style="rounded=1;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="430" y="340" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="8" value="proxy_pass http://user-service:8000" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6c8ebf;strokeWidth=2;fontSize=10;" edge="1" source="4" target="7" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="9" value="GCP Managed Services" style="rounded=1;whiteSpace=wrap;fillColor=#FFF3E0;strokeColor=#EA6B00;fontSize=13;fontStyle=1;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="780" y="170" width="280" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="10" value="&lt;b&gt;Cloud SQL for PostgreSQL 17&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;DB: ecommerceshopping-poc-dna&lt;br/&gt;Schema: ecommerceshoppingschema&lt;br/&gt;User: ECOMMERCEPOC" style="rounded=1;html=1;fillColor=#FFE0B2;strokeColor=#EA6B00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="830" y="220" width="180" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="11" value="Direct PSC Connection&lt;br/&gt;via Private IP: 100.96.9.216:5432&lt;br/&gt;(SSL Required)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#EA6B00;strokeWidth=2;fontSize=10;" edge="1" source="5" target="10" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="12" value="&lt;b&gt;JFrog Artifactory&lt;/b&gt;&lt;br/&gt;docker-local repo" style="rounded=1;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="80" y="580" width="250" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="13" value="docker pull" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;dashed=1;fontSize=10;" edge="1" source="12" target="4" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="205" y="580" as="sourcePoint" />
+            <mxPoint x="205" y="310" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="14" value="&lt;b&gt;Kubernetes Secrets&lt;/b&gt;&lt;br/&gt;&lt;br/&gt;&lt;b&gt;jfrog-secret:&lt;/b&gt; For pulling images&lt;br/&gt;&lt;b&gt;user-service-db:&lt;/b&gt; For DATABASE_URL" style="rounded=1;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="430" y="430" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="15" value="env vars injected" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#d6b656;dashed=1;fontSize=10;" edge="1" source="14" target="5" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="16" value="docker pull" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#b85450;dashed=1;fontSize=10;" edge="1" source="12" target="5" parent="1">
+            <mxGeometry relative="1" as="geometry">
+                <mxPoint x="205" y="580" as="sourcePoint"/>
+                <mxPoint x="540" y="310" as="targetPoint"/>
+            </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

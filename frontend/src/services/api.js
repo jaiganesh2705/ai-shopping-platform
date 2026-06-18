@@ -8,6 +8,12 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+// Product Service — proxied through Vite as /product-api
+const productApi = axios.create({
+  baseURL: '/product-api/api/v1',
+  headers: { 'Content-Type': 'application/json' },
+})
+
 // Attach JWT token to every request if available
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token')
@@ -18,5 +24,8 @@ api.interceptors.request.use((config) => {
 // User Service — v1
 export const registerUser = (data) => api.post('/users/register', data)
 export const loginUser = (data) => api.post('/users/login', data)
+
+// Product Service — v1
+export const getCategories = () => productApi.get('/categories')
 
 export default api

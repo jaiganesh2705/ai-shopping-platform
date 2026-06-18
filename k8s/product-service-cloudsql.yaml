@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: product-service-db
+type: Opaque
+stringData:
+  # Direct PSC connection — no proxy sidecar needed
+  # ECOMMERCEPOC must be UPPERCASE (case-sensitive)
+  # sslmode=require is mandatory
+  # Keep credentials out of Git; fill in real values on Ubuntu VM before kubectl apply.
+  database_url: "postgresql://ECOMMERCEPOC:<DB_PASSWORD_URLENCODED>@<PSC_ENDPOINT_IP>:5432/product_db?sslmode=require"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service
+  labels:
+    app: product-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product-service
+  template:
+    metadata:
+      labels:
+        app: product-service
+    spec:
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: product-service
+          # Replace REPLACE_ME with the exact pushed image tag, e.g. product-service-v1.0.0
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:product-service-REPLACE_ME
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: product-service-db
+                  key: database_url
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+  labels:
+    app: product-service
+spec:
+  selector:
+    app: product-service
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
