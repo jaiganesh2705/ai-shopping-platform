@@ -1,7 +1,3 @@
--- Migration: Enhance product_images for real-world ecommerce
--- File: backend/product-service/alembic/versions/20260618_0002_enhance_product_images.py
--- Status: Ready to run
-
 """Enhance product_images table with traceability and variant tracking
 
 Revision ID: 20260618_0002
