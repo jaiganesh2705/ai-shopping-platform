@@ -31,7 +31,7 @@ spec:
       containers:
         - name: product-service
           # Replace REPLACE_ME with the exact pushed image tag, e.g. product-service-v1.0.0
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:product-service-REPLACE_ME
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-94d28fa-fix2
           ports:
             - containerPort: 8000
           env:
