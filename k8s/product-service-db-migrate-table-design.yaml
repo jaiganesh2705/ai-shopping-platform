@@ -31,6 +31,16 @@ spec:
                 secretKeyRef:
                   name: product-service-db
                   key: database_url
+            - name: GCS_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: product-service-config
+                  key: gcs_public_base_url
+            - name: PRODUCT_IMAGE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: product-service-config
+                  key: product_image_base_url
           resources:
             requests:
               memory: "128Mi"
