@@ -155,10 +155,20 @@
   text-align: center;
 }
 
+.hm010-category-clickable {
+  cursor: pointer;
+}
+
+.hm010-category-clickable.is-active .hm010-category-icon {
+  outline: 3px solid #1f6d79;
+  outline-offset: 2px;
+}
+
 .hm010-category-icon {
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 16px;
+  object-fit: cover;
   background: radial-gradient(circle at 30% 30%, #fff, #cfcfcf 60%, #bbbbbb);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
@@ -212,7 +222,12 @@
   border-radius: 6px;
   width: 100%;
   aspect-ratio: 1 / 1;
+  object-fit: cover;
   background: linear-gradient(120deg, #9b6d3f, #f0d7be 40%, #b37f51);
+}
+
+.hm010-product-card-clickable {
+  cursor: pointer;
 }
 
 .hm010-product-name {
@@ -324,6 +339,231 @@
 .hm010-legal {
   margin-top: 24px;
   color: #555;
+}
+
+.hm010-loading {
+  font-size: 15px;
+  color: #464646;
+}
+
+.hm010-pagination-status {
+  margin-top: 10px;
+  color: #464646;
+  font-size: 14px;
+}
+
+.hm010-product-list-section {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 2px solid #dcdcdc;
+}
+
+.hm010-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  width: min(420px, 94vw);
+  background: #f7f7f7;
+  border-left: 1px solid #d7d7d7;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.15);
+  transform: translateX(100%);
+  transition: transform 220ms ease;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+}
+
+.hm010-drawer.is-open {
+  transform: translateX(0);
+}
+
+.hm010-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid #d7d7d7;
+}
+
+.hm010-drawer-head h3 {
+  margin: 0;
+}
+
+.hm010-drawer-close {
+  border: none;
+  background: #222;
+  color: #fff;
+  border-radius: 999px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.hm010-drawer-loading {
+  margin: 16px;
+}
+
+.hm010-drawer-body {
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.hm010-drawer-hero {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.hm010-drawer-price {
+  font-size: 26px;
+  font-weight: 800;
+  color: #df3d00;
+}
+
+.hm010-drawer-description {
+  color: #444;
+}
+
+.hm010-drawer-meta {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  color: #4f4f4f;
+  font-size: 14px;
+}
+
+.hm010-similar-wrap {
+  margin-top: 16px;
+}
+
+.hm010-similar-wrap h5 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.hm010-similar-empty {
+  color: #666;
+}
+
+.hm010-similar-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hm010-similar-item {
+  border: 1px solid #c8c8c8;
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hm010-similar-item img {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.hm010-similar-item span {
+  font-size: 13px;
+  color: #333;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ===== MODAL OVERLAY ===== */
+
+.hm010-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  z-index: 999;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
+}
+
+.hm010-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  z-index: 1000;
+  overflow-y: auto;
+  transform: translateY(100%);
+  transition: transform 0.3s ease-in-out;
+  display: flex;
+  flex-direction: column;
+}
+
+.hm010-modal.is-open {
+  transform: translateY(0);
+}
+
+.hm010-modal.is-open ~ .hm010-modal-overlay {
+    opacity: 1;
+    visibility: visible;
+}
+
+.hm010-modal-close {
+  position: sticky;
+  top: 12px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: #fff;
+  border-radius: 50%;
+  font-size: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  align-self: flex-end;
+  margin-bottom: -40px;
+  margin-top: 12px;
+  margin-right: 0;
+}
+
+.hm010-modal-close:hover {
+  background: #f0f0f0;
+}
+
+.hm010-modal-content {
+  flex: 1;
+  padding: 0;
+}
+
+.hm010-modal-products {
+  padding: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.hm010-modal-categories {
+  padding: 20px;
+  border-top: 2px solid #dcdcdc;
+  background: #f8f8f8;
+}
+
+.hm010-similar-item span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
 }
 
 @media (max-width: 1200px) {
