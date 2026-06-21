@@ -10,6 +10,17 @@ stringData:
   # Keep credentials out of Git; fill in real values on Ubuntu VM before kubectl apply.
   database_url: "postgresql://ECOMMERCEPOC:<DB_PASSWORD_URLENCODED>@<PSC_ENDPOINT_IP>:5432/product_db?sslmode=require"
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: product-service-config
+data:
+  # Public base URL used to convert gs://bucket/object to browser-ready URLs.
+  gcs_public_base_url: "https://storage.googleapis.com"
+  # Set this to your shared bucket base path for relative image URLs.
+  # Example: https://storage.googleapis.com/<your-shared-bucket>
+  product_image_base_url: "https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets"
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,7 +42,7 @@ spec:
       containers:
         - name: product-service
           # Replace REPLACE_ME with the exact pushed image tag, e.g. product-service-v1.0.0
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-94d28fa-fix2
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-94d28fa-fix3
           ports:
             - containerPort: 8000
           env:
@@ -40,6 +51,16 @@ spec:
                 secretKeyRef:
                   name: product-service-db
                   key: database_url
+            - name: GCS_PUBLIC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: product-service-config
+                  key: gcs_public_base_url
+            - name: PRODUCT_IMAGE_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: product-service-config
+                  key: product_image_base_url
           resources:
             requests:
               memory: "128Mi"

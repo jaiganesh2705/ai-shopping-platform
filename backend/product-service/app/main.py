@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base
 from app.routes.categories_routes import router as categories_router
+from app.routes.products_routes import router as products_router
 
 # NOTE: Schema is managed by Alembic migrations (k8s Job).
 # Do NOT call Base.metadata.create_all() here — it forces a DB connection
@@ -25,6 +26,7 @@ app.add_middleware(
 )
 
 app.include_router(categories_router)
+app.include_router(products_router)
 
 
 @app.get("/")

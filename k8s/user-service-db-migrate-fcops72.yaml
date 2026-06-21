@@ -1,0 +1,39 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: user-service-db-migrate-fcops72
+  labels:
+    app: user-service
+    job: db-migration
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: user-service
+        job: db-migration
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: migrate
+          # Replace tag with the exact pushed image, e.g. dev-fcops72-7bbde11
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops72-REPLACE_ME
+          command: ["/bin/sh", "-c"]
+          args:
+            - alembic -c alembic.ini upgrade head
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: user-service-db
+                  key: database_url
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"

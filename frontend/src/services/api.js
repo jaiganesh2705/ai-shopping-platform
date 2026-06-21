@@ -28,4 +28,15 @@ export const loginUser = (data) => api.post('/users/login', data)
 // Product Service — v1
 export const getCategories = () => productApi.get('/categories')
 
+export const getProducts = ({ categorySlug, limit = 20, offset = 0 } = {}) =>
+  productApi.get('/products', {
+    params: {
+      category_slug: categorySlug || undefined,
+      limit,
+      offset,
+    },
+  })
+
+export const getProductDetail = (productId) => productApi.get(`/products/${productId}`)
+
 export default api
