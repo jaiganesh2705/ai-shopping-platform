@@ -41,3 +41,7 @@ docs/*.pptx
 docs/*.pdf
 docs/.$*.dtmp
 docs/.$*.bkp
+
+# Large/generated assets
+data/
+docs/Screens/
