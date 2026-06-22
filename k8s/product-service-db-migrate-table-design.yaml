@@ -20,7 +20,7 @@ spec:
       containers:
         - name: migrate
           # Replace REPLACE_ME with the exact pushed image tag, e.g. product-service-v1.0.0
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-94d28fa-fix3
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-5e0afc4
           command: ["/bin/sh", "-c"]
           args:
             # Run both migrations in sequence: initial schema + image enhancements

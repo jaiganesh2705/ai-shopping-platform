@@ -1,10 +1,9 @@
-import os
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.gcs_image_urls import resolve_image_url
 from app.models import Category, Product, ProductImage, RelatedProduct
 from app.schemas import (
     ProductDetailResponse,
@@ -15,33 +14,6 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1/products", tags=["Products v1"])
-
-GCS_PUBLIC_BASE_URL = os.getenv("GCS_PUBLIC_BASE_URL", "https://storage.googleapis.com")
-IMAGE_RELATIVE_BASE_URL = os.getenv(
-    "PRODUCT_IMAGE_BASE_URL",
-    "https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets",
-)
-
-
-def _normalize_image_url(raw_url: str | None) -> str | None:
-    if not raw_url:
-        return raw_url
-
-    if raw_url.startswith("http://") or raw_url.startswith("https://"):
-        return raw_url
-
-    if raw_url.startswith("gs://"):
-        bucket_path = raw_url[5:]
-        if "/" in bucket_path:
-            bucket, object_path = bucket_path.split("/", 1)
-        else:
-            bucket, object_path = bucket_path, ""
-        if object_path:
-            return f"{GCS_PUBLIC_BASE_URL.rstrip('/')}/{bucket}/{object_path.lstrip('/')}"
-        return f"{GCS_PUBLIC_BASE_URL.rstrip('/')}/{bucket}"
-
-    normalized_path = raw_url.lstrip("/")
-    return f"{IMAGE_RELATIVE_BASE_URL.rstrip('/')}/{normalized_path}"
 
 
 def _build_category_filter_ids(db: Session, category_slug: str) -> list[int]:
@@ -77,7 +49,7 @@ def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[
     image_map: dict[int, str] = {}
     for image in primary_images:
         if image.product_id not in image_map:
-            image_map[image.product_id] = _normalize_image_url(image.image_url)
+            image_map[image.product_id] = resolve_image_url(image.image_url)
 
     missing = [pid for pid in product_ids if pid not in image_map]
     if missing:
@@ -89,7 +61,7 @@ def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[
         )
         for image in fallback_images:
             if image.product_id not in image_map:
-                image_map[image.product_id] = _normalize_image_url(image.image_url)
+                image_map[image.product_id] = resolve_image_url(image.image_url)
 
     return image_map
 
@@ -178,7 +150,7 @@ def get_product_detail(product_id: int, db: Session = Depends(get_db)):
     image_items = [
         ProductImageResponse(
             id=image.id,
-            image_url=_normalize_image_url(image.image_url),
+            image_url=resolve_image_url(image.image_url),
             alt_text=image.alt_text,
             is_primary=image.is_primary,
         )

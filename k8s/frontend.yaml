@@ -18,7 +18,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:frontend-v1.0.1
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-16f0d55
           ports:
             - containerPort: 80
           resources:

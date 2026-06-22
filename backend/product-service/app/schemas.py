@@ -5,12 +5,14 @@ class CategoryNode(BaseModel):
     id: int
     name: str
     slug: str
+    thumbnail_url: str | None = None
 
 
 class CategoryItem(BaseModel):
     id: int
     name: str
     slug: str
+    thumbnail_url: str | None = None
     sub_categories: list[CategoryNode]
 
 

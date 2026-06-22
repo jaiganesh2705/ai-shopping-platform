@@ -372,10 +372,12 @@
   z-index: 1200;
   display: flex;
   flex-direction: column;
+  pointer-events: none;
 }
 
 .hm010-drawer.is-open {
   transform: translateX(0);
+  pointer-events: auto;
 }
 
 .hm010-drawer-head {
@@ -488,9 +490,9 @@
   bottom: 0;
   background: rgba(0, 0, 0, 0.3);
   z-index: 999;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
 }
 
 .hm010-modal {
@@ -506,15 +508,12 @@
   transition: transform 0.3s ease-in-out;
   display: flex;
   flex-direction: column;
+  pointer-events: none;
 }
 
 .hm010-modal.is-open {
   transform: translateY(0);
-}
-
-.hm010-modal.is-open ~ .hm010-modal-overlay {
-    opacity: 1;
-    visibility: visible;
+  pointer-events: auto;
 }
 
 .hm010-modal-close {

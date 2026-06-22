@@ -20,7 +20,7 @@ spec:
       containers:
         - name: migrate
           # Replace tag with the exact pushed image, e.g. dev-fcops72-7bbde11
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops72-REPLACE_ME
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-16f0d55
           command: ["/bin/sh", "-c"]
           args:
             - alembic -c alembic.ini upgrade head
