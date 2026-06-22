@@ -1,13 +1,10 @@
-import os
-
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.gcs_image_urls import resolve_image_url
 from app.models import Category, Product, ProductImage
 from app.schemas import CategoriesResponse, CategoryItem, CategoryNode
-
-GCS_PUBLIC_BASE_URL = os.getenv("GCS_PUBLIC_BASE_URL", "https://storage.googleapis.com")
 
 router = APIRouter(prefix="/api/v1/categories", tags=["Categories v1"])
 
@@ -27,7 +24,7 @@ def _get_category_thumbnail_url(db: Session, category_id: int) -> str | None:
     )
     if not image_row:
         return None
-    return image_row.image_url
+    return resolve_image_url(image_row.image_url)
 
 
 @router.get("", response_model=CategoriesResponse)
