@@ -1,11 +1,33 @@
+import os
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Category
+from app.models import Category, Product, ProductImage
 from app.schemas import CategoriesResponse, CategoryItem, CategoryNode
 
+GCS_PUBLIC_BASE_URL = os.getenv("GCS_PUBLIC_BASE_URL", "https://storage.googleapis.com")
+
 router = APIRouter(prefix="/api/v1/categories", tags=["Categories v1"])
+
+
+def _get_category_thumbnail_url(db: Session, category_id: int) -> str | None:
+    """Get first product primary image URL for a category (no schema change required)."""
+    image_row = (
+        db.query(ProductImage)
+        .join(Product, ProductImage.product_id == Product.id)
+        .filter(
+            Product.category_id == category_id,
+            Product.is_active.is_(True),
+            ProductImage.is_primary.is_(True),
+        )
+        .order_by(ProductImage.display_order.asc(), ProductImage.id.asc())
+        .first()
+    )
+    if not image_row:
+        return None
+    return image_row.image_url
 
 
 @router.get("", response_model=CategoriesResponse)
@@ -29,8 +51,9 @@ def list_categories(db: Session = Depends(get_db)):
         )
 
         for child in children:
+            thumbnail_url = _get_category_thumbnail_url(db, child.id)
             children_by_parent.setdefault(child.parent_id, []).append(
-                CategoryNode(id=child.id, name=child.name, slug=child.slug)
+                CategoryNode(id=child.id, name=child.name, slug=child.slug, thumbnail_url=thumbnail_url)
             )
 
     items = [
@@ -38,6 +61,7 @@ def list_categories(db: Session = Depends(get_db)):
             id=parent.id,
             name=parent.name,
             slug=parent.slug,
+            thumbnail_url=_get_category_thumbnail_url(db, parent.id),
             sub_categories=children_by_parent.get(parent.id, []),
         )
         for parent in parents

@@ -26,7 +26,7 @@ const inlineCategoryFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w
 const inlineProductFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><rect width='100%' height='100%' fill='%23f2f2f2'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23808080' font-size='28' font-family='Arial'>No Image</text></svg>"
 
 function getCategoryThumb(category) {
-  return fallbackImageBySlug[category.slug] || inlineCategoryFallback
+  return category.thumbnail_url || fallbackImageBySlug[category.slug] || inlineCategoryFallback
 }
 
 function currencyFormat(value, currency = 'INR') {
@@ -379,7 +379,7 @@ export default function Home({ onLogout, onOpenAuth }) {
                 className="hm010-category-card hm010-category-clickable"
                 onClick={() => handleCategoryClick(category)}
               >
-                <img className="hm010-category-icon" src={getCategoryThumb(category)} alt={category.title} loading="lazy" />
+                <img className="hm010-category-icon" src={getCategoryThumb(category, categoryThumbBySlug)} alt={category.title} loading="lazy" />
                 <p>{category.title}</p>
                 {category.parentName && <small>{category.parentName}</small>}
               </article>
