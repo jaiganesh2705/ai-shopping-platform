@@ -78,7 +78,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: migrate
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed2
           command: ["/bin/sh", "-c"]
           args:
             - alembic -c alembic.ini upgrade head
@@ -172,7 +172,7 @@ spec:
       serviceAccountName: product-service-ksa
       containers:
         - name: product-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed2
           ports:
             - containerPort: 8000
               name: http
@@ -375,7 +375,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed2
           ports:
             - containerPort: 80
               name: http
