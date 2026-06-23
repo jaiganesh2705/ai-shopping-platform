@@ -44,6 +44,10 @@ function ProductCard({ product, onSelect }) {
       <img
         className="hm010-product-image"
         src={product.primary_image_url || inlineProductFallback}
+        onError={(e) => {
+          e.currentTarget.onerror = null
+          e.currentTarget.src = inlineProductFallback
+        }}
         alt={product.title}
         loading="lazy"
       />
@@ -73,6 +77,10 @@ function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar }) {
           <img
             className="hm010-drawer-hero"
             src={product.images?.[0]?.image_url || product.primary_image_url || inlineProductFallback}
+            onError={(e) => {
+              e.currentTarget.onerror = null
+              e.currentTarget.src = inlineProductFallback
+            }}
             alt={product.title}
           />
 
@@ -101,6 +109,10 @@ function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar }) {
                 >
                   <img
                     src={item.image_url || inlineProductFallback}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null
+                      e.currentTarget.src = inlineProductFallback
+                    }}
                     alt={item.title}
                     loading="lazy"
                   />
@@ -215,7 +227,16 @@ function ProductListModal({ isOpen, selectedCategory, categories, onClose, onSel
                     className={`hm010-category-card hm010-category-clickable ${selectedCategory?.key === category.key ? 'is-active' : ''}`}
                     onClick={() => handleCategoryClick(category)}
                   >
-                    <img className="hm010-category-icon" src={getCategoryThumb(category)} alt={category.title} loading="lazy" />
+                    <img
+                      className="hm010-category-icon"
+                      src={getCategoryThumb(category)}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null
+                        e.currentTarget.src = inlineCategoryFallback
+                      }}
+                      alt={category.title}
+                      loading="lazy"
+                    />
                     <p>{category.title}</p>
                     {category.parentName && <small>{category.parentName}</small>}
                   </article>
@@ -379,7 +400,16 @@ export default function Home({ onLogout, onOpenAuth }) {
                 className="hm010-category-card hm010-category-clickable"
                 onClick={() => handleCategoryClick(category)}
               >
-                <img className="hm010-category-icon" src={getCategoryThumb(category, categoryThumbBySlug)} alt={category.title} loading="lazy" />
+                <img
+                  className="hm010-category-icon"
+                  src={getCategoryThumb(category)}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null
+                    e.currentTarget.src = inlineCategoryFallback
+                  }}
+                  alt={category.title}
+                  loading="lazy"
+                />
                 <p>{category.title}</p>
                 {category.parentName && <small>{category.parentName}</small>}
               </article>

@@ -25,7 +25,8 @@ _SIGN_CACHE: dict[tuple[str, str], tuple[str, float]] = {}
 def _get_storage_client() -> storage.Client:
     global _STORAGE_CLIENT
     if _STORAGE_CLIENT is None:
-        _STORAGE_CLIENT = storage.Client()
+        project = os.getenv("GOOGLE_CLOUD_PROJECT") or os.getenv("GCLOUD_PROJECT") or os.getenv("GCP_PROJECT")
+        _STORAGE_CLIENT = storage.Client(project=project) if project else storage.Client()
     return _STORAGE_CLIENT
 
 
