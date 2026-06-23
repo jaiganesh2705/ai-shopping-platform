@@ -53,15 +53,23 @@ def list_categories(db: Session = Depends(get_db)):
                 CategoryNode(id=child.id, name=child.name, slug=child.slug, thumbnail_url=thumbnail_url)
             )
 
-    items = [
-        CategoryItem(
-            id=parent.id,
-            name=parent.name,
-            slug=parent.slug,
-            thumbnail_url=_get_category_thumbnail_url(db, parent.id),
-            sub_categories=children_by_parent.get(parent.id, []),
-        )
-        for parent in parents
-    ]
+    items = []
+    for parent in parents:
+        parent_thumb = _get_category_thumbnail_url(db, parent.id)
+        parent_children = children_by_parent.get(parent.id, [])
+        
+        # Include parent if it has thumbnail OR has children with thumbnails
+        has_content = parent_thumb is not None or any(child.thumbnail_url for child in parent_children)
+        
+        if has_content:
+            items.append(
+                CategoryItem(
+                    id=parent.id,
+                    name=parent.name,
+                    slug=parent.slug,
+                    thumbnail_url=parent_thumb,
+                    sub_categories=parent_children,
+                )
+            )
 
     return CategoriesResponse(items=items)

@@ -327,6 +327,7 @@ export default function Home({ onLogout, onOpenAuth }) {
           title: parent.name,
           parentName: parent.name,
           slug: parent.slug,
+          thumbnail_url: parent.thumbnail_url || null,
         }]
       }
 
@@ -335,6 +336,7 @@ export default function Home({ onLogout, onOpenAuth }) {
         title: child.name,
         parentName: parent.name,
         slug: child.slug,
+        thumbnail_url: child.thumbnail_url || null,
       }))
     })
   }, [categoryItems])
