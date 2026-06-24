@@ -134,6 +134,12 @@
   height: 6px;
   border-radius: 999px;
   background: #606060;
+  cursor: pointer;
+}
+
+.hm010-dots span.is-active {
+  width: 18px;
+  background: #202020;
 }
 
 .hm010-section {

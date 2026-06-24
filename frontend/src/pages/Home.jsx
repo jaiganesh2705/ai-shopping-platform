@@ -25,6 +25,12 @@ const fallbackImageBySlug = {
 const inlineCategoryFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><rect width='100%' height='100%' fill='%23ececec'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23777777' font-size='24' font-family='Arial'>Category</text></svg>"
 const inlineProductFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><rect width='100%' height='100%' fill='%23f2f2f2'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23808080' font-size='28' font-family='Arial'>No Image</text></svg>"
 
+const heroSlides = [
+  'A sofa designed for your everyday comfort.',
+  'Smart furniture that fits your modern lifestyle.',
+  'Bring warmth home with timeless interior pieces.',
+]
+
 function getCategoryThumb(category) {
   return category.thumbnail_url || fallbackImageBySlug[category.slug] || inlineCategoryFallback
 }
@@ -254,6 +260,7 @@ export default function Home({ onLogout, onOpenAuth }) {
   const [categoryItems, setCategoryItems] = useState([])
   const [allProducts, setAllProducts] = useState([])
   const [homeProductsLoading, setHomeProductsLoading] = useState(true)
+  const [currentSlide, setCurrentSlide] = useState(0)
   const [showProductList, setShowProductList] = useState(false)
   const [selectedCategoryForModal, setSelectedCategoryForModal] = useState(null)
   const [selectedProduct, setSelectedProduct] = useState(null)
@@ -280,6 +287,15 @@ export default function Home({ onLogout, onOpenAuth }) {
     return () => {
       isMounted = false
     }
+  }, [])
+
+  // Auto-rotate hero carousel every 4 seconds.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
+    }, 4000)
+
+    return () => clearInterval(timer)
   }, [])
 
   // Load all products (for featured + recommended sections)
@@ -366,6 +382,14 @@ export default function Home({ onLogout, onOpenAuth }) {
   const featuredProducts = allProducts.filter((p) => p.is_featured).slice(0, 5)
   const recommendedProducts = allProducts.filter((p) => !p.is_featured).slice(0, 5)
 
+  const goToPrevSlide = () => {
+    setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
+  }
+
+  const goToNextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
+  }
+
   return (
     <div className="hm010-page">
       <header className="hm010-header">
@@ -392,6 +416,33 @@ export default function Home({ onLogout, onOpenAuth }) {
       </div>
 
       <main className="hm010-main">
+        <section className="hm010-section">
+          <div className="hm010-hero" aria-label="Home hero carousel">
+            <button type="button" className="hm010-nav-btn" onClick={goToPrevSlide} aria-label="Previous slide">&lt;</button>
+            <div className="hm010-hero-content">
+              <p>{heroSlides[currentSlide]}</p>
+            </div>
+            <button type="button" className="hm010-nav-btn" onClick={goToNextSlide} aria-label="Next slide">&gt;</button>
+          </div>
+          <div className="hm010-dots" aria-label="Carousel indicators">
+            {heroSlides.map((slideText, index) => (
+              <span
+                key={slideText}
+                role="button"
+                tabIndex={0}
+                aria-label={`Go to slide ${index + 1}`}
+                className={index === currentSlide ? 'is-active' : ''}
+                onClick={() => setCurrentSlide(index)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    setCurrentSlide(index)
+                  }
+                }}
+              />
+            ))}
+          </div>
+        </section>
+
         {/* SECTION 1: CATEGORIES */}
         <section className="hm010-section">
           <h2>Category</h2>
