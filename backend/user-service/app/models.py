@@ -10,10 +10,10 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)
-    email = Column(String(150), unique=True, index=True, nullable=False)
+    email = Column(String(150), unique=True, index=True, nullable=True)
     # Keep this column name to preserve compatibility with current login code.
     password = Column(String(255), nullable=False)
-    phone = Column(String(20), nullable=True)
+    phone = Column(String(20), unique=True, index=True, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     is_verified = Column(Boolean, default=False, nullable=False)
     last_login_at = Column(DateTime(timezone=True), nullable=True)
@@ -59,3 +59,16 @@ class UserAddress(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("User", back_populates="addresses")
+
+
+class UserOtp(Base):
+    __tablename__ = "user_otps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    identifier = Column(String(150), nullable=False, index=True)
+    otp_hash = Column(String(255), nullable=False)
+    purpose = Column(String(50), nullable=False, default="register")
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    is_used = Column(Boolean, default=False, nullable=False)
+    attempts = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
