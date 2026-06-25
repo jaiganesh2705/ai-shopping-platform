@@ -82,7 +82,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: migrate
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed3
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-fcops-pl-182-6d18bf4-fixed4
           command: ["/bin/sh", "-c"]
           args:
             - alembic -c alembic.ini upgrade head
@@ -133,7 +133,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: migrate
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed4
           command: ["/bin/sh", "-c"]
           args:
             - alembic -c alembic.ini upgrade head
@@ -176,7 +176,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: product-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed3
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-fcops-pl-182-6d18bf4-fixed4
           ports:
             - containerPort: 8000
               name: http
@@ -276,7 +276,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: user-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed4
           ports:
             - containerPort: 5000
               name: http
@@ -360,7 +360,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed3
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed4
           ports:
             - containerPort: 80
               name: http
