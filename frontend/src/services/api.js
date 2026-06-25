@@ -24,6 +24,17 @@ api.interceptors.request.use((config) => {
 // User Service — v1
 export const registerUser = (data) => api.post('/users/register', data)
 export const loginUser = (data) => api.post('/users/login', data)
+export const loginWithOtp = (data) => api.post('/users/login-otp', data)
+
+
+export const checkUserExists = (identifier) =>
+  api.post('/users/check', { identifier })
+
+export const sendOtp = (identifier) =>
+  api.post('/users/send-otp', { identifier })
+
+export const sendLoginOtp = (identifier) =>
+  api.post('/users/send-login-otp', { identifier })
 
 // Product Service — v1
 export const getCategories = () => productApi.get('/categories')
