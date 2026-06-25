@@ -56,7 +56,7 @@ metadata:
     component: database
 type: Opaque
 stringData:
-  database_url: "postgresql://fcops72:TestPassword2026@100.96.9.216:5432/user_db?sslmode=require"
+  database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/ecommerceshopping-poc-dna?sslmode=require"
   jwt_secret: "your-jwt-secret-key-here"
 
 ---
@@ -277,6 +277,8 @@ spec:
       containers:
         - name: user-service
           image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed4
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
           ports:
             - containerPort: 5000
               name: http
@@ -301,7 +303,7 @@ spec:
               cpu: "500m"
           livenessProbe:
             httpGet:
-              path: /health
+              path: /
               port: http
             initialDelaySeconds: 30
             periodSeconds: 10
@@ -309,7 +311,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /health
+              path: /
               port: http
             initialDelaySeconds: 5
             periodSeconds: 5
