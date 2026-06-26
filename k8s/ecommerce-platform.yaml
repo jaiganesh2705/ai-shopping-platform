@@ -29,6 +29,7 @@ stringData:
   database_url: "postgresql://ECOMMERCEPOC:<DB_PASSWORD_URLENCODED>@<PSC_ENDPOINT_IP>:5432/product_db?sslmode=require"
 
 ---
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: product-service-config
@@ -51,106 +52,108 @@ metadata:
     component: database
 type: Opaque
 stringData:
-  database_url: "postgresql://fcops72:<DB_PASSWORD_URLENCODED>@<PSC_ENDPOINT_IP>:5432/user_db?sslmode=require"
+  database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/ecommerceshopping-poc-dna?sslmode=require"
   jwt_secret: "<YOUR_JWT_SECRET_KEY>"
 
 ---
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: product-service-db-migrate-table-design
-  namespace: default
-  labels:
-    app: product-app
-    job: db-migration
-spec:
-  backoffLimit: 1
-  ttlSecondsAfterFinished: 3600
-  template:
-    metadata:
-      labels:
-        app: product-app
-        job: db-migration
-    spec:
-      restartPolicy: Never
-      imagePullSecrets:
-        - name: jfrog-secret
-      containers:
-        - name: migrate
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed3
-          command: ["/bin/sh", "-c"]
-          args:
-            - alembic -c alembic.ini upgrade head
-          env:
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: product-service-db
-                  key: database_url
-            - name: GCS_PUBLIC_BASE_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: product-service-config
-                  key: gcs_public_base_url
-            - name: PRODUCT_IMAGE_BASE_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: product-service-config
-                  key: product_image_base_url
-          resources:
-            requests:
-              memory: "128Mi"
-              cpu: "100m"
-            limits:
-              memory: "256Mi"
-              cpu: "500m"
 
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: user-service-db-migrate-fcops72
-  namespace: default
-  labels:
-    app: user-app
-    job: db-migration
-spec:
-  backoffLimit: 1
-  ttlSecondsAfterFinished: 3600
-  template:
-    metadata:
-      labels:
-        app: user-app
-        job: db-migration
-    spec:
-      restartPolicy: Never
-      imagePullSecrets:
-        - name: jfrog-secret
-      containers:
-        - name: migrate
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4
-          command: ["/bin/sh", "-c"]
-          args:
-            - alembic -c alembic.ini upgrade head
-          env:
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: user-service-db
-                  key: database_url
-          resources:
-            requests:
-              memory: "128Mi"
-              cpu: "100m"
-            limits:
-              memory: "256Mi"
-              cpu: "500m"
+
+# apiVersion: batch/v1
+# kind: Job
+# metadata:
+#   name: product-service-db-migrate-table-design
+#   namespace: default
+#   labels:
+#     app: product-app
+#     job: db-migration
+# spec:
+#   backoffLimit: 1
+#   ttlSecondsAfterFinished: 3600
+#   template:
+#     metadata:
+#       labels:
+#         app: product-app
+#         job: db-migration
+#     spec:
+#       restartPolicy: Never
+#       imagePullSecrets:
+#         - name: jfrog-secret
+#       containers:
+#         - name: migrate
+#           image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-fcops-pl-182-6d18bf4-fixed4
+#           command: ["/bin/sh", "-c"]
+#           args:
+#             - alembic -c alembic.ini upgrade head
+#           env:
+#             - name: DATABASE_URL
+#               valueFrom:
+#                 secretKeyRef:
+#                   name: product-service-db
+#                   key: database_url
+#             - name: GCS_PUBLIC_BASE_URL
+#               valueFrom:
+#                 configMapKeyRef:
+#                   name: product-service-config
+#                   key: gcs_public_base_url
+#             - name: PRODUCT_IMAGE_BASE_URL
+#               valueFrom:
+#                 configMapKeyRef:
+#                   name: product-service-config
+#                   key: product_image_base_url
+#           resources:
+#             requests:
+#               memory: "128Mi"
+#               cpu: "100m"
+#             limits:
+#               memory: "256Mi"
+#               cpu: "500m"
+
+# ---
+# apiVersion: batch/v1
+# kind: Job
+# metadata:
+#   name: user-service-db-migrate-fcops72
+#   namespace: default
+#   labels:
+#     app: user-app
+#     job: db-migration
+# spec:
+#   backoffLimit: 1
+#   ttlSecondsAfterFinished: 3600
+#   template:
+#     metadata:
+#       labels:
+#         app: user-app
+#         job: db-migration
+#     spec:
+#       restartPolicy: Never
+#       imagePullSecrets:
+#         - name: jfrog-secret
+#       containers:
+#         - name: migrate
+#           image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed4
+#           command: ["/bin/sh", "-c"]
+#           args:
+#             - alembic -c alembic.ini upgrade head
+#           env:
+#             - name: DATABASE_URL
+#               valueFrom:
+#                 secretKeyRef:
+#                   name: user-service-db
+#                   key: database_url
+#           resources:
+#             requests:
+#               memory: "128Mi"
+#               cpu: "100m"
+#             limits:
+#               memory: "256Mi"
+#               cpu: "500m"
 
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: product-service
+  name: product-app
   namespace: default
   labels:
     app: product-app
@@ -170,8 +173,10 @@ spec:
         - name: jfrog-secret
       serviceAccountName: backend-ksa
       containers:
-        - name: product-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed3
+        - name: product-app
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-fcops-pl-182-6d18bf4-fixed6
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "8080"]
           ports:
             - containerPort: 8080
               name: http
@@ -211,7 +216,7 @@ spec:
               cpu: "500m"
           livenessProbe:
             httpGet:
-              path: /health
+              path: /api/v1/categories/health
               port: http
             initialDelaySeconds: 30
             periodSeconds: 10
@@ -219,7 +224,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /health
+              path: /api/v1/categories/health
               port: http
             initialDelaySeconds: 5
             periodSeconds: 5
@@ -230,7 +235,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: product-service
+  name: product-app
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
@@ -250,7 +255,7 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: user-service
+  name: user-app
   namespace: default
   labels:
     app: user-app
@@ -270,8 +275,10 @@ spec:
         - name: jfrog-secret
       serviceAccountName: backend-ksa
       containers:
-        - name: user-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend:dev-fcops-pl-182-6d18bf4-fixed
+        - name: user-app
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed6
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
           ports:
             - containerPort: 5000
               name: http
@@ -296,7 +303,7 @@ spec:
               cpu: "500m"
           livenessProbe:
             httpGet:
-              path: /health
+              path: /
               port: http
             initialDelaySeconds: 30
             periodSeconds: 10
@@ -304,7 +311,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /health
+              path: /
               port: http
             initialDelaySeconds: 5
             periodSeconds: 5
@@ -314,7 +321,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: user-service
+  name: user-app
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
@@ -334,7 +341,7 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: user-service-front
+  name: frontend-app
   namespace: default
   labels:
     app: frontend-app
@@ -354,7 +361,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed3
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed6
           ports:
             - containerPort: 3000
               name: http
@@ -387,7 +394,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: user-service-front
+  name: frontend-app
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
