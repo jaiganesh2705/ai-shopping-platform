@@ -26,7 +26,7 @@ metadata:
   name: product-service-db
   namespace: default
   labels:
-    app: product-service
+    app: product-app
     component: database
 type: Opaque
 stringData:
@@ -39,7 +39,7 @@ metadata:
   name: product-service-config
   namespace: default
   labels:
-    app: product-service
+    app: product-app
     component: configuration
 data:
   gcs_public_base_url: "https://storage.googleapis.com"
@@ -66,7 +66,7 @@ metadata:
   name: product-service-db-migrate-table-design
   namespace: default
   labels:
-    app: product-service
+    app: product-app
     job: db-migration
 spec:
   backoffLimit: 1
@@ -74,7 +74,7 @@ spec:
   template:
     metadata:
       labels:
-        app: product-service
+        app: product-app
         job: db-migration
     spec:
       restartPolicy: Never
@@ -155,20 +155,20 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: product-service
+  name: product-app
   namespace: default
   labels:
-    app: product-service
+    app: product-app
     component: api-server
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: product-service
+      app: product-app
   template:
     metadata:
       labels:
-        app: product-service
+        app: product-app
         component: api-server
     spec:
       imagePullSecrets:
@@ -235,16 +235,16 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: product-service
+  name: product-app
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
   labels:
-    app: product-service
+    app: product-app
 spec:
   type: ClusterIP
   selector:
-    app: product-service
+    app: product-app
   ports:
     - port: 80
       targetPort: 8000
@@ -342,20 +342,20 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: user-service-front
+  name: frontend-app
   namespace: default
   labels:
-    app: user-service-front
+    app: frontend-app
     component: web-ui
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: user-service-front
+      app: frontend-app
   template:
     metadata:
       labels:
-        app: user-service-front
+        app: frontend-app
         component: web-ui
     spec:
       imagePullSecrets:
@@ -395,16 +395,16 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: user-service-front
+  name: frontend-app
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
   labels:
-    app: user-service-front
+    app: frontend-app
 spec:
   type: ClusterIP
   selector:
-    app: user-service-front
+    app: frontend-app
   ports:
     - port: 80
       targetPort: 80
@@ -416,11 +416,11 @@ EOF
 kubectl apply -f /tmp/ecommerce-platform.yaml
 kubectl get deploy,svc,job -n default
 kubectl get pods -n default
-kubectl rollout status deployment/product-service -n default --timeout=300s
+kubectl rollout status deployment/product-app -n default --timeout=300s
 kubectl rollout status deployment/user-service -n default --timeout=300s
-kubectl rollout status deployment/user-service-front -n default --timeout=300s
+kubectl rollout status deployment/frontend-app -n default --timeout=300s
 
 # ===== DEMO READY CHECK =====
-kubectl port-forward -n default svc/user-service-front 8080:80 &
+kubectl port-forward -n default svc/frontend-app 8080:80 &
 sleep 3
 curl -i http://127.0.0.1:8080/product-api/api/v1/categories | head -n 20
