@@ -34,3 +34,23 @@ frontend/build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated presentation / documentation artifacts (not source)
+docs/*.html
+docs/*.pptx
+docs/*.pdf
+docs/.$*.dtmp
+docs/.$*.bkp
+
+# Large/generated assets
+data/
+docs/Screens/
+
+# Local-only backup and temp files
+*.bak
+"docs/Relative Path.txt"
+docs/Relative\ Path.txt
+
+# Local-only ingestion and SQL scripts (not needed in repo)
+backend/product-service/scripts/ingest_ikea_csv.py
+backend/product-service/scripts/segregate_product_all_data.sql

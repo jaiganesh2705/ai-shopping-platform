@@ -1,18 +1,326 @@
-export default function Home({ onLogout }) {
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import './Home.css'
+import { getCategories, getProductDetail, getProducts } from '../services/api'
+import {
+  fallbackCategories,
+  inlineCategoryFallback,
+  getCategoryThumb,
+  ProductCard,
+  ProductDetailDrawer,
+} from '../utils/productHelpers'
+
+const heroSlides = [
+  'A sofa designed for your everyday comfort.',
+  'Smart furniture that fits your modern lifestyle.',
+  'Bring warmth home with timeless interior pieces.',
+]
+
+export default function Home() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const searchTerm = searchParams.get('q') || ''
+  const normalizedSearch = searchTerm.trim().toLowerCase()
+
+  const [categoryItems, setCategoryItems] = useState([])
+  const [allProducts, setAllProducts] = useState([])
+  const [homeProductsLoading, setHomeProductsLoading] = useState(true)
+  const [currentSlide, setCurrentSlide] = useState(0)
+  const [featuredOffset, setFeaturedOffset] = useState(0)
+  const [recommendedOffset, setRecommendedOffset] = useState(0)
+  const [selectedProduct, setSelectedProduct] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const carouselRef = useRef(null)
+  const [carouselTranslate, setCarouselTranslate] = useState(0)
+
+  // Compute pixel offset for the peek carousel — translateX(%) is relative to
+  // the element itself, not the parent, so we must use pixel values.
+  useEffect(() => {
+    const compute = () => {
+      if (!carouselRef.current) return
+      const w = carouselRef.current.offsetWidth
+      const slideW = w * 0.8
+      const gap = 16
+      setCarouselTranslate(w * 0.1 - currentSlide * (slideW + gap))
+    }
+    compute()
+    window.addEventListener('resize', compute)
+    return () => window.removeEventListener('resize', compute)
+  }, [currentSlide])
+
+  // Load categories
+  useEffect(() => {
+    let isMounted = true
+    getCategories()
+      .then((res) => { if (isMounted) setCategoryItems(res.data?.items || []) })
+      .catch(() => { if (isMounted) setCategoryItems([]) })
+    return () => { isMounted = false }
+  }, [])
+
+  // Auto-rotate hero
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
+    }, 4000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Load featured + recommended products
+  useEffect(() => {
+    let isMounted = true
+    getProducts({ limit: 50, offset: 0 })
+      .then((res) => { if (isMounted) setAllProducts(res.data?.items || []) })
+      .catch(() => { if (isMounted) setAllProducts([]) })
+      .finally(() => { if (isMounted) setHomeProductsLoading(false) })
+    return () => { isMounted = false }
+  }, [])
+
+  const categories = useMemo(() => {
+    if (!categoryItems.length) {
+      return fallbackCategories.map((name) => ({
+        key: name,
+        title: name,
+        parentName: '',
+        slug: name.toLowerCase().replace(/\s+/g, '-'),
+      }))
+    }
+    return categoryItems.flatMap((parent) => {
+      const children = parent.sub_categories || []
+      if (!children.length) {
+        return [{
+          key: `${parent.slug}-root`,
+          title: parent.name,
+          parentName: parent.name,
+          slug: parent.slug,
+          thumbnail_url: parent.thumbnail_url || null,
+        }]
+      }
+      return children.map((child) => ({
+        key: `${parent.slug}-${child.slug}`,
+        title: child.name,
+        parentName: parent.name,
+        slug: child.slug,
+        thumbnail_url: child.thumbnail_url || null,
+      }))
+    })
+  }, [categoryItems])
+
+  const filteredProducts = useMemo(() => {
+    if (!normalizedSearch) return allProducts
+    return allProducts.filter((p) => (
+      (p.title || '').toLowerCase().includes(normalizedSearch) ||
+      (p.category_name || '').toLowerCase().includes(normalizedSearch) ||
+      (p.brand || '').toLowerCase().includes(normalizedSearch)
+    ))
+  }, [allProducts, normalizedSearch])
+
+  const featuredProducts = filteredProducts.filter((p) => p.is_featured)
+  const recommendedProducts = filteredProducts.filter((p) => !p.is_featured)
+  const reelSize = 5
+  const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
+  const recommendedVisible = recommendedProducts.slice(recommendedOffset, recommendedOffset + reelSize)
+
+  // Reset reel offsets on search change
+  useEffect(() => {
+    setFeaturedOffset(0)
+    setRecommendedOffset(0)
+  }, [normalizedSearch, allProducts.length])
+
+  const handleSelectProduct = async (productId) => {
+    setDetailLoading(true)
+    try {
+      const res = await getProductDetail(productId)
+      setSelectedProduct(res.data || null)
+    } catch {
+      setSelectedProduct(null)
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  const handleCategoryClick = (category) => {
+    navigate(`/category/${category.slug}`, { state: { categoryTitle: category.title } })
+  }
+
   return (
-    <div style={styles.container}>
-      <h1>AI Shopping Platform</h1>
-      <p>Welcome! You are logged in.</p>
-      <p style={styles.note}>
-        Wireframe from design team will be integrated here.
-      </p>
-      <button style={styles.btn} onClick={onLogout}>Logout</button>
-    </div>
+    <>
+      <main className="hm010-main">
+        {/* HERO CAROUSEL — peek carousel showing adjacent slides on both sides */}
+        <section className="hm010-section hm010-section--hero">
+          <div ref={carouselRef} className="hm010-carousel-outer" aria-label="Home hero carousel">
+            <div
+              className="hm010-carousel-track"
+              style={{ transform: `translateX(${carouselTranslate}px)` }}
+            >
+              {heroSlides.map((text, index) => (
+                <div
+                  key={text}
+                  className={`hm010-hero-slide${index === currentSlide ? ' is-active' : ''}`}
+                >
+                  <p>{text}</p>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="hm010-nav-btn hm010-carousel-prev"
+              onClick={() => setCurrentSlide((p) => (p - 1 + heroSlides.length) % heroSlides.length)}
+              aria-label="Previous slide"
+            >
+              &#8249;
+            </button>
+            <button
+              type="button"
+              className="hm010-nav-btn hm010-carousel-next"
+              onClick={() => setCurrentSlide((p) => (p + 1) % heroSlides.length)}
+              aria-label="Next slide"
+            >
+              &#8250;
+            </button>
+          </div>
+
+          <div className="hm010-dots" aria-label="Carousel indicators">
+            {heroSlides.map((text, index) => (
+              <span
+                key={text}
+                role="button"
+                tabIndex={0}
+                aria-label={`Go to slide ${index + 1}`}
+                className={index === currentSlide ? 'is-active' : ''}
+                onClick={() => setCurrentSlide(index)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setCurrentSlide(index) }}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* CATEGORIES — clicking navigates to /category/:slug */}
+        <section className="hm010-section">
+          <h2>Category</h2>
+          <div className="hm010-category-grid">
+            {categories.map((category) => (
+              <article
+                key={category.key}
+                className="hm010-category-card hm010-category-clickable"
+                role="button"
+                tabIndex={0}
+                onClick={() => handleCategoryClick(category)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    handleCategoryClick(category)
+                  }
+                }}
+              >
+                <img
+                  className="hm010-category-icon"
+                  src={getCategoryThumb(category)}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null
+                    e.currentTarget.src = inlineCategoryFallback
+                  }}
+                  alt={category.title}
+                  loading="lazy"
+                />
+                <p>{category.title}</p>
+                {category.parentName && <small>{category.parentName}</small>}
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* FEATURED ITEMS */}
+        <section className="hm010-section">
+          <div className="hm010-section-header">
+            <h2>Featured Items</h2>
+            <div className="hm010-reel-controls">
+              <button
+                type="button"
+                aria-label="Previous featured products"
+                disabled={featuredOffset === 0}
+                onClick={() => setFeaturedOffset((p) => Math.max(0, p - reelSize))}
+              >
+                &lt;
+              </button>
+              <button
+                type="button"
+                aria-label="Next featured products"
+                disabled={featuredOffset + reelSize >= featuredProducts.length}
+                onClick={() => setFeaturedOffset((p) => p + reelSize)}
+              >
+                &gt;
+              </button>
+            </div>
+          </div>
+          {featuredVisible.length > 0 ? (
+            <div className="hm010-recommended-row">
+              {featuredVisible.map((p) => (
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+              ))}
+            </div>
+          ) : homeProductsLoading ? (
+            <p className="hm010-loading">Loading featured items...</p>
+          ) : normalizedSearch ? (
+            <p className="hm010-loading">No featured items match &ldquo;{searchTerm}&rdquo;.</p>
+          ) : (
+            <p className="hm010-loading">No featured items right now.</p>
+          )}
+        </section>
+
+        {/* RECOMMENDED */}
+        <section className="hm010-section">
+          <div className="hm010-section-header">
+            <h2>Products recommended for you</h2>
+            <div className="hm010-reel-controls">
+              <button
+                type="button"
+                aria-label="Previous recommendations"
+                disabled={recommendedOffset === 0}
+                onClick={() => setRecommendedOffset((p) => Math.max(0, p - reelSize))}
+              >
+                &lt;
+              </button>
+              <button
+                type="button"
+                aria-label="Next recommendations"
+                disabled={recommendedOffset + reelSize >= recommendedProducts.length}
+                onClick={() => setRecommendedOffset((p) => p + reelSize)}
+              >
+                &gt;
+              </button>
+            </div>
+          </div>
+          {recommendedVisible.length > 0 ? (
+            <div className="hm010-recommended-row">
+              {recommendedVisible.map((p) => (
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+              ))}
+            </div>
+          ) : homeProductsLoading ? (
+            <p className="hm010-loading">Loading recommended products...</p>
+          ) : normalizedSearch ? (
+            <p className="hm010-loading">No recommendations match &ldquo;{searchTerm}&rdquo;.</p>
+          ) : (
+            <p className="hm010-loading">No recommended products right now.</p>
+          )}
+        </section>
+
+        {normalizedSearch && (
+          <p className="hm010-pagination-status" aria-live="polite">
+            Showing {filteredProducts.length} matching products for &ldquo;{searchTerm}&rdquo;.
+          </p>
+        )}
+      </main>
+
+      {/* Product detail drawer — slides in from the right */}
+      <ProductDetailDrawer
+        product={selectedProduct}
+        loading={detailLoading}
+        onClose={() => setSelectedProduct(null)}
+        onSelectSimilar={handleSelectProduct}
+      />
+    </>
   )
 }
 
-const styles = {
-  container: { maxWidth: 600, margin: '60px auto', padding: 32, textAlign: 'center' },
-  note: { color: '#888', fontStyle: 'italic', margin: '20px 0' },
-  btn: { padding: '10px 24px', background: '#e53935', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer' },
-}

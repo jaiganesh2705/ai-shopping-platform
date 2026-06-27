@@ -1,7 +1,16 @@
-from fastapi import FastAPI
+import logging
+import time
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import Base, engine
 from app.routes.user_routes import router as user_router
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [user-service] %(message)s",
+)
+logger = logging.getLogger("user-service")
 
 # Create DB tables on startup
 Base.metadata.create_all(bind=engine)
@@ -25,6 +34,21 @@ app.add_middleware(
 
 # Register routers
 app.include_router(user_router)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = (time.perf_counter() - start) * 1000
+    logger.info(
+        "%s %s -> %s %.2fms",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
 
 
 @app.get("/")

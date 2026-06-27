@@ -1,18 +1,24 @@
-import { useState } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import Layout from './Layout'
+import Home from './pages/Home'
+import CategoryPage from './pages/CategoryPage'
 import Login from './components/Login'
 import Register from './components/Register'
-import Home from './pages/Home'
 
 export default function App() {
-  const [view, setView] = useState('login')   // 'login' | 'register' | 'home'
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Layout wraps all shopping pages — header and footer stay constant */}
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="/category/:slug" element={<CategoryPage />} />
+        </Route>
 
-  const handleLogin = () => setView('home')
-  const handleLogout = () => {
-    localStorage.removeItem('access_token')
-    setView('login')
-  }
-
-  if (view === 'home') return <Home onLogout={handleLogout} />
-  if (view === 'register') return <Register onSwitch={() => setView('login')} />
-  return <Login onSwitch={() => setView('register')} onLogin={handleLogin} />
+        {/* Auth pages — standalone, no shared layout */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+      </Routes>
+    </BrowserRouter>
+  )
 }
