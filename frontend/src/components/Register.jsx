@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { registerUser } from '../services/api'
 
 export default function Register({ onSwitch }) {
+  const navigate = useNavigate()
+  const goToLogin = () => { if (onSwitch) onSwitch(); else navigate('/login') }
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -31,7 +34,7 @@ export default function Register({ onSwitch }) {
       </form>
       {message && <p style={{ color: 'green' }}>{message}</p>}
       {error && <p style={{ color: 'red' }}>{error}</p>}
-      <p>Already have an account? <span style={styles.link} onClick={onSwitch}>Login</span></p>
+      <p>Already have an account? <span style={styles.link} onClick={goToLogin}>Login</span></p>
     </div>
   )
 }
