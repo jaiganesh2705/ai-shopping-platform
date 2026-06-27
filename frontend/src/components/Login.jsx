@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   checkUserExists,
   loginUser,
@@ -21,6 +22,8 @@ const countries = [
 ]
 
 export default function Login({ onLogin }) {
+  const navigate = useNavigate()
+  const handleLoginSuccess = () => { if (onLogin) onLogin(); else navigate('/') }
   const [step, setStep] = useState('identifier')
   // 'identifier' | 'password' | 'register' | 'otp-login'
 
@@ -151,7 +154,7 @@ export default function Login({ onLogin }) {
         localStorage.setItem('access_token', res.data.access_token)
       }
 
-      onLogin()
+      handleLoginSuccess()
     } catch (err) {
       setError(err.response?.data?.detail || 'ログインに失敗しました')
     } finally {
@@ -214,7 +217,7 @@ export default function Login({ onLogin }) {
         localStorage.setItem('access_token', res.data.access_token)
       }
 
-      onLogin()
+      handleLoginSuccess()
     } catch (err) {
       setError(err.response?.data?.detail || '認証コードログインに失敗しました')
     } finally {
