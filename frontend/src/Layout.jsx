@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
 
@@ -7,16 +7,31 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
   const [searchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const userMenuRef = useRef(null)
 
   // Keep input in sync when URL q param changes (e.g. browser back/forward)
   useEffect(() => {
     setSearchInput(searchParams.get('q') || '')
   }, [searchParams])
 
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (!userMenuRef.current) return
+      if (!userMenuRef.current.contains(event.target)) {
+        setShowUserMenu(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+    }
+  }, [])
+
   const handleSignOut = () => {
     setShowUserMenu(false)
     onLogout()
-    navigate('/login')
+    navigate('/')
   }
 
   const handleSearchSubmit = (e) => {
@@ -65,9 +80,8 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
             <button type="button">Global</button>
             {isLoggedIn ? (
               <div 
+                ref={userMenuRef}
                 style={{ position: 'relative' }}
-                onMouseEnter={() => setShowUserMenu(true)}
-                onMouseLeave={() => setShowUserMenu(false)}
               >
                 <button 
                   type="button"
@@ -86,7 +100,11 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
                     boxShadow: '0 2px 8px rgba(0, 88, 163, 0.2)',
                     transition: 'all 0.2s ease'
                   }}
+                  onClick={() => setShowUserMenu((prev) => !prev)}
                   title="User profile"
+                  aria-label="User profile"
+                  aria-haspopup="menu"
+                  aria-expanded={showUserMenu}
                 >
                   👤
                 </button>

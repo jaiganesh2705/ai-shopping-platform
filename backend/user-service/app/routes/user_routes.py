@@ -23,6 +23,7 @@ from app.routes.sms_service import send_otp_sms
 # API versioned router — all routes are under /api/v1/users
 router = APIRouter(prefix="/api/v1/users", tags=["Users v1"])
 OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_IDEMPOTENT_GRACE_SECONDS = 120
 
 
 def _is_email(identifier: str) -> bool:
@@ -46,6 +47,14 @@ def _is_within_cooldown(created_at: datetime) -> bool:
     else:
         now = datetime.utcnow()
     return (now - created_at) < timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
+
+
+def _is_within_grace(created_at: datetime, seconds: int) -> bool:
+    if created_at.tzinfo is not None:
+        now = datetime.now(created_at.tzinfo)
+    else:
+        now = datetime.utcnow()
+    return (now - created_at) <= timedelta(seconds=seconds)
 
 
 @router.post("/check")
@@ -389,6 +398,27 @@ def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
         print(f"[OTP DETAILS] purpose={otp_record.purpose}, expires_at={otp_record.expires_at}, is_used={otp_record.is_used}")
 
     if not otp_record:
+        # Idempotent fallback for fast double-submit UX: allow latest used OTP briefly
+        # if the provided code still matches and the OTP is not expired.
+        recently_used = db.query(UserOtp).filter(
+            UserOtp.identifier == identifier,
+            UserOtp.purpose == "login",
+            UserOtp.is_used.is_(True)
+        ).order_by(UserOtp.created_at.desc()).first()
+
+        if (
+            recently_used
+            and not _is_expired(recently_used.expires_at)
+            and _is_within_grace(recently_used.created_at, OTP_IDEMPOTENT_GRACE_SECONDS)
+            and verify_otp(verification_code, recently_used.otp_hash)
+        ):
+            print(
+                f"[OTP IDEMPOTENT LOGIN] identifier={identifier}, otp_id={recently_used.id}, "
+                f"grace={OTP_IDEMPOTENT_GRACE_SECONDS}s"
+            )
+            otp_record = recently_used
+
+    if not otp_record:
         raise HTTPException(
             status_code=400,
             detail="Verification code not found. Please request a new code"
@@ -408,7 +438,8 @@ def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
             detail="Invalid identifier or verification code"
         )
 
-    otp_record.is_used = True
+    if not otp_record.is_used:
+        otp_record.is_used = True
 
     token = create_access_token({
         "sub": str(user.id),

@@ -864,4 +864,51 @@ const styles = {
     color: '#666',
     marginBottom: '20px',
   },
+
+  textButton: {
+    border: 'none',
+    background: 'transparent',
+    color: '#555',
+    fontSize: '14px',
+    cursor: 'pointer',
+    padding: 0,
+  },
+
+  signInButton: {
+    width: '80%',
+    height: '40px',
+    display: 'block',
+    margin: '0 auto 10px',
+    border: 'none',
+    borderRadius: '24px',
+    background: '#000',
+    color: '#fff',
+    fontSize: '15px',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
+
+  codeLoginButton: {
+    width: '80%',
+    height: '40px',
+    display: 'block',
+    margin: '0 auto',
+    border: '1px solid #bdbdbd',
+    borderRadius: '24px',
+    background: '#fff',
+    color: '#111',
+    fontSize: '14px',
+    fontWeight: '600',
+    cursor: 'pointer',
+  },
+
+  backButton: {
+    display: 'block',
+    margin: '18px auto 0',
+    border: 'none',
+    background: 'transparent',
+    color: '#555',
+    cursor: 'pointer',
+    fontSize: '14px',
+  },
 }
