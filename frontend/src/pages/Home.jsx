@@ -18,6 +18,11 @@ const carouselFiles = [
   '3d-rendering-for-interior-design-luxury-1536x1536.webp',
 ]
 
+const carouselBaseUrl = (
+  import.meta.env.VITE_CAROUSEL_BASE_URL ||
+  'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/carousel%20images'
+).replace(/\/+$/, '')
+
 const heroSlides = carouselFiles.map((fileName, index) => ({
   title: [
     'Design your perfect living room.',
@@ -26,7 +31,7 @@ const heroSlides = carouselFiles.map((fileName, index) => ({
     'Discover modern interior inspiration.',
     'Create a cozy luxury atmosphere.',
   ][index] || 'Home interior inspiration.',
-  imageUrl: `http://127.0.0.1:8001/images/Carrousal/${encodeURIComponent(fileName)}`,
+  imageUrl: `${carouselBaseUrl}/${encodeURIComponent(fileName)}`,
   fileName,
 }))
 
