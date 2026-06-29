@@ -3,6 +3,17 @@
 This guide is for branch **feature/otp-authentication-login-profile**.
 Follow these steps every time you switch back to this branch so data/images/auth work consistently.
 
+## 0) One-command restore (recommended)
+
+```powershell
+./scripts/restore-local-dev.ps1 -Force
+```
+
+Optional flags:
+
+- `-SkipDbRestore` : restore only `.env` files
+- `-Force` : overwrite existing targets
+
 ## 1) Use branch
 
 ```powershell
