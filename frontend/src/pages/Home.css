@@ -127,9 +127,10 @@
 /* ===== PEEK CAROUSEL ===== */
 
 .hm010-section--hero {
-  /* Bleed past main horizontal padding so the carousel fills more width */
-  margin-left: -20px;
-  margin-right: -20px;
+  /* True full-bleed carousel: remove gray side gaps on large screens */
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
 }
 
 .hm010-carousel-outer {
