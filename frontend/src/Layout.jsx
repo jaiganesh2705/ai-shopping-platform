@@ -2,25 +2,29 @@ import { useEffect, useState } from 'react'
 import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
 
-export default function Layout() {
+export default function Layout({ userEmail, isLoggedIn, onLogout }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
+  const [showUserMenu, setShowUserMenu] = useState(false)
 
   // Keep input in sync when URL q param changes (e.g. browser back/forward)
   useEffect(() => {
     setSearchInput(searchParams.get('q') || '')
   }, [searchParams])
 
-  const handleLogout = () => {
-    localStorage.removeItem('access_token')
+  const handleSignOut = () => {
+    setShowUserMenu(false)
+    onLogout()
     navigate('/login')
   }
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
     const q = searchInput.trim()
-    navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
+    if (q) {
+      navigate(`/search?q=${encodeURIComponent(q)}`)
+    }
   }
 
   return (
@@ -59,8 +63,86 @@ export default function Layout() {
             <button type="button">Wish List</button>
             <button type="button">Cart</button>
             <button type="button">Global</button>
-            <button type="button" onClick={() => navigate('/login')}>Sign in/Register</button>
-            <button type="button" onClick={handleLogout}>Sign out</button>
+            {isLoggedIn ? (
+              <div 
+                style={{ position: 'relative' }}
+                onMouseEnter={() => setShowUserMenu(true)}
+                onMouseLeave={() => setShowUserMenu(false)}
+              >
+                <button 
+                  type="button"
+                  style={{ 
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '50%',
+                    backgroundColor: '#0058a3',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: 'white',
+                    fontSize: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 8px rgba(0, 88, 163, 0.2)',
+                    transition: 'all 0.2s ease'
+                  }}
+                  title="User profile"
+                >
+                  👤
+                </button>
+                {showUserMenu && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      marginTop: '8px',
+                      backgroundColor: 'white',
+                      border: '1px solid #ddd',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                      zIndex: 1000,
+                      minWidth: '250px',
+                      overflow: 'hidden'
+                    }}
+                  >
+                    <div style={{
+                      padding: '12px 16px',
+                      borderBottom: '1px solid #eee',
+                      fontSize: '14px',
+                      color: '#333'
+                    }}>
+                      <div style={{ fontWeight: '500', marginBottom: '4px' }}>Account</div>
+                      <div style={{ color: '#666', fontSize: '13px', wordBreak: 'break-all' }}>{userEmail}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      style={{
+                        width: '100%',
+                        padding: '12px 16px',
+                        backgroundColor: '#f5f5f5',
+                        border: 'none',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontSize: '14px',
+                        color: '#d32f2f',
+                        fontWeight: '500',
+                        transition: 'background-color 0.2s ease'
+                      }}
+                      onMouseEnter={(e) => e.target.style.backgroundColor = '#efefef'}
+                      onMouseLeave={(e) => e.target.style.backgroundColor = '#f5f5f5'}
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <button type="button" onClick={() => navigate('/login')}>Sign in/Register</button>
+              </>
+            )}
           </div>
         </div>
 

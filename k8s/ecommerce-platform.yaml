@@ -173,7 +173,7 @@ spec:
         - name: jfrog-secret
       serviceAccountName: backend-ksa
       containers:
-        - name: product-app
+        - name: product-service
           image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-fcops-pl-182-6d18bf4-fixed6
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8080"]
@@ -235,7 +235,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: product-app
+  name: product-service
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
@@ -275,7 +275,7 @@ spec:
         - name: jfrog-secret
       serviceAccountName: backend-ksa
       containers:
-        - name: user-app
+        - name: user-service
           image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed6
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
@@ -321,7 +321,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: user-app
+  name: user-service
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
@@ -389,12 +389,16 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 2
+      volumes:
+        - name: nginx-config-volume
+          configMap:
+            name: frontend-nginx-config
 
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: frontend-app
+  name: frontend-service
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default

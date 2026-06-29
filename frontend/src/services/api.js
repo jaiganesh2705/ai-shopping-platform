@@ -50,4 +50,43 @@ export const getProducts = ({ categorySlug, limit = 20, offset = 0 } = {}) =>
 
 export const getProductDetail = (productId) => productApi.get(`/products/${productId}`)
 
+// Search Service — v1
+export const searchProducts = ({
+  q = '',
+  categoryId = undefined,
+  brand = undefined,
+  minPrice = undefined,
+  maxPrice = undefined,
+  inStock = false,
+  sortBy = 'relevance',
+  limit = 20,
+  offset = 0,
+} = {}) =>
+  productApi.get('/search/products', {
+    params: {
+      q: q || undefined,
+      category_id: categoryId,
+      brand,
+      min_price: minPrice,
+      max_price: maxPrice,
+      in_stock: inStock,
+      sort_by: sortBy,
+      limit,
+      offset,
+    },
+  })
+
+export const getSearchSuggestions = (q = '', limit = 10) =>
+  productApi.get('/search/suggestions', {
+    params: { q, limit },
+  })
+
+export const getSearchSynonyms = (term = '') =>
+  productApi.get('/search/synonyms', {
+    params: { term },
+  })
+
+export const getSearchFilters = () =>
+  productApi.get('/search/filters')
+
 export default api
