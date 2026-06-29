@@ -10,11 +10,25 @@ import {
   ProductDetailDrawer,
 } from '../utils/productHelpers'
 
-const heroSlides = [
-  'A sofa designed for your everyday comfort.',
-  'Smart furniture that fits your modern lifestyle.',
-  'Bring warmth home with timeless interior pieces.',
+const carouselFiles = [
+  'Designer_1.png',
+  'Designer_2.png',
+  'Designer_3.png',
+  '3d-rendering-for-interior-design-modern-1536x1536.webp',
+  '3d-rendering-for-interior-design-luxury-1536x1536.webp',
 ]
+
+const heroSlides = carouselFiles.map((fileName, index) => ({
+  title: [
+    'Design your perfect living room.',
+    'Make every corner feel premium.',
+    'Refresh your home with bold style.',
+    'Discover modern interior inspiration.',
+    'Create a cozy luxury atmosphere.',
+  ][index] || 'Home interior inspiration.',
+  imageUrl: `http://127.0.0.1:8001/images/Carrousal/${encodeURIComponent(fileName)}`,
+  fileName,
+}))
 
 export default function Home() {
   const navigate = useNavigate()
@@ -168,10 +182,17 @@ export default function Home() {
             >
               {heroSlides.map((text, index) => (
                 <div
-                  key={text}
+                  key={text.fileName}
                   className={`hm010-hero-slide${index === currentSlide ? ' is-active' : ''}`}
                 >
-                  <p>{text}</p>
+                  <img
+                    className="hm010-hero-media"
+                    src={text.imageUrl}
+                    alt={text.title}
+                    loading="lazy"
+                  />
+                  <div className="hm010-hero-overlay" />
+                  <p>{text.title}</p>
                 </div>
               ))}
             </div>
@@ -197,7 +218,7 @@ export default function Home() {
           <div className="hm010-dots" aria-label="Carousel indicators">
             {heroSlides.map((text, index) => (
               <span
-                key={text}
+                key={text.fileName}
                 role="button"
                 tabIndex={0}
                 aria-label={`Go to slide ${index + 1}`}

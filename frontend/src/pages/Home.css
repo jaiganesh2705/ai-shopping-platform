@@ -145,12 +145,13 @@
 }
 
 .hm010-hero-slide {
+  position: relative;
+  overflow: hidden;
   flex: 0 0 80%;
   min-height: 390px;
   border-radius: 10px;
-  background: linear-gradient(110deg, #b08863, #e6d2bc 52%, #8a6f59);
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: flex-start;
   padding: 48px;
   opacity: 0.55;
@@ -158,14 +159,32 @@
   user-select: none;
 }
 
+.hm010-hero-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hm010-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.45));
+}
+
 .hm010-hero-slide.is-active {
   opacity: 1;
 }
 
 .hm010-hero-slide p {
+  position: relative;
+  z-index: 2;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   max-width: 380px;
   margin: 0;
-  font-size: 48px;
+  font-size: 42px;
   line-height: 1.1;
   font-weight: 800;
 }
