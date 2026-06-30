@@ -1,0 +1,19 @@
+steps:
+# 1. Log in to JFrog using Substitution Variables
+- name: 'gcr.io/cloud-builders/docker'
+  entrypoint: 'bash'
+  args: ['-c', 'docker login infyartifactory.jfrog.io -u $_JFROG_USER -p $_JFROG_PASSWORD']
+
+# 2. Build the Docker Image
+- name: 'gcr.io/cloud-builders/docker'
+  args: 
+    - 'build'
+    - '-t'
+    - 'infyartifactory.jfrog.io/docker-local/ai-shopping-platform/fromCloudBuild/app:$BUILD_ID'
+    - '.'
+
+# 3. Push the image to JFrog
+- name: 'gcr.io/cloud-builders/docker'
+  args: 
+    - 'push'
+    - 'infyartifactory.jfrog.io/docker-local/ai-shopping-platform/fromCloudBuild/app:$BUILD_ID'
