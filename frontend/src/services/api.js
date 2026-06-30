@@ -49,6 +49,7 @@ export const getProducts = ({ categorySlug, limit = 20, offset = 0 } = {}) =>
   })
 
 export const getProductDetail = (productId) => productApi.get(`/products/${productId}`)
+export const getCarouselImages = () => productApi.get('/products/carousel')
 
 // Search Service — v1
 export const searchProducts = ({
