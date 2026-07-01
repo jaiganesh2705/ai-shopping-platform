@@ -3,14 +3,18 @@ Product Search Routes v1
 Advanced search with synonym expansion, filters, and autocomplete
 """
 
+import logging
+import time
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
+from app.ai_intent import extract_search_intent
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
 from app.models import ProductImage
-from app.schemas import ProductListItem, ProductListResponse
+from app.schemas import AiIntentRequest, AiIntentResponse, ProductListItem, ProductListResponse
 from app.search import (
     get_available_filters,
     get_search_suggestions,
@@ -19,6 +23,7 @@ from app.search import (
 )
 
 router = APIRouter(prefix="/api/v1/search", tags=["Search v1"])
+logger = logging.getLogger("product-service.search")
 
 
 def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[int, str]:
@@ -241,3 +246,33 @@ def get_available_search_filters(
             "category_id": category_id,
         },
     }
+
+
+@router.post("/intent", response_model=AiIntentResponse)
+def extract_search_intent_endpoint(payload: AiIntentRequest):
+    """
+    Convert natural language shopping query into a normalized intent payload.
+
+    This endpoint uses Vertex Gemini when available and falls back to deterministic
+    local parsing if AI is unavailable or returns invalid output.
+    """
+    started = time.perf_counter()
+    normalized_payload, source, fallback_used = extract_search_intent(payload.query)
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    logger.info(
+        "intent_query source=%s fallback=%s latency_ms=%.2f intent=%s query=%s",
+        source,
+        fallback_used,
+        latency_ms,
+        normalized_payload.get("intent"),
+        payload.query[:180],
+    )
+
+    return AiIntentResponse(
+        query=payload.query,
+        payload=normalized_payload,
+        source=source,
+        fallback_used=fallback_used,
+        latency_ms=round(latency_ms, 2),
+    )

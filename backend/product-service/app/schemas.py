@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class CategoryNode(BaseModel):
@@ -88,3 +90,23 @@ class ProductDetailResponse(BaseModel):
     category_slug: str | None = None
     images: list[ProductImageResponse]
     similar_products: list[SimilarProductItem]
+
+
+class AiIntentRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=500)
+
+
+class AiIntentPayload(BaseModel):
+    intent: str
+    categories: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    price_hint: Literal["budget", "mid", "premium", "unspecified"] = "unspecified"
+
+
+class AiIntentResponse(BaseModel):
+    version: str = "v1"
+    query: str
+    payload: AiIntentPayload
+    source: Literal["gemini", "fallback"]
+    fallback_used: bool = False
+    latency_ms: float
