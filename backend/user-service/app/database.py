@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -7,7 +8,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Local: SQLite | Cloud: postgresql://user:pass@host/dbname
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./users.db")
+# Use a deterministic absolute sqlite path so branch switches/cwd changes
+# do not accidentally point to different local DB files.
+DEFAULT_SQLITE_PATH = (Path(__file__).resolve().parent.parent / "users.db").as_posix()
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_SQLITE_PATH}")
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 

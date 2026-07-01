@@ -23,6 +23,7 @@ from app.routes.sms_service import send_otp_sms
 # API versioned router — all routes are under /api/v1/users
 router = APIRouter(prefix="/api/v1/users", tags=["Users v1"])
 OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_IDEMPOTENT_GRACE_SECONDS = 120
 
 
 def _is_email(identifier: str) -> bool:
@@ -46,6 +47,14 @@ def _is_within_cooldown(created_at: datetime) -> bool:
     else:
         now = datetime.utcnow()
     return (now - created_at) < timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
+
+
+def _is_within_grace(created_at: datetime, seconds: int) -> bool:
+    if created_at.tzinfo is not None:
+        now = datetime.now(created_at.tzinfo)
+    else:
+        now = datetime.utcnow()
+    return (now - created_at) <= timedelta(seconds=seconds)
 
 
 @router.post("/check")
@@ -80,6 +89,11 @@ def check_user_exists(payload: dict, db: Session = Depends(get_db)):
 
 @router.post("/send-otp", response_model=MessageResponse)
 def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
+    """
+    Unified OTP endpoint for both registration and login.
+    - If user exists → creates OTP with purpose="login"
+    - If user doesn't exist → creates OTP with purpose="register"
+    """
     identifier = payload.identifier.strip()
 
     if not identifier:
@@ -94,26 +108,25 @@ def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
             detail="Identifier must be a valid email or E.164 phone number"
         )
 
-    existing = db.query(User).filter(
+    # Check if user exists to determine purpose
+    user = db.query(User).filter(
         or_(
             User.email == identifier,
             User.phone == identifier
         )
     ).first()
 
-    if existing:
-        raise HTTPException(
-            status_code=400,
-            detail="Email or phone already registered"
-        )
+    purpose = "login" if user else "register"
 
+    # Check for existing valid OTP to avoid spam
     latest_otp = db.query(UserOtp).filter(
         UserOtp.identifier == identifier,
-        UserOtp.purpose == "register",
+        UserOtp.purpose == purpose,
         UserOtp.is_used.is_(False)
     ).order_by(UserOtp.created_at.desc()).first()
 
     if latest_otp and not _is_expired(latest_otp.expires_at) and _is_within_cooldown(latest_otp.created_at):
+        print(f"[OTP COOLDOWN] identifier={identifier}, purpose={purpose}, cooldown in effect")
         return {
             "message": "Verification code already sent. Please check your inbox",
             "version": "v1"
@@ -124,7 +137,7 @@ def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
     otp_record = UserOtp(
         identifier=identifier,
         otp_hash=hash_otp(otp),
-        purpose="register",
+        purpose=purpose,
         expires_at=get_otp_expiry(),
         is_used=False,
         attempts=0,
@@ -132,6 +145,7 @@ def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
 
     db.add(otp_record)
     db.commit()
+    print(f"[OTP CREATED] identifier={identifier}, purpose={purpose}, otp={otp}, db_id={otp_record.id}")
 
     try:
         if _is_email(identifier):
@@ -182,11 +196,21 @@ def register(payload: UserRegisterRequest, db: Session = Depends(get_db)):
     identifier = email or phone
     verification_code = payload.verification_code.strip()
 
+    print(f"[REGISTER] identifier={identifier}, code={verification_code}")
+
+    # Look for OTP with purpose="register" first, then fall back to any other non-used OTP
     otp_record = db.query(UserOtp).filter(
         UserOtp.identifier == identifier,
         UserOtp.purpose == "register",
         UserOtp.is_used.is_(False)
     ).order_by(UserOtp.created_at.desc()).first()
+
+    if not otp_record:
+        # Fallback: accept any non-used OTP for this identifier
+        otp_record = db.query(UserOtp).filter(
+            UserOtp.identifier == identifier,
+            UserOtp.is_used.is_(False)
+        ).order_by(UserOtp.created_at.desc()).first()
 
     if not otp_record:
         raise HTTPException(
@@ -299,6 +323,7 @@ def send_login_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
 
     db.add(otp_record)
     db.commit()
+    print(f"[OTP CREATED] identifier={identifier}, purpose=login, otp={otp}, db_id={otp_record.id}")
 
     try:
         if _is_email(identifier):
@@ -321,6 +346,9 @@ def send_login_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
 
 @router.post("/login-otp", response_model=TokenResponse)
 def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
+    """
+    OTP-based login - accepts OTPs with purpose="login"
+    """
     identifier = payload.identifier.strip()
     verification_code = payload.verification_code.strip()
 
@@ -336,6 +364,8 @@ def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
             detail="Verification code is required"
         )
 
+    print(f"[OTP LOGIN] identifier={identifier}, code={verification_code}")
+
     user = db.query(User).filter(
         or_(
             User.email == identifier,
@@ -349,11 +379,44 @@ def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
             detail="Invalid identifier or verification code"
         )
 
+    # Look for OTP with purpose="login" first, then fall back to any other non-used OTP
     otp_record = db.query(UserOtp).filter(
         UserOtp.identifier == identifier,
         UserOtp.purpose == "login",
         UserOtp.is_used.is_(False)
     ).order_by(UserOtp.created_at.desc()).first()
+
+    if not otp_record:
+        # Fallback: accept any non-used OTP for this identifier
+        otp_record = db.query(UserOtp).filter(
+            UserOtp.identifier == identifier,
+            UserOtp.is_used.is_(False)
+        ).order_by(UserOtp.created_at.desc()).first()
+
+    print(f"[OTP LOOKUP] identifier={identifier}, found={otp_record is not None}")
+    if otp_record:
+        print(f"[OTP DETAILS] purpose={otp_record.purpose}, expires_at={otp_record.expires_at}, is_used={otp_record.is_used}")
+
+    if not otp_record:
+        # Idempotent fallback for fast double-submit UX: allow latest used OTP briefly
+        # if the provided code still matches and the OTP is not expired.
+        recently_used = db.query(UserOtp).filter(
+            UserOtp.identifier == identifier,
+            UserOtp.purpose == "login",
+            UserOtp.is_used.is_(True)
+        ).order_by(UserOtp.created_at.desc()).first()
+
+        if (
+            recently_used
+            and not _is_expired(recently_used.expires_at)
+            and _is_within_grace(recently_used.created_at, OTP_IDEMPOTENT_GRACE_SECONDS)
+            and verify_otp(verification_code, recently_used.otp_hash)
+        ):
+            print(
+                f"[OTP IDEMPOTENT LOGIN] identifier={identifier}, otp_id={recently_used.id}, "
+                f"grace={OTP_IDEMPOTENT_GRACE_SECONDS}s"
+            )
+            otp_record = recently_used
 
     if not otp_record:
         raise HTTPException(
@@ -375,7 +438,8 @@ def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
             detail="Invalid identifier or verification code"
         )
 
-    otp_record.is_used = True
+    if not otp_record.is_used:
+        otp_record.is_used = True
 
     token = create_access_token({
         "sub": str(user.id),

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import './Home.css'
-import { getCategories, getProductDetail, getProducts } from '../services/api'
+import { getCarouselImages, getCategories, getProductDetail, getProducts } from '../services/api'
 import {
   fallbackCategories,
   inlineCategoryFallback,
@@ -10,17 +10,43 @@ import {
   ProductDetailDrawer,
 } from '../utils/productHelpers'
 
-const heroSlides = [
-  'A sofa designed for your everyday comfort.',
-  'Smart furniture that fits your modern lifestyle.',
-  'Bring warmth home with timeless interior pieces.',
+const carouselMeta = [
+  {
+    fileName: 'Designer_1.png',
+    title: 'Design your perfect living room.',
+  },
+  {
+    fileName: 'Designer_2.png',
+    title: 'Make every corner feel premium.',
+  },
+  {
+    fileName: 'Designer_3.png',
+    title: 'Refresh your home with bold style.',
+  },
+  {
+    fileName: '3d-rendering-for-interior-design-modern-1536x1536.webp',
+    title: 'Discover modern interior inspiration.',
+  },
+  {
+    fileName: '3d-rendering-for-interior-design-luxury-1536x1536.webp',
+    title: 'Create a cozy luxury atmosphere.',
+  },
 ]
+
+const carouselBaseUrl = (
+  import.meta.env.VITE_CAROUSEL_BASE_URL ||
+  'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/carousel%20images'
+).replace(/\/+$/, '')
+
+const fallbackHeroSlides = carouselMeta.map((entry) => ({
+  title: entry.title,
+  imageUrl: `${carouselBaseUrl}/${encodeURIComponent(entry.fileName)}`,
+  fileName: entry.fileName,
+}))
 
 export default function Home() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const searchTerm = searchParams.get('q') || ''
-  const normalizedSearch = searchTerm.trim().toLowerCase()
+  // Don't use search params on home page anymore - search goes to /search page
 
   const [categoryItems, setCategoryItems] = useState([])
   const [allProducts, setAllProducts] = useState([])
@@ -30,8 +56,10 @@ export default function Home() {
   const [recommendedOffset, setRecommendedOffset] = useState(0)
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [reelSize, setReelSize] = useState(5) // Responsive carousel size
   const carouselRef = useRef(null)
   const [carouselTranslate, setCarouselTranslate] = useState(0)
+  const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
 
   // Compute pixel offset for the peek carousel — translateX(%) is relative to
   // the element itself, not the parent, so we must use pixel values.
@@ -48,6 +76,21 @@ export default function Home() {
     return () => window.removeEventListener('resize', compute)
   }, [currentSlide])
 
+  // Calculate responsive reel size based on screen width
+  useEffect(() => {
+    const calculateReelSize = () => {
+      const width = window.innerWidth
+      if (width < 640) return 2      // Mobile: 2 items
+      if (width < 1024) return 3     // Tablet: 3 items
+      if (width < 1440) return 4     // Small desktop: 4 items
+      return 6                       // Large desktop: 6 items
+    }
+    
+    setReelSize(calculateReelSize())
+    window.addEventListener('resize', () => setReelSize(calculateReelSize()))
+    return () => window.removeEventListener('resize', () => setReelSize(calculateReelSize()))
+  }, [])
+
   // Load categories
   useEffect(() => {
     let isMounted = true
@@ -63,15 +106,45 @@ export default function Home() {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
     }, 4000)
     return () => clearInterval(timer)
+  }, [heroSlides.length])
+
+  // Load signed carousel image URLs from product-service
+  useEffect(() => {
+    let isMounted = true
+    getCarouselImages()
+      .then((res) => {
+        if (!isMounted) return
+        const items = res.data?.items || []
+        if (!items.length) return
+
+        const imageByFileName = new Map(items.map((item) => [item.file_name, item.image_url]))
+        const nextSlides = carouselMeta.map((entry) => ({
+          title: entry.title,
+          fileName: entry.fileName,
+          imageUrl: imageByFileName.get(entry.fileName) || `${carouselBaseUrl}/${encodeURIComponent(entry.fileName)}`,
+        }))
+
+        setHeroSlides(nextSlides)
+      })
+      .catch(() => {
+        // Keep fallback URLs when API is unavailable.
+      })
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   // Load featured + recommended products
   useEffect(() => {
     let isMounted = true
+    setHomeProductsLoading(true)
+    
+    // Always load all products for home page (no search)
     getProducts({ limit: 50, offset: 0 })
       .then((res) => { if (isMounted) setAllProducts(res.data?.items || []) })
       .catch(() => { if (isMounted) setAllProducts([]) })
       .finally(() => { if (isMounted) setHomeProductsLoading(false) })
+    
     return () => { isMounted = false }
   }, [])
 
@@ -106,25 +179,21 @@ export default function Home() {
   }, [categoryItems])
 
   const filteredProducts = useMemo(() => {
-    if (!normalizedSearch) return allProducts
-    return allProducts.filter((p) => (
-      (p.title || '').toLowerCase().includes(normalizedSearch) ||
-      (p.category_name || '').toLowerCase().includes(normalizedSearch) ||
-      (p.brand || '').toLowerCase().includes(normalizedSearch)
-    ))
-  }, [allProducts, normalizedSearch])
+    // Home page always shows all products (no search filtering)
+    return allProducts
+  }, [allProducts])
 
   const featuredProducts = filteredProducts.filter((p) => p.is_featured)
   const recommendedProducts = filteredProducts.filter((p) => !p.is_featured)
-  const reelSize = 5
+  // reelSize is now dynamically calculated based on screen width
   const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
   const recommendedVisible = recommendedProducts.slice(recommendedOffset, recommendedOffset + reelSize)
 
-  // Reset reel offsets on search change
+  // Reset reel offsets
   useEffect(() => {
     setFeaturedOffset(0)
     setRecommendedOffset(0)
-  }, [normalizedSearch, allProducts.length])
+  }, [allProducts.length])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
@@ -154,10 +223,17 @@ export default function Home() {
             >
               {heroSlides.map((text, index) => (
                 <div
-                  key={text}
+                  key={text.fileName}
                   className={`hm010-hero-slide${index === currentSlide ? ' is-active' : ''}`}
                 >
-                  <p>{text}</p>
+                  <img
+                    className="hm010-hero-media"
+                    src={text.imageUrl}
+                    alt={text.title}
+                    loading="lazy"
+                  />
+                  <div className="hm010-hero-overlay" />
+                  <p>{text.title}</p>
                 </div>
               ))}
             </div>
@@ -183,7 +259,7 @@ export default function Home() {
           <div className="hm010-dots" aria-label="Carousel indicators">
             {heroSlides.map((text, index) => (
               <span
-                key={text}
+                key={text.fileName}
                 role="button"
                 tabIndex={0}
                 aria-label={`Go to slide ${index + 1}`}
@@ -234,24 +310,26 @@ export default function Home() {
         <section className="hm010-section">
           <div className="hm010-section-header">
             <h2>Featured Items</h2>
-            <div className="hm010-reel-controls">
-              <button
-                type="button"
-                aria-label="Previous featured products"
-                disabled={featuredOffset === 0}
-                onClick={() => setFeaturedOffset((p) => Math.max(0, p - reelSize))}
-              >
-                &lt;
-              </button>
-              <button
-                type="button"
-                aria-label="Next featured products"
-                disabled={featuredOffset + reelSize >= featuredProducts.length}
-                onClick={() => setFeaturedOffset((p) => p + reelSize)}
-              >
-                &gt;
-              </button>
-            </div>
+            {featuredProducts.length > reelSize && (
+              <div className="hm010-reel-controls">
+                <button
+                  type="button"
+                  aria-label="Previous featured products"
+                  disabled={featuredOffset === 0}
+                  onClick={() => setFeaturedOffset((p) => Math.max(0, p - reelSize))}
+                >
+                  &lt;
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next featured products"
+                  disabled={featuredOffset + reelSize >= featuredProducts.length}
+                  onClick={() => setFeaturedOffset((p) => p + reelSize)}
+                >
+                  &gt;
+                </button>
+              </div>
+            )}
           </div>
           {featuredVisible.length > 0 ? (
             <div className="hm010-recommended-row">
@@ -261,8 +339,6 @@ export default function Home() {
             </div>
           ) : homeProductsLoading ? (
             <p className="hm010-loading">Loading featured items...</p>
-          ) : normalizedSearch ? (
-            <p className="hm010-loading">No featured items match &ldquo;{searchTerm}&rdquo;.</p>
           ) : (
             <p className="hm010-loading">No featured items right now.</p>
           )}
@@ -272,24 +348,26 @@ export default function Home() {
         <section className="hm010-section">
           <div className="hm010-section-header">
             <h2>Products recommended for you</h2>
-            <div className="hm010-reel-controls">
-              <button
-                type="button"
-                aria-label="Previous recommendations"
-                disabled={recommendedOffset === 0}
-                onClick={() => setRecommendedOffset((p) => Math.max(0, p - reelSize))}
-              >
-                &lt;
-              </button>
-              <button
-                type="button"
-                aria-label="Next recommendations"
-                disabled={recommendedOffset + reelSize >= recommendedProducts.length}
-                onClick={() => setRecommendedOffset((p) => p + reelSize)}
-              >
-                &gt;
-              </button>
-            </div>
+            {recommendedProducts.length > reelSize && (
+              <div className="hm010-reel-controls">
+                <button
+                  type="button"
+                  aria-label="Previous recommendations"
+                  disabled={recommendedOffset === 0}
+                  onClick={() => setRecommendedOffset((p) => Math.max(0, p - reelSize))}
+                >
+                  &lt;
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next recommendations"
+                  disabled={recommendedOffset + reelSize >= recommendedProducts.length}
+                  onClick={() => setRecommendedOffset((p) => p + reelSize)}
+                >
+                  &gt;
+                </button>
+              </div>
+            )}
           </div>
           {recommendedVisible.length > 0 ? (
             <div className="hm010-recommended-row">
@@ -299,18 +377,10 @@ export default function Home() {
             </div>
           ) : homeProductsLoading ? (
             <p className="hm010-loading">Loading recommended products...</p>
-          ) : normalizedSearch ? (
-            <p className="hm010-loading">No recommendations match &ldquo;{searchTerm}&rdquo;.</p>
           ) : (
             <p className="hm010-loading">No recommended products right now.</p>
           )}
         </section>
-
-        {normalizedSearch && (
-          <p className="hm010-pagination-status" aria-live="polite">
-            Showing {filteredProducts.length} matching products for &ldquo;{searchTerm}&rdquo;.
-          </p>
-        )}
       </main>
 
       {/* Product detail drawer — slides in from the right */}

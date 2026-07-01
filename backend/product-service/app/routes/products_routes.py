@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -14,6 +16,14 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1/products", tags=["Products v1"])
+
+DEFAULT_CAROUSEL_FILES = [
+    "Designer_1.png",
+    "Designer_2.png",
+    "Designer_3.png",
+    "3d-rendering-for-interior-design-modern-1536x1536.webp",
+    "3d-rendering-for-interior-design-luxury-1536x1536.webp",
+]
 
 
 def _build_category_filter_ids(db: Session, category_slug: str) -> list[int]:
@@ -64,6 +74,31 @@ def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[
                 image_map[image.product_id] = resolve_image_url(image.image_url)
 
     return image_map
+
+
+@router.get("/carousel")
+def get_carousel_images():
+    bucket = os.getenv("CAROUSEL_BUCKET", "cs-pcs-gcp-cr-10055-ecommerce-poc-assets").strip()
+    prefix = os.getenv("CAROUSEL_PREFIX", "carousel images").strip().strip("/")
+    file_names_raw = os.getenv("CAROUSEL_FILES", "")
+
+    file_names = [name.strip() for name in file_names_raw.split(",") if name.strip()]
+    if not file_names:
+        file_names = DEFAULT_CAROUSEL_FILES
+
+    items = []
+    for file_name in file_names:
+        object_path = f"{prefix}/{file_name}" if prefix else file_name
+        image_url = resolve_image_url(f"gs://{bucket}/{object_path}")
+        items.append({
+            "file_name": file_name,
+            "image_url": image_url,
+        })
+
+    return {
+        "version": "v1",
+        "items": items,
+    }
 
 
 @router.get("", response_model=ProductListResponse)
