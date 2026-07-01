@@ -76,7 +76,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
 
           <div className="hm010-actions">
             <button type="button">Wish List</button>
-            <button type="button">Cart</button>
+            <button type="button" onClick={() => navigate('/cart')}>Cart</button>
             <button type="button">Global</button>
             {isLoggedIn ? (
               <div 

@@ -6,6 +6,8 @@ import CategoryPage from './pages/CategoryPage'
 import SearchResults from './pages/SearchResults'
 import Login from './components/Login'
 import Register from './components/Register'
+import CartPage from './pages/CartPage'
+import CheckoutPage from './pages/CheckoutPage'
 
 export default function App() {
   const [userEmail, setUserEmail] = useState(null)
@@ -42,6 +44,8 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path="/category/:slug" element={<CategoryPage />} />
           <Route path="/search" element={<SearchResults />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}
