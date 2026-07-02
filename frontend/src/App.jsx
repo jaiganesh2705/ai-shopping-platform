@@ -8,27 +8,25 @@ import Login from './components/Login'
 import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
+import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
 
-const CART_STORAGE_KEY = 'cartItems'
-
-const readStoredCart = () => {
-  try {
-    const stored = localStorage.getItem(CART_STORAGE_KEY)
-    return stored ? JSON.parse(stored) : []
-  } catch {
-    return []
-  }
-}
+const mapCartItems = (items = []) => items.map((item) => ({
+  id: item.cart_item_id,
+  productId: item.product_id,
+  name: item.product_name,
+  price: Number(item.unit_price || 0),
+  currency: item.currency || 'JPY',
+  quantity: item.quantity || 1,
+  image: item.product_image_url || null,
+  sellerName: item.seller_name || 'HomeDeco',
+  shippingLabel: item.shipping_label || 'FREE delivery Tomorrow 5AM - 1PM',
+}))
 
 export default function App() {
   const [userEmail, setUserEmail] = useState(null)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [cartItems, setCartItems] = useState(readStoredCart)
+  const [cartItems, setCartItems] = useState([])
   const [cartMessage, setCartMessage] = useState('')
-
-  useEffect(() => {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems))
-  }, [cartItems])
 
   useEffect(() => {
     if (!cartMessage) return undefined
@@ -50,10 +48,23 @@ export default function App() {
     }
   }, [])
 
+  const refreshCart = async () => {
+    const res = await getCart()
+    setCartItems(mapCartItems(res.data?.items || []))
+  }
+
+  useEffect(() => {
+    refreshCart().catch(() => {
+      setCartItems([])
+      setCartMessage('Cart service is unavailable.')
+    })
+  }, [])
+
   const handleLogin = (email) => {
     setUserEmail(email)
     setIsLoggedIn(true)
     localStorage.setItem('userEmail', email)
+    refreshCart().catch(() => setCartMessage('Cart service is unavailable.'))
   }
 
   const handleLogout = () => {
@@ -61,43 +72,44 @@ export default function App() {
     setIsLoggedIn(false)
     localStorage.removeItem('userEmail')
     localStorage.removeItem('access_token')
+    refreshCart().catch(() => setCartMessage('Cart service is unavailable.'))
   }
 
-  const handleAddToCart = (product) => {
-    const productId = product.id
+  const handleAddToCart = async (product) => {
     setCartMessage(`${product.title || product.name || 'Item'} added to cart.`)
-    setCartItems((prevItems) => {
-      const existingItem = prevItems.find((item) => item.id === productId)
-      if (existingItem) {
-        return prevItems.map((item) =>
-          item.id === productId ? { ...item, quantity: item.quantity + 1 } : item
-        )
-      }
-
-      return [
-        ...prevItems,
-        {
-          id: productId,
-          name: product.title || product.name || 'HomeDeco Product',
-          price: Number(product.price || 0),
-          currency: product.currency || 'JPY',
-          quantity: 1,
-          image: product.primary_image_url || product.image_url || product.image || null,
-        },
-      ]
-    })
+    try {
+      const res = await addCartItem({
+        product_id: product.id,
+        product_name: product.title || product.name || 'HomeDeco Product',
+        product_image_url: product.primary_image_url || product.image_url || product.image || null,
+        unit_price: Number(product.price || 0),
+        currency: product.currency || 'JPY',
+        quantity: 1,
+        seller_name: product.seller_name || product.brand || 'HomeDeco',
+        shipping_label: 'FREE delivery Tomorrow 5AM - 1PM',
+      })
+      setCartItems(mapCartItems(res.data?.items || []))
+    } catch {
+      setCartMessage('Unable to add item to cart.')
+    }
   }
 
-  const handleUpdateCartQuantity = (id, quantity) => {
-    setCartItems((prevItems) =>
-      prevItems
-        .map((item) => (item.id === id ? { ...item, quantity } : item))
-        .filter((item) => item.quantity > 0)
-    )
+  const handleUpdateCartQuantity = async (id, quantity) => {
+    try {
+      const res = await updateCartItem(id, { quantity })
+      setCartItems(mapCartItems(res.data?.items || []))
+    } catch {
+      setCartMessage('Unable to update cart item.')
+    }
   }
 
-  const handleRemoveCartItem = (id) => {
-    setCartItems((prevItems) => prevItems.filter((item) => item.id !== id))
+  const handleRemoveCartItem = async (id) => {
+    try {
+      const res = await deleteCartItem(id)
+      setCartItems(mapCartItems(res.data?.items || []))
+    } catch {
+      setCartMessage('Unable to remove cart item.')
+    }
   }
 
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)

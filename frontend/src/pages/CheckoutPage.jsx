@@ -1,5 +1,7 @@
 import './CheckoutPage.css'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { getCheckout, placeOrder } from '../services/api'
 import { inlineProductFallback } from '../utils/productHelpers'
 
 const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', {
@@ -10,25 +12,42 @@ const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', 
 
 export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem }) {
   const navigate = useNavigate()
-  const location = useLocation()
-  const selectedItemIds = location.state?.selectedItemIds
-  const checkoutItems = Array.isArray(selectedItemIds)
-    ? cartItems.filter((item) => selectedItemIds.includes(item.id))
-    : cartItems
+  const [checkoutData, setCheckoutData] = useState(null)
+  const [checkoutMessage, setCheckoutMessage] = useState('')
+  const checkoutItems = cartItems
   const currency = cartItems[0]?.currency || 'JPY'
-  const productTotal = checkoutItems.reduce(
+  const fallbackProductTotal = checkoutItems.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   )
   const freeShippingThreshold = 3000
   const standardShippingFee = 550
+  const checkoutSummary = checkoutData?.summary
+  const productTotal = checkoutSummary?.items_total ?? fallbackProductTotal
   const qualifiesForFreeShipping = checkoutItems.length > 0 && productTotal >= freeShippingThreshold
-  const shippingFee = checkoutItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0
-  const pointDiscount = 0
-  const orderTotal = checkoutItems.length ? productTotal + shippingFee - pointDiscount : 0
-  const pointsToEarn = checkoutItems.length ? Math.floor(productTotal / 100) : 0
-  const availablePoints = 4180
+  const shippingFee = checkoutSummary?.shipping_fee ?? (checkoutItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0)
+  const orderTotal = checkoutSummary?.order_total ?? (checkoutItems.length ? productTotal + shippingFee : 0)
+  const pointsToEarn = checkoutSummary?.points_to_earn ?? (checkoutItems.length ? Math.floor(productTotal / 100) : 0)
+  const availablePoints = checkoutSummary?.available_points ?? 4180
+  const deliveryAddress = checkoutData?.delivery_address
+  const paymentMethod = checkoutData?.payment_method
+  const shippingOptions = checkoutData?.shipping_options || []
   const deliveryDate = 'Jul 2, 2026'
+
+  useEffect(() => {
+    let isMounted = true
+    getCheckout()
+      .then((res) => {
+        if (isMounted) setCheckoutData(res.data || null)
+      })
+      .catch(() => {
+        if (isMounted) {
+          setCheckoutData(null)
+          setCheckoutMessage('Checkout service is unavailable.')
+        }
+      })
+    return () => { isMounted = false }
+  }, [cartItems])
 
   const increaseQuantity = (id) => {
     const item = cartItems.find((cartItem) => cartItem.id === id)
@@ -44,6 +63,15 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
     onRemoveItem(id)
   }
 
+  const handlePlaceOrder = async () => {
+    try {
+      const res = await placeOrder()
+      setCheckoutMessage(`Order placed: ${res.data?.order_id || 'success'}`)
+    } catch {
+      setCheckoutMessage('Unable to place order.')
+    }
+  }
+
   return (
     <main className="checkout-page">
       <div className="checkout-container">
@@ -51,8 +79,8 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
           <div className="checkout-main-column">
             <section className="checkout-card checkout-address-card">
               <div>
-                <h2>Delivering to SHIRO FUKADA</h2>
-                <p>260-0001, Gifu-ken, 1000 Shimmachi Chuo-ku, Japan</p>
+                <h2>Delivering to {deliveryAddress?.name || 'SHIRO FUKADA'}</h2>
+                <p>{deliveryAddress ? `${deliveryAddress.postal_code}, ${deliveryAddress.address_line}` : '260-0001, Gifu-ken, 1000 Shimmachi Chuo-ku, Japan'}</p>
                 <button type="button" className="checkout-link-button">Add delivery instructions</button>
               </div>
               <button type="button" className="checkout-link-button">Change</button>
@@ -60,7 +88,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
 
             <section className="checkout-card checkout-payment-card">
               <div>
-                <h2>Paying with Visa 8845</h2>
+                <h2>Paying with {paymentMethod?.type || 'Visa'} {paymentMethod?.last4 || '8845'}</h2>
                 <p>Installments available (depending on your card)</p>
                 <button type="button" className="checkout-link-button">Use HomeDeco Points</button>
                 <p className="checkout-payment-points">{availablePoints.toLocaleString()} pt available</p>
@@ -92,8 +120,8 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
                           <h3>{item.name}</h3>
                           <strong>{formatPrice(item.price * item.quantity, currency)}</strong>
                           <p className="checkout-prime-line">Prime</p>
-                          <p>Ships from HomeDeco Japan</p>
-                          <p>Sold by HomeDeco</p>
+                          <p>Ships from {item.sellerName}</p>
+                          <p>Sold by {item.sellerName}</p>
                           <div className="checkout-quantity-pill" aria-label="Quantity">
                             <button
                               type="button"
@@ -123,16 +151,16 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
                       </div>
 
                       <div className="checkout-delivery-options">
-                        <label>
-                          <input type="radio" name={`delivery-${item.id}`} defaultChecked />
-                          <span><strong>Fast</strong> Tomorrow, Jul 2</span>
-                          <em>FREE</em>
-                        </label>
-                        <label>
-                          <input type="radio" name={`delivery-${item.id}`} />
-                          <span><strong>Pick your date</strong> Friday, Jul 3<br /><button type="button" className="checkout-link-button">Change date</button></span>
-                          <em>FREE</em>
-                        </label>
+                        {(shippingOptions.length ? shippingOptions : [
+                          { id: 'fast', label: 'Fast', estimated_delivery: 'Tomorrow, Jul 2', fee: 0, selected: true },
+                          { id: 'pick_date', label: 'Pick your date', estimated_delivery: 'Friday, Jul 3', fee: 0, selected: false },
+                        ]).map((option) => (
+                          <label key={option.id}>
+                            <input type="radio" name={`delivery-${item.id}`} defaultChecked={option.selected} />
+                            <span><strong>{option.label}</strong> {option.estimated_delivery}{option.id === 'pick_date' && <><br /><button type="button" className="checkout-link-button">Change date</button></>}</span>
+                            <em>{option.fee === 0 ? 'FREE' : formatPrice(option.fee, currency)}</em>
+                          </label>
+                        ))}
                       </div>
                     </article>
                   ))}
@@ -166,9 +194,11 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
           </div>
 
           <aside className="checkout-summary" aria-label="Payment details">
-            <button type="button" className="checkout-summary-save-button" disabled={checkoutItems.length === 0}>
+            <button type="button" className="checkout-summary-save-button" disabled={checkoutItems.length === 0} onClick={handlePlaceOrder}>
               Place your order
             </button>
+
+            {checkoutMessage && <p className="checkout-service-message">{checkoutMessage}</p>}
 
             <p className="checkout-order-legal">
               By clicking the &quot;Place your order&quot; button, you place your order for the item after agreeing to HomeDeco&apos;s <button type="button" className="checkout-link-button">Terms and Conditions</button>, <button type="button" className="checkout-link-button">privacy notice</button> and other terms of sale. For prices, product details and seller information, please see each item&apos;s detail page.

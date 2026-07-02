@@ -102,7 +102,7 @@ export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) 
   }
 
   const proceedToCheckout = () => {
-    navigate('/checkout', { state: { selectedItemIds: [...selectedItemIds] } })
+    navigate('/checkout')
   }
 
   return (
@@ -145,7 +145,7 @@ export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) 
                     <h2>{item.name}</h2>
                     <p className="cart-stock-status">In Stock</p>
                     <p className="cart-prime-line">Prime</p>
-                    <p className="cart-delivery-note">FREE delivery Tomorrow 5AM - 1PM</p>
+                    <p className="cart-delivery-note">{item.shippingLabel}</p>
 
                     <label className="cart-item-gift-option">
                       <input
