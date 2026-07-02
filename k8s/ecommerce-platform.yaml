@@ -207,6 +207,10 @@ spec:
               value: "metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
             - name: no_proxy
               value: "metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
+            - name: VERTEX_INTENT_MODEL
+              value: "gemini-2.5-flash"
+            - name: VERTEX_LOCATION
+              value: "global"
           resources:
             requests:
               memory: "128Mi"
