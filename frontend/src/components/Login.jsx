@@ -23,9 +23,11 @@ const countries = [
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate()
-  const handleLoginSuccess = (userIdentifier) => { 
-    if (onLogin) onLogin(userIdentifier); 
-    else navigate('/') 
+  const handleLoginSuccess = (userIdentifier) => {
+    if (onLogin) {
+      onLogin(userIdentifier)
+    }
+    navigate('/')
   }
   const [step, setStep] = useState('identifier')
   // 'identifier' | 'password' | 'register' | 'otp-login'
@@ -448,7 +450,7 @@ export default function Login({ onLogin }) {
         <CreateAccount
           identifier={getSubmitIdentifier()}
           onBack={handleBackToIdentifier}
-          onLogin={onLogin}
+          onLogin={handleLoginSuccess}
         />
       )}
 
