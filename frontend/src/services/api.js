@@ -77,6 +77,44 @@ export const searchProducts = ({
     },
   })
 
+export const extractSearchIntent = (query = '') =>
+  productApi.post('/search/intent', {
+    query,
+  })
+
+// ─── Identity helpers ────────────────────────────────────────────────────────
+
+// Returns numeric user_id from stored JWT payload, or null if not logged in.
+export const getCurrentUserId = () => {
+  try {
+    const token = localStorage.getItem('access_token')
+    if (!token) return null
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    // User Service JWT uses 'sub' as numeric user id
+    return payload?.sub ? parseInt(payload.sub, 10) : null
+  } catch {
+    return null
+  }
+}
+
+// Returns a stable anonymous session ID persisted in sessionStorage.
+export const getSessionId = () => {
+  let sid = sessionStorage.getItem('search_session_id')
+  if (!sid) {
+    sid = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9)
+    sessionStorage.setItem('search_session_id', sid)
+  }
+  return sid
+}
+
+// ─── Analytics endpoints ──────────────────────────────────────────────────────
+
+export const logSearchQuery = (data) =>
+  productApi.post('/analytics/search-log', data)
+
+export const getTrendingSearches = (limit = 10) =>
+  productApi.get('/analytics/trending-searches', { params: { limit } })
+
 export const getSearchSuggestions = (q = '', limit = 10) =>
   productApi.get('/search/suggestions', {
     params: { q, limit },

@@ -130,3 +130,80 @@ class ProductSynonym(Base):
     context = Column(String(100), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ProductKeyword(Base):
+    """Curated keywords for each product to improve AI-powered search"""
+    __tablename__ = "product_keywords"
+    __table_args__ = (
+        UniqueConstraint("product_id", "keyword", name="uq_product_keyword"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    keyword = Column(String(100), nullable=False, index=True)
+    priority = Column(Integer, nullable=False, default=100)  # Higher = more important
+    source = Column(String(50), nullable=False, default="manual")  # "ai", "manual", "extracted"
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    product = relationship("Product")
+
+
+class Inventory(Base):
+    """Warehouse-level inventory tracking for multi-location stock management"""
+    __tablename__ = "inventory"
+    __table_args__ = (
+        UniqueConstraint("product_id", "warehouse_id", name="uq_product_warehouse"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    warehouse_id = Column(Integer, nullable=False)
+    warehouse_name = Column(String(150), nullable=False)  # e.g., "Mumbai Central", "Bangalore South"
+    stock_qty = Column(Integer, nullable=False, default=0)
+    reorder_level = Column(Integer, nullable=False, default=10)
+    location = Column(String(200), nullable=True)  # Shelf/rack location within warehouse
+    last_counted_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    product = relationship("Product")
+
+
+class UserSearchHistory(Base):
+    """User search queries for personalization and analytics"""
+    __tablename__ = "user_search_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)  # NULL for anonymous users
+    query_text = Column(String(500), nullable=False, index=True)
+    intent = Column(String(50), nullable=True)  # "move_out", "wfh_setup", etc.
+    result_count = Column(Integer, nullable=False, default=0)
+    clicked_product_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True)
+    dwell_time_ms = Column(Integer, nullable=True)  # How long user stayed on results page
+    session_id = Column(String(100), nullable=True)  # Track user session
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+    product = relationship("Product")
+
+
+class SearchQuery(Base):
+    """Aggregated search analytics for trending searches and insights"""
+    __tablename__ = "search_queries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    query_text = Column(String(500), nullable=False, unique=True, index=True)
+    detected_intent = Column(String(50), nullable=True)  # What AI detected
+    search_count = Column(Integer, nullable=False, default=1)  # Total times searched
+    result_count_avg = Column(Numeric(5, 1), nullable=True)  # Average results returned
+    click_through_rate = Column(Numeric(4, 2), nullable=True)  # CTR %
+    conversion_rate = Column(Numeric(4, 2), nullable=True)  # Conversion %
+    top_clicked_product_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True)
+    is_trending = Column(Boolean, default=False, nullable=False)  # Popular recently
+    last_searched_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    product = relationship("Product")

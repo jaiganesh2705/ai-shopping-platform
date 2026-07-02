@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import './Home.css'
-import { searchProducts, getSearchSuggestions, getSearchFilters, getCategories } from '../services/api'
+import { searchProducts, getSearchSuggestions, getSearchFilters, getCategories, extractSearchIntent, logSearchQuery, getCurrentUserId, getSessionId } from '../services/api'
 import {
   inlineProductFallback,
   currencyFormat,
@@ -19,6 +19,8 @@ export default function SearchResults() {
   const [totalCount, setTotalCount] = useState(0)
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [intentData, setIntentData] = useState(null)
+  const [aiAssistedSearch, setAiAssistedSearch] = useState(false)
 
   // Filter states
   const [sortBy, setSortBy] = useState('relevance')
@@ -55,30 +57,92 @@ export default function SearchResults() {
     if (!searchQuery.trim()) {
       setResults([])
       setTotalCount(0)
+      setIntentData(null)
+      setAiAssistedSearch(false)
       return
     }
 
     setLoading(true)
-    searchProducts({
-      q: searchQuery.trim(),
-      categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-      brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-      minPrice: priceRange[0],
-      maxPrice: priceRange[1],
-      inStock,
-      sortBy,
-      limit: 100,
-      offset: 0,
-    })
-      .then((res) => {
-        setResults(res.data?.items || [])
-        setTotalCount(res.data?.total_count || 0)
+    
+    // Determine if this is a sentence-style query (4+ words)
+    const wordCount = searchQuery.trim().split(/\s+/).length
+    const useSentenceQuery = wordCount >= 4
+    
+    // If sentence query, extract intent first
+    if (useSentenceQuery) {
+      extractSearchIntent(searchQuery.trim())
+        .then((intentRes) => {
+          const intent = intentRes.data?.payload
+          setIntentData(intent)
+          
+          // Use intent path for retrieval (backend auto-detects sentence queries)
+          return searchProducts({
+            q: searchQuery.trim(),
+            categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
+            brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
+            minPrice: priceRange[0],
+            maxPrice: priceRange[1],
+            inStock,
+            sortBy,
+            limit: 100,
+            offset: 0,
+          })
+        })
+        .then((res) => {
+          const items = res.data?.items || []
+          const count = res.data?.total_count || 0
+          setResults(items)
+          setTotalCount(count)
+          setAiAssistedSearch(true)
+          // Log search with intent + user identity
+          logSearchQuery({
+            query_text: searchQuery.trim(),
+            intent: intentData?.intent || null,
+            user_id: getCurrentUserId(),
+            session_id: getSessionId(),
+            result_count: count,
+          }).catch(() => {})
+        })
+        .catch(() => {
+          setResults([])
+          setTotalCount(0)
+          setAiAssistedSearch(false)
+        })
+        .finally(() => setLoading(false))
+    } else {
+      // Short keyword queries use regular lexical search
+      searchProducts({
+        q: searchQuery.trim(),
+        categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
+        brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
+        minPrice: priceRange[0],
+        maxPrice: priceRange[1],
+        inStock,
+        sortBy,
+        limit: 100,
+        offset: 0,
       })
-      .catch(() => {
-        setResults([])
-        setTotalCount(0)
-      })
-      .finally(() => setLoading(false))
+        .then((res) => {
+          const items = res.data?.items || []
+          const count = res.data?.total_count || 0
+          setResults(items)
+          setTotalCount(count)
+          setAiAssistedSearch(false)
+          // Log search (no intent for keyword queries)
+          logSearchQuery({
+            query_text: searchQuery.trim(),
+            intent: null,
+            user_id: getCurrentUserId(),
+            session_id: getSessionId(),
+            result_count: count,
+          }).catch(() => {})
+        })
+        .catch(() => {
+          setResults([])
+          setTotalCount(0)
+        })
+        .finally(() => setLoading(false))
+    }
   }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory])
 
   const handleSelectProduct = async (productId) => {
@@ -347,6 +411,11 @@ export default function SearchResults() {
           <h2 style={{ margin: 0, marginBottom: '5px' }}>
             {totalCount} products for &ldquo;{searchQuery}&rdquo;
           </h2>
+          {aiAssistedSearch && intentData && (
+            <p style={{ margin: '5px 0 0 0', color: '#0073e6', fontSize: '12px', fontWeight: '500' }}>
+              🤖 AI-assisted search: intent={intentData.intent} | categories=[{intentData.categories.join(', ')}]
+            </p>
+          )}
           {loading && <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '14px' }}>Loading...</p>}
         </section>
 
@@ -360,7 +429,17 @@ export default function SearchResults() {
           {results.length === 0 && !loading && (
             <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '60px 20px', color: '#999' }}>
               <h3>No products found</h3>
-              <p>Try a different search term or adjust your filters</p>
+              <p>
+                {aiAssistedSearch ? (
+                  <>
+                    AI search understood: <strong>{intentData?.intent}</strong>
+                    <br />
+                    Try adjusting filters or use different keywords for better results
+                  </>
+                ) : (
+                  <>Try a different search term or adjust your filters</>
+                )}
+              </p>
             </div>
           )}
 

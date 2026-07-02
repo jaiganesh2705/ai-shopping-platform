@@ -20,6 +20,7 @@ from app.search import (
     get_search_suggestions,
     get_synonym_variations,
     search_products,
+    search_products_with_intent,
 )
 
 router = APIRouter(prefix="/api/v1/search", tags=["Search v1"])
@@ -104,21 +105,47 @@ def search_products_endpoint(
        GET /api/v1/search/products?q=bed&in_stock=true&sort_by=rating
     """
     
-    # Perform search
-    products, total_count = search_products(
-        db,
-        search_term=q,
-        category_id=category_id,
-        brand=brand,
-        attr_key=attr_key,
-        attr_value=attr_value,
-        min_price=min_price,
-        max_price=max_price,
-        in_stock_only=in_stock,
-        limit=limit,
-        offset=offset,
-        sort_by=sort_by,
-    )
+    # Perform intent-aware retrieval for long natural-language queries.
+    use_intent_aware_search = bool(q and len(q.split()) >= 4 and sort_by == "relevance")
+    if use_intent_aware_search:
+        intent_payload, source, fallback_used = extract_search_intent(q)
+        logger.info(
+            "search_products intent_path source=%s fallback=%s intent=%s q=%s",
+            source,
+            fallback_used,
+            intent_payload.get("intent"),
+            q[:180],
+        )
+        products, total_count = search_products_with_intent(
+            db,
+            original_query=q,
+            intent_payload=intent_payload,
+            category_id=category_id,
+            brand=brand,
+            attr_key=attr_key,
+            attr_value=attr_value,
+            min_price=min_price,
+            max_price=max_price,
+            in_stock_only=in_stock,
+            limit=limit,
+            offset=offset,
+            sort_by=sort_by,
+        )
+    else:
+        products, total_count = search_products(
+            db,
+            search_term=q,
+            category_id=category_id,
+            brand=brand,
+            attr_key=attr_key,
+            attr_value=attr_value,
+            min_price=min_price,
+            max_price=max_price,
+            in_stock_only=in_stock,
+            limit=limit,
+            offset=offset,
+            sort_by=sort_by,
+        )
     
     # Get images
     product_ids = [p.id for p in products]
