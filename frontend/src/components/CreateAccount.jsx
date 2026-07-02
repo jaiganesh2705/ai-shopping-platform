@@ -33,12 +33,12 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
     try {
       await sendOtp(identifier)
       if (isEmail(identifier)) {
-        setOtpMessage('認証コードを送信しました。メールをご確認ください。')
+        setOtpMessage('We sent a verification code. Please check your email.')
       } else {
-        setOtpMessage('認証コードを送信しました。SMSをご確認ください。')
+        setOtpMessage('We sent a verification code. Please check your SMS messages.')
       }
     } catch (err) {
-      setError(err.response?.data?.detail || '認証コード送信に失敗しました')
+      setError(err.response?.data?.detail || 'Could not send the verification code')
     } finally {
       setOtpLoading(false)
     }
@@ -64,12 +64,12 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
     setError('')
 
     if (form.password !== form.confirmPassword) {
-      setError('パスワードが一致しません')
+      setError('Passwords do not match')
       return
     }
 
     if (form.password.length < 6) {
-      setError('パスワードは6文字以上で入力してください')
+      setError('Password must be at least 6 characters')
       return
     }
 
@@ -96,9 +96,9 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
         localStorage.setItem('access_token', res.data.access_token)
       }
 
-      onLogin()
+      onLogin?.()
     } catch (err) {
-      setError(err.response?.data?.detail || 'アカウント作成に失敗しました')
+      setError(err.response?.data?.detail || 'Account creation failed')
     } finally {
       setLoading(false)
     }
@@ -110,19 +110,19 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
 
   return (
     <div style={styles.card}>
-      <h1 style={styles.title}>新規アカウント作成</h1>
+      <h1 style={styles.title}>Create Account</h1>
 
       <p style={styles.sendToText}>
-        認証コードの送信先:{identifier}{' '}
+        Verification code sent to: {identifier}{' '}
         <button style={styles.editButton} type="button" onClick={onBack}>
-          編集
+          Edit
         </button>
       </p>
 
       {otpMessage && <p style={styles.success}>{otpMessage}</p>}
 
       <form onSubmit={handleSubmit}>
-        <label style={styles.label}>認証コード</label>
+        <label style={styles.label}>Verification Code</label>
         <input
           style={styles.input}
           name="verificationCode"
@@ -138,13 +138,13 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
             onClick={handleResendCode}
             disabled={otpLoading}
           >
-            {otpLoading ? '送信中...' : 'コードの再送信'}
+            {otpLoading ? 'Sending...' : 'Resend code'}
           </button>
         </div>
 
         <div style={styles.nameRow}>
           <div style={styles.nameField}>
-            <label style={styles.label}>姓</label>
+            <label style={styles.label}>Last Name</label>
             <input
               style={styles.input}
               name="lastName"
@@ -155,7 +155,7 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
           </div>
 
           <div style={styles.nameField}>
-            <label style={styles.label}>名</label>
+            <label style={styles.label}>First Name</label>
             <input
               style={styles.input}
               name="firstName"
@@ -166,7 +166,7 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
           </div>
         </div>
 
-        <label style={styles.label}>パスワード</label>
+  <label style={styles.label}>Password</label>
         <input
           style={styles.passwordInput}
           name="password"
@@ -176,7 +176,7 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
           required
         />
 
-        <label style={styles.label}>パスワード 確認用</label>
+  <label style={styles.label}>Confirm Password</label>
         <input
           style={styles.passwordInput}
           name="confirmPassword"
@@ -189,7 +189,7 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
         {error && <p style={styles.error}>{error}</p>}
 
         <button style={styles.createButton} type="submit" disabled={loading}>
-          {loading ? '作成中...' : 'アカウント作成'}
+          {loading ? 'Creating...' : 'Create Account'}
         </button>
       </form>
     </div>
