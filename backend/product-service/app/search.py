@@ -8,7 +8,37 @@ from typing import Optional
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
-from app.models import Product, ProductAttribute, ProductImage, ProductSynonym
+from app.models import Category, Product, ProductAttribute, ProductImage, ProductSynonym
+
+
+_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "for",
+    "from",
+    "how",
+    "i",
+    "in",
+    "is",
+    "it",
+    "me",
+    "my",
+    "of",
+    "on",
+    "or",
+    "out",
+    "place",
+    "the",
+    "to",
+    "we",
+    "with",
+    "you",
+}
 
 
 def normalize_search_term(term: str) -> str:
@@ -306,6 +336,159 @@ def search_products(
         products = [p for p, _ in products_with_scores]
     
     return products, total_count
+
+
+def _clean_terms(terms: list[str], max_terms: int = 12) -> list[str]:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+
+    for term in terms:
+        normalized = normalize_search_term(term)
+        if not normalized:
+            continue
+
+        for token in normalized.split():
+            if len(token) < 3 or token in _STOPWORDS or token in seen:
+                continue
+            seen.add(token)
+            cleaned.append(token)
+            if len(cleaned) >= max_terms:
+                return cleaned
+
+    return cleaned
+
+
+def _calculate_intent_score(product: Product, original_query: str, terms: list[str], categories: list[str]) -> float:
+    score = calculate_relevance_score(product, normalize_search_term(original_query))
+
+    title_lower = (product.title or "").lower()
+    short_desc_lower = (product.short_description or "").lower()
+    desc_lower = (product.description or "").lower()
+    brand_lower = (product.brand or "").lower()
+    category_name = (product.category.name.lower() if product.category and product.category.name else "")
+    category_slug = (product.category.slug.lower() if product.category and product.category.slug else "")
+
+    for term in terms:
+        if term in title_lower:
+            score += 1.6
+        if term in short_desc_lower or term in desc_lower:
+            score += 0.9
+        if term in brand_lower:
+            score += 0.7
+
+    for category_term in categories:
+        normalized_category_term = normalize_search_term(category_term)
+        if not normalized_category_term:
+            continue
+        if normalized_category_term in category_name or normalized_category_term in category_slug:
+            score += 2.5
+
+    if product.stock_qty > 0:
+        score += 0.2
+
+    return score
+
+
+def search_products_with_intent(
+    db: Session,
+    original_query: str,
+    intent_payload: dict,
+    category_id: Optional[int] = None,
+    brand: Optional[str] = None,
+    attr_key: Optional[str] = None,
+    attr_value: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    in_stock_only: bool = False,
+    limit: int = 20,
+    offset: int = 0,
+    sort_by: str = "relevance",
+) -> tuple[list[Product], int]:
+    """
+    Intent-aware search retrieval and ranking.
+
+    Uses intent keywords to improve recall for natural-language queries.
+    Combines original query + keywords from AI intent extraction.
+    Note: AI-returned categories are semantic labels (e.g. "packing", "storage")
+    and don't directly map to database category names, so we use keyword matching instead.
+    """
+    # Combine original query + AI-extracted keywords (skip intent category names as they don't map to DB)
+    raw_terms: list[str] = [original_query]
+    raw_terms.extend(intent_payload.get("keywords") or [])
+    # Intentionally skip: intent_payload.get("categories") - these are semantic labels, not DB category names
+
+    search_terms = _clean_terms(raw_terms)
+
+    query = db.query(Product).filter(Product.is_active.is_(True))
+
+    # Build intent-aware text recall query using only keywords (not category names)
+    recall_filters = []
+    for term in search_terms:
+        recall_filters.append(func.lower(Product.title).contains(term))
+        recall_filters.append(func.lower(Product.short_description).contains(term))
+        recall_filters.append(func.lower(Product.description).contains(term))
+        recall_filters.append(func.lower(Product.brand).contains(term))
+
+    if recall_filters:
+        query = query.filter(or_(*recall_filters))
+    else:
+        # Fallback: if no recall filters generated, use regular search on original query
+        query = build_search_query(
+            db,
+            search_term=original_query,
+            category_id=category_id,
+            brand=brand,
+            min_price=min_price,
+            max_price=max_price,
+            in_stock_only=in_stock_only,
+        )
+
+    if category_id:
+        query = query.filter(Product.category_id == category_id)
+
+    if brand:
+        query = query.filter(func.lower(Product.brand) == brand.lower())
+
+    if min_price is not None:
+        query = query.filter(Product.price >= min_price)
+
+    if max_price is not None:
+        query = query.filter(Product.price <= max_price)
+
+    if in_stock_only:
+        query = query.filter(Product.stock_qty > 0)
+
+    if attr_key and attr_value:
+        attr_product_ids = search_products_by_attribute(db, attr_key, attr_value)
+        if attr_product_ids:
+            query = query.filter(Product.id.in_(attr_product_ids))
+        else:
+            return [], 0
+
+    total_count = query.with_entities(func.count(Product.id)).scalar() or 0
+    if total_count == 0:
+        return [], 0
+
+    # Pull a larger candidate set and then apply ranking in memory.
+    candidate_size = min(max(limit * 5, 80), 400)
+    candidates = query.limit(candidate_size).all()
+
+    if sort_by == "price_asc":
+        candidates.sort(key=lambda p: float(p.price))
+    elif sort_by == "price_desc":
+        candidates.sort(key=lambda p: float(p.price), reverse=True)
+    elif sort_by == "newest":
+        candidates.sort(key=lambda p: p.created_at, reverse=True)
+    elif sort_by == "rating":
+        candidates.sort(key=lambda p: (float(p.rating_avg), p.rating_count), reverse=True)
+    else:
+        candidates.sort(
+            key=lambda p: _calculate_intent_score(p, original_query, search_terms, []),
+            reverse=True,
+        )
+
+    paginated = candidates[offset : offset + limit]
+    return paginated, total_count
 
 
 def get_search_suggestions(
