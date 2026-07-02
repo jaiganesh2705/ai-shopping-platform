@@ -35,7 +35,7 @@ export function currencyFormat(value, currency = 'INR') {
   }).format(numeric)
 }
 
-export function ProductCard({ product, onSelect }) {
+export function ProductCard({ product, onSelect, onAddToCart }) {
   return (
     <article
       className="hm010-product-card hm010-product-card-clickable"
@@ -66,7 +66,10 @@ export function ProductCard({ product, onSelect }) {
           type="button"
           className="hm010-cart-btn"
           aria-label="Add to cart"
-          onClick={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            onAddToCart?.(product)
+          }}
         >
           Cart
         </button>
@@ -75,7 +78,7 @@ export function ProductCard({ product, onSelect }) {
   )
 }
 
-export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar }) {
+export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar, onAddToCart }) {
   return (
     <aside className={`hm010-drawer ${product || loading ? 'is-open' : ''}`} aria-hidden={!product && !loading}>
       <div className="hm010-drawer-head">
@@ -99,6 +102,13 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
           />
           <h4>{product.title}</h4>
           <p className="hm010-drawer-price">{currencyFormat(product.price, product.currency)}</p>
+          <button
+            type="button"
+            className="hm010-drawer-cart-btn"
+            onClick={() => onAddToCart?.(product)}
+          >
+            Add to Cart
+          </button>
           {product.short_description && <p>{product.short_description}</p>}
           {product.description && <p className="hm010-drawer-description">{product.description}</p>}
 
@@ -120,7 +130,7 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
                   key={item.id}
                   type="button"
                   className="hm010-similar-item"
-                  onClick={() => onSelectSimilar(item.id)}
+                  onClick={() => onSelectSimilar?.(item.id)}
                 >
                   <img
                     src={item.image_url || inlineProductFallback}

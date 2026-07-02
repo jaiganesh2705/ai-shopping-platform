@@ -44,7 +44,7 @@ const fallbackHeroSlides = carouselMeta.map((entry) => ({
   fileName: entry.fileName,
 }))
 
-export default function Home() {
+export default function Home({ onAddToCart }) {
   const navigate = useNavigate()
   // Don't use search params on home page anymore - search goes to /search page
 
@@ -334,7 +334,7 @@ export default function Home() {
           {featuredVisible.length > 0 ? (
             <div className="hm010-recommended-row">
               {featuredVisible.map((p) => (
-                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} onAddToCart={onAddToCart} />
               ))}
             </div>
           ) : homeProductsLoading ? (
@@ -372,7 +372,7 @@ export default function Home() {
           {recommendedVisible.length > 0 ? (
             <div className="hm010-recommended-row">
               {recommendedVisible.map((p) => (
-                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} onAddToCart={onAddToCart} />
               ))}
             </div>
           ) : homeProductsLoading ? (
@@ -389,6 +389,7 @@ export default function Home() {
         loading={detailLoading}
         onClose={() => setSelectedProduct(null)}
         onSelectSimilar={handleSelectProduct}
+        onAddToCart={onAddToCart}
       />
     </>
   )
