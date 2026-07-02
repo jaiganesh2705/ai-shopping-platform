@@ -8,7 +8,7 @@ from typing import Optional
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
-from app.models import Category, Product, ProductAttribute, ProductImage, ProductSynonym
+from app.models import Category, Product, ProductAttribute, ProductImage, ProductSynonym, ProductKeyword
 
 
 _STOPWORDS = {
@@ -101,6 +101,60 @@ def get_synonym_variations(db: Session, search_term: str, language_code: str = "
             unique_terms.append(term)
     
     return unique_terms
+
+
+def enhance_search_terms_with_keywords(
+    db: Session,
+    search_terms: list[str],
+    max_terms: int = 20,
+) -> list[str]:
+    """
+    Enhance search terms by including relevant product keywords.
+    This helps find products even when keywords don't exactly match the query.
+    
+    Example: If user searches "moving supplies", this adds keywords like
+    "boxes", "packing tape", "organizer" that are tagged on relevant products.
+    
+    Args:
+        db: Database session
+        search_terms: List of normalized search terms
+        max_terms: Maximum total terms to include
+        
+    Returns:
+        Enhanced list of search terms
+    """
+    if not search_terms:
+        return []
+    
+    enhanced_terms = list(search_terms)  # Start with original terms
+    seen = set(enhanced_terms)
+    
+    # For each search term, find high-priority keywords from products matching that term
+    for term in search_terms:
+        # Find product keywords that might be related
+        related_keywords = db.query(ProductKeyword.keyword).filter(
+            ProductKeyword.is_active.is_(True),
+            ProductKeyword.priority >= 100,  # Only high-priority keywords
+            or_(
+                ProductKeyword.keyword.contains(term),
+                ProductKeyword.product_id.in_(
+                    db.query(Product.id).filter(
+                        or_(
+                            func.lower(Product.title).contains(term),
+                            func.lower(Product.description).contains(term),
+                            func.lower(Product.brand).contains(term),
+                        )
+                    )
+                ),
+            ),
+        ).limit(5).all()
+        
+        for kw in related_keywords:
+            if kw[0] not in seen and len(enhanced_terms) < max_terms:
+                enhanced_terms.append(kw[0])
+                seen.add(kw[0])
+    
+    return enhanced_terms[:max_terms]
 
 
 def build_search_query(

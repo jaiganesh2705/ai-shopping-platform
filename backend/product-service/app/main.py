@@ -12,6 +12,7 @@ from app.database import Base
 from app.routes.categories_routes import router as categories_router
 from app.routes.products_routes import router as products_router
 from app.routes.search_routes import router as search_router
+from app.routes.analytics_routes import router as analytics_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -42,6 +43,7 @@ app.add_middleware(
 app.include_router(categories_router)
 app.include_router(products_router)
 app.include_router(search_router)
+app.include_router(analytics_router)
 
 # Serve local image folder when LOCAL_IMAGE_PATH is set (local dev only).
 # This explicit route is more robust on Windows paths with spaces and '&'.
