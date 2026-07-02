@@ -1,72 +1,44 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import './CartPage.css'
+import { inlineProductFallback } from '../utils/productHelpers'
 
-export default function CartPage() {
+export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) {
   const navigate = useNavigate()
-  const [cartItems, setCartItems] = useState([
-    {
-      id: 1,
-      name: 'Comfort Design Chair',
-      color: 'Red',
-      price: 7700,
-      quantity: 1,
-      image: null,
-    },
-    {
-      id: 2,
-      name: 'Comfort Design Chair',
-      color: 'Red',
-      price: 7700,
-      quantity: 1,
-      image: null,
-    },
-    {
-      id: 3,
-      name: 'Comfort Design Chair',
-      color: 'Red',
-      price: 7700,
-      quantity: 1,
-      image: null,
-    },
-  ])
 
   const freeShippingThreshold = 3000
-  const shippingFee = 550
+  const standardShippingFee = 550
+  const currency = cartItems[0]?.currency || 'JPY'
 
   const subtotal = useMemo(() => {
     return cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
   }, [cartItems])
 
-  const total = subtotal + shippingFee
+  const qualifiesForFreeShipping = cartItems.length > 0 && subtotal >= freeShippingThreshold
+  const shippingFee = cartItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0
+  const total = cartItems.length ? subtotal + shippingFee : 0
   const remainingForFreeShipping = Math.max(freeShippingThreshold - subtotal, 0)
 
   const formatPrice = (price) => {
-    return `¥${price.toLocaleString()}`
+    return new Intl.NumberFormat('ja-JP', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(price)
   }
 
   const increaseQuantity = (id) => {
-    setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item.id === id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      )
-    )
+    const item = cartItems.find((cartItem) => cartItem.id === id)
+    if (item) onUpdateQuantity(id, item.quantity + 1)
   }
 
   const decreaseQuantity = (id) => {
-    setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item.id === id && item.quantity > 1
-          ? { ...item, quantity: item.quantity - 1 }
-          : item
-      )
-    )
+    const item = cartItems.find((cartItem) => cartItem.id === id)
+    if (item && item.quantity > 1) onUpdateQuantity(id, item.quantity - 1)
   }
 
   const removeItem = (id) => {
-    setCartItems((prevItems) => prevItems.filter((item) => item.id !== id))
+    onRemoveItem(id)
   }
 
   return (
@@ -75,6 +47,7 @@ export default function CartPage() {
         <section className="cart-content">
           <div className="cart-heading">
             <h1>Cart</h1>
+            <p>{cartItems.length} item{cartItems.length === 1 ? '' : 's'} in your cart</p>
           </div>
 
           <div className="cart-free-shipping">
@@ -95,17 +68,11 @@ export default function CartPage() {
               {cartItems.map((item) => (
                 <article className="cart-item" key={item.id}>
                   <div className="cart-item-image">
-                    {item.image ? (
-                      <img src={item.image} alt={item.name} />
-                    ) : null}
+                    <img src={item.image || inlineProductFallback} alt={item.name} />
                   </div>
 
                   <div className="cart-item-detail">
                     <h2>{item.name}</h2>
-
-                    <p className="cart-item-option">
-                      Color<span>{item.color}</span>
-                    </p>
 
                     <div className="cart-item-bottom">
                       <p className="cart-item-price">

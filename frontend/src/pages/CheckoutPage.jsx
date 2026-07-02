@@ -1,34 +1,26 @@
 import './CheckoutPage.css'
+import { useNavigate } from 'react-router-dom'
+import { inlineProductFallback } from '../utils/productHelpers'
 
-const checkoutItems = [
-  {
-    id: 1,
-    name: 'Comfort Design Chair',
-    color: 'Red',
-    quantity: 1,
-    price: 7700,
-    image: null,
-  },
-  {
-    id: 2,
-    name: 'Comfort Design Chair',
-    color: 'Red',
-    quantity: 1,
-    price: 7700,
-    image: null,
-  },
-]
+const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', {
+  style: 'currency',
+  currency,
+  maximumFractionDigits: 0,
+}).format(price)
 
-const formatPrice = (price) => `¥${price.toLocaleString()}`
-
-export default function CheckoutPage() {
-  const productTotal = checkoutItems.reduce(
+export default function CheckoutPage({ cartItems }) {
+  const navigate = useNavigate()
+  const currency = cartItems[0]?.currency || 'JPY'
+  const productTotal = cartItems.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   )
-  const shippingFee = 550
+  const freeShippingThreshold = 3000
+  const standardShippingFee = 550
+  const qualifiesForFreeShipping = cartItems.length > 0 && productTotal >= freeShippingThreshold
+  const shippingFee = cartItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0
   const pointDiscount = 0
-  const orderTotal = productTotal + shippingFee - pointDiscount
+  const orderTotal = cartItems.length ? productTotal + shippingFee - pointDiscount : 0
 
   return (
     <main className="checkout-page">
@@ -81,19 +73,26 @@ export default function CheckoutPage() {
             </section>
 
             <section className="checkout-section checkout-items" aria-label="Order items">
-              {checkoutItems.map((item) => (
+              {cartItems.length === 0 && (
+                <div className="checkout-empty">
+                  <h2>Your cart is empty</h2>
+                  <p>Add items before placing an order.</p>
+                  <button type="button" onClick={() => navigate('/cart')}>Back to Cart</button>
+                </div>
+              )}
+
+              {cartItems.map((item) => (
                 <article className="checkout-item" key={item.id}>
                   <div className="checkout-item-image">
-                    {item.image ? <img src={item.image} alt={item.name} /> : null}
+                    <img src={item.image || inlineProductFallback} alt={item.name} />
                   </div>
 
                   <div className="checkout-item-info">
                     <h2>{item.name}</h2>
-                    <p>Color {item.color}</p>
 
                     <div className="checkout-item-meta">
                       <span>Quantity {item.quantity}</span>
-                      <strong>Subtotal {formatPrice(item.price * item.quantity)}</strong>
+                      <strong>Subtotal {formatPrice(item.price * item.quantity, currency)}</strong>
                     </div>
                   </div>
                 </article>
@@ -144,15 +143,15 @@ export default function CheckoutPage() {
 
             <div className="checkout-summary-row">
               <span>Product Total</span>
-              <strong>{formatPrice(productTotal)}</strong>
+              <strong>{formatPrice(productTotal, currency)}</strong>
             </div>
             <div className="checkout-summary-row">
               <span>Shipping & Options</span>
-              <strong>{formatPrice(shippingFee)}</strong>
+              <strong>{formatPrice(shippingFee, currency)}</strong>
             </div>
             <div className="checkout-summary-row">
               <span>Coupon</span>
-              <strong>{formatPrice(0)}</strong>
+              <strong>{formatPrice(0, currency)}</strong>
             </div>
             <div className="checkout-summary-row checkout-points">
               <span>Points</span>
@@ -161,14 +160,14 @@ export default function CheckoutPage() {
 
             <div className="checkout-summary-total">
               <span>Total Payment</span>
-              <strong>{formatPrice(orderTotal)}</strong>
+              <strong>{formatPrice(orderTotal, currency)}</strong>
             </div>
 
             <p className="checkout-summary-note">
               Review your order details, then place your order when everything looks correct.
             </p>
 
-            <button type="button" className="checkout-confirm-button">
+            <button type="button" className="checkout-confirm-button" disabled={cartItems.length === 0}>
               Place Order
             </button>
 

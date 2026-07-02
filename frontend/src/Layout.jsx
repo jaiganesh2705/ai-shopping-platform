@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
 
-export default function Layout({ userEmail, isLoggedIn, onLogout }) {
+export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount = 0 }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
@@ -76,7 +76,9 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
 
           <div className="hm010-actions">
             <button type="button">Wish List</button>
-            <button type="button" onClick={() => navigate('/cart')}>Cart</button>
+            <button type="button" onClick={() => navigate('/cart')}>
+              Cart{cartItemCount > 0 ? ` (${cartItemCount})` : ''}
+            </button>
             <button type="button">Global</button>
             {isLoggedIn ? (
               <div 
