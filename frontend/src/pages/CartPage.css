@@ -1,10 +1,8 @@
-/* CartPageだけに効かせる */
 .cart-page,
 .cart-page * {
   box-sizing: border-box;
 }
 
-/* Home.cssなどの影響を弱める */
 .cart-page h1,
 .cart-page h2,
 .cart-page p,
@@ -17,439 +15,425 @@
 
 .cart-page {
   min-height: 100vh;
-  background: #ffffff;
-  color: #000;
-  padding: 40px 24px 72px;
+  background: #eaeded;
+  color: #0f1111;
+  padding: 18px 18px 48px;
 }
 
-/* 全体レイアウト */
 .cart-container {
-  width: min(940px, 100%);
+  width: min(1280px, 100%);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 450px) 302px;
-  gap: 176px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
   align-items: flex-start;
 }
 
-/* 左側 */
+.cart-content,
+.cart-summary {
+  background: #fff;
+  border: 1px solid #ddd;
+}
+
 .cart-content {
   min-width: 0;
+  padding: 18px 20px 0;
 }
 
 .cart-heading {
-  margin-bottom: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ddd;
 }
 
 .cart-heading h1 {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.15;
 }
 
-.cart-heading p {
-  margin-top: 8px;
-  color: #666;
-  font-size: 14px;
-  font-weight: 700;
+.cart-heading > span {
+  color: #565959;
+  font-size: 12px;
 }
 
-.cart-free-shipping {
-  margin-bottom: 62px;
-  background: transparent;
+.cart-text-button,
+.cart-action-link {
+  appearance: none;
   border: none;
+  background: transparent;
+  color: #007185;
   padding: 0;
+  font-size: 12px;
+  cursor: pointer;
 }
 
-.cart-free-shipping p {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.6;
+.cart-text-button:hover,
+.cart-action-link:hover {
+  color: #c7511f;
+  text-decoration: underline;
 }
 
-.cart-free-shipping strong {
-  font-weight: 800;
-}
-
-/* 商品一覧 */
 .cart-list {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
 }
 
 .cart-item {
   display: grid;
-  grid-template-columns: 183px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 24px 150px minmax(0, 1fr) 110px;
+  gap: 14px;
   align-items: flex-start;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid #e7e7e7;
+}
+
+.cart-item-select {
+  padding-top: 42px;
+}
+
+.cart-item-select input,
+.cart-gift-option input {
+  accent-color: #007185;
 }
 
 .cart-item-image {
-  width: 183px;
-  height: 236px;
-  aspect-ratio: 183 / 236;
-  background: #d9d9d9;
-  border-radius: 0;
-  overflow: hidden;
+  width: 150px;
+  height: 150px;
+  background: #f7f7f7;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .cart-item-image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
-.cart-item-image span {
-  display: none;
-}
-
-/* 商品情報 */
 .cart-item-detail {
   min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding-top: 6px;
+  padding-top: 2px;
 }
 
 .cart-item-detail h2 {
-  font-size: 22px;
+  max-width: 720px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.28;
+}
+
+.cart-stock-status {
+  margin-top: 8px !important;
+  color: #007600;
+  font-size: 12px;
+}
+
+.cart-prime-line {
+  margin-top: 4px !important;
+  color: #f08804;
+  font-size: 12px;
   font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: 0;
-  margin-bottom: 10px;
 }
 
-.cart-item-option {
-  font-size: 20px;
+.cart-delivery-note {
+  margin-top: 5px !important;
+  color: #0f1111;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.2;
-  margin-bottom: 0;
-  color: #000;
 }
 
-.cart-item-option span {
-  margin-left: 24px;
-  font-weight: 700;
-  color: #000;
-}
-
-/* 価格と数量 */
-.cart-item-bottom {
+.cart-item-gift-option {
   display: flex;
   align-items: center;
-  gap: 24px;
-  margin-top: auto;
-  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  color: #565959;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
-.cart-item-price {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0;
+.cart-item-gift-option input {
+  accent-color: #007185;
+  margin: 0 3px 0 0;
 }
 
-/* 削除 + 数量エリア */
-.cart-actions {
+.cart-item-gift-option span {
+  color: #0f1111;
+}
+
+.cart-item-gift-option small {
+  color: #565959;
+  font-size: 12px;
+}
+
+.cart-item-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
 }
 
-/* 削除ボタン */
-.cart-remove-button {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: #111;
-  font-size: 0;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  position: relative;
+.cart-item-actions .cart-action-link:not(:first-of-type) {
+  border-left: 1px solid #ddd;
+  padding-left: 10px;
 }
 
-.cart-remove-button::before {
-  content: "🗑";
-  font-size: 24px;
-  line-height: 1;
-}
-
-/* 数量コントロール */
 .cart-quantity {
-  width: 148px;
-  flex: 0 0 148px;
-  height: 38px;
-  padding: 0 14px;
+  width: 78px;
+  height: 28px;
+  border: 1px solid #d5d9d9;
   border-radius: 999px;
-  background: #efeded;
+  background: #f0f2f2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
+  box-shadow: 0 2px 5px rgba(15, 17, 17, 0.12);
 }
 
-/* ここが重要：ブラウザ標準ボタンを消す */
 .cart-quantity button {
   appearance: none;
   -webkit-appearance: none;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 100%;
   border: none;
   background: transparent;
-  color: #000;
+  color: #0f1111;
   padding: 0;
-  font-size: 24px;
-  font-weight: 900;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .cart-quantity button:hover {
-  opacity: 0.65;
+  background: #e3e6e6;
 }
 
 .cart-quantity span {
-  min-width: 24px;
+  min-width: 22px;
   text-align: center;
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 13px;
   line-height: 1;
 }
 
-/* 右側：注文金額 */
+.cart-remove-button {
+  font-size: 0 !important;
+}
+
+.cart-remove-button::before {
+  content: "🗑";
+  font-size: 14px;
+  line-height: 1;
+}
+
+.cart-item-price {
+  text-align: right;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .cart-summary {
-  padding-top: 122px;
-  background: transparent;
-  border: none;
-  box-shadow: none;
   position: sticky;
-  top: 24px;
+  top: 18px;
+  padding: 18px 16px 16px;
+}
+
+.cart-free-shipping {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.cart-free-shipping p {
+  color: #007600;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.cart-free-shipping small {
+  display: block;
+  color: #0f1111;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.cart-free-shipping-icon {
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: #16833a;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .cart-summary h2 {
-  font-size: 24px;
-  font-weight: 800;
+  margin-bottom: 6px;
+  color: #0f1111;
+  font-size: 22px;
+  font-weight: 400;
   line-height: 1.2;
-  letter-spacing: 0;
-  margin-bottom: 26px;
+}
+
+.cart-summary h2 strong {
+  font-weight: 700;
+}
+
+.cart-points-line {
+  margin-bottom: 14px !important;
+  color: #0f1111;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.cart-points-line strong {
+  color: #b12704;
+  font-weight: 400;
 }
 
 .cart-summary-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  font-size: 15px;
-  font-weight: 700;
+  gap: 16px;
+  margin-bottom: 10px;
+  color: #333;
+  font-size: 13px;
   line-height: 1.4;
-  margin-bottom: 16px;
-}
-
-.cart-summary-row span {
-  font-weight: 700;
 }
 
 .cart-summary-row strong {
-  font-size: 15px;
   font-weight: 700;
 }
 
 .cart-summary-line {
   width: 100%;
   height: 1px;
-  background: #dddddd;
-  margin: 20px 0 18px;
+  margin: 12px 0;
+  background: #ddd;
 }
 
 .cart-total {
-  margin-bottom: 48px;
+  color: #0f1111;
+  font-size: 16px;
 }
 
 .cart-total span,
 .cart-total strong {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .cart-checkout-button {
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  height: 58px;
+  height: 32px;
+  margin-top: 0;
   border: none;
   border-radius: 999px;
-  background: #111;
-  color: #fff;
-  font-size: 16px;
-  font-weight: 800;
+  background: #ffd814;
+  color: #0f1111;
+  font-size: 13px;
   cursor: pointer;
-  transition: opacity 0.2s ease, transform 0.15s ease;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
 }
 
 .cart-checkout-button:hover {
-  opacity: 0.88;
-}
-
-.cart-checkout-button:active {
-  transform: scale(0.98);
+  background: #f7ca00;
 }
 
 .cart-checkout-button:disabled {
-  background: #c8c8c8;
+  background: #ddd;
+  color: #777;
   cursor: not-allowed;
 }
 
-/* 空カート */
+.cart-gift-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  margin-bottom: 22px;
+  font-size: 16px;
+}
+
 .cart-empty {
-  padding: 48px 24px;
-  border: 1px solid #ddd;
+  padding: 42px 24px;
   text-align: center;
 }
 
 .cart-empty h2 {
   font-size: 22px;
-  margin-bottom: 10px;
+  font-weight: 500;
+  margin-bottom: 8px;
 }
 
 .cart-empty p {
-  font-size: 15px;
-  color: #666;
+  color: #565959;
+  font-size: 14px;
 }
 
-/* 画面幅が少し狭いとき */
-@media (max-width: 1100px) {
-  .cart-container {
-    width: min(960px, 100%);
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 88px;
-  }
-
-  .cart-item {
-    grid-template-columns: 160px minmax(0, 1fr);
-  }
-
-  .cart-item-image {
-    width: 160px;
-    height: 206px;
-  }
-
-  .cart-item-detail h2 {
-    font-size: 25px;
-  }
-
-  .cart-item-option {
-    font-size: 21px;
-  }
-
-  .cart-item-price {
-    font-size: 30px;
-  }
-}
-
-/* タブレット */
 @media (max-width: 900px) {
   .cart-page {
-    padding: 48px 20px 72px;
+    padding: 12px;
   }
 
   .cart-container {
     grid-template-columns: 1fr;
-    gap: 48px;
   }
 
   .cart-summary {
     position: static;
-    padding-top: 0;
   }
 }
 
-/* スマホ */
 @media (max-width: 640px) {
-  .cart-page {
-    padding: 36px 16px 64px;
+  .cart-content {
+    padding: 14px 14px 0;
+  }
+
+  .cart-heading {
+    align-items: flex-start;
   }
 
   .cart-heading h1 {
-    font-size: 30px;
+    font-size: 24px;
   }
 
-  .cart-free-shipping {
-    margin-bottom: 40px;
-  }
-
-  .cart-free-shipping p {
-    font-size: 17px;
+  .cart-heading > span {
+    display: none;
   }
 
   .cart-item {
-    grid-template-columns: 176px minmax(0, 1fr);
-    gap: 22px;
+    grid-template-columns: 22px 92px minmax(0, 1fr);
+    gap: 10px;
   }
 
   .cart-item-image {
-    width: 176px;
-    height: 184px;
-  }
-
-  .cart-item-detail {
-    padding-top: 4px;
-  }
-
-  .cart-item-detail h2 {
-    font-size: 22px;
-    margin-bottom: 10px;
-  }
-
-  .cart-item-option {
-    font-size: 20px;
-  }
-
-  .cart-item-option span {
-    margin-left: 24px;
-  }
-
-  .cart-item-bottom {
-    gap: 24px;
+    width: 92px;
+    height: 112px;
   }
 
   .cart-item-price {
-    font-size: 26px;
+    grid-column: 3;
+    text-align: left;
   }
 
-  .cart-quantity {
-    width: 128px;
-    flex-basis: 128px;
-    height: 38px;
-  }
-
-  .cart-summary h2 {
-    font-size: 26px;
-  }
-
-  .cart-summary-row {
-    font-size: 17px;
-  }
-
-  .cart-summary-row strong {
-    font-size: 17px;
-  }
-
-  .cart-checkout-button {
-    height: 64px;
-    font-size: 19px;
+  .cart-item-detail h2 {
+    font-size: 14px;
   }
 }

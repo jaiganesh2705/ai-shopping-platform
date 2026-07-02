@@ -120,7 +120,16 @@ export default function App() {
               />
             )}
           />
-          <Route path="/checkout" element={<CheckoutPage cartItems={cartItems} />} />
+          <Route
+            path="/checkout"
+            element={(
+              <CheckoutPage
+                cartItems={cartItems}
+                onUpdateQuantity={handleUpdateCartQuantity}
+                onRemoveItem={handleRemoveCartItem}
+              />
+            )}
+          />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}

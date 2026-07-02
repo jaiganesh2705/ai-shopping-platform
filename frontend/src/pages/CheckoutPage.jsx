@@ -1,5 +1,5 @@
 import './CheckoutPage.css'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { inlineProductFallback } from '../utils/productHelpers'
 
 const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', {
@@ -8,172 +8,203 @@ const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', 
   maximumFractionDigits: 0,
 }).format(price)
 
-export default function CheckoutPage({ cartItems }) {
+export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const selectedItemIds = location.state?.selectedItemIds
+  const checkoutItems = Array.isArray(selectedItemIds)
+    ? cartItems.filter((item) => selectedItemIds.includes(item.id))
+    : cartItems
   const currency = cartItems[0]?.currency || 'JPY'
-  const productTotal = cartItems.reduce(
+  const productTotal = checkoutItems.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   )
   const freeShippingThreshold = 3000
   const standardShippingFee = 550
-  const qualifiesForFreeShipping = cartItems.length > 0 && productTotal >= freeShippingThreshold
-  const shippingFee = cartItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0
+  const qualifiesForFreeShipping = checkoutItems.length > 0 && productTotal >= freeShippingThreshold
+  const shippingFee = checkoutItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0
   const pointDiscount = 0
-  const orderTotal = cartItems.length ? productTotal + shippingFee - pointDiscount : 0
+  const orderTotal = checkoutItems.length ? productTotal + shippingFee - pointDiscount : 0
+  const pointsToEarn = checkoutItems.length ? Math.floor(productTotal / 100) : 0
+  const availablePoints = 4180
+  const deliveryDate = 'Jul 2, 2026'
+
+  const increaseQuantity = (id) => {
+    const item = cartItems.find((cartItem) => cartItem.id === id)
+    if (item) onUpdateQuantity(id, item.quantity + 1)
+  }
+
+  const decreaseQuantity = (id) => {
+    const item = cartItems.find((cartItem) => cartItem.id === id)
+    if (item && item.quantity > 1) onUpdateQuantity(id, item.quantity - 1)
+  }
+
+  const removeItem = (id) => {
+    onRemoveItem(id)
+  }
 
   return (
     <main className="checkout-page">
       <div className="checkout-container">
-        <h1 className="checkout-title">Order Review</h1>
-
         <div className="checkout-layout">
-          <section className="checkout-main-panel" aria-label="Order details">
-            <section className="checkout-section checkout-address">
-              <h2>Deliver to selected address</h2>
-              <dl>
-                <div>
-                  <dt>Delivery info</dt>
-                  <dd />
-                </div>
-                <div>
-                  <dt>Name</dt>
-                  <dd>Taro Yamada</dd>
-                </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd>108-40 Kawasaki-shi, Kanagawa 320-0001</dd>
-                </div>
-                <div>
-                  <dt>Contact</dt>
-                  <dd>080-8888-9999</dd>
-                </div>
-              </dl>
+          <div className="checkout-main-column">
+            <section className="checkout-card checkout-address-card">
+              <div>
+                <h2>Delivering to SHIRO FUKADA</h2>
+                <p>260-0001, Gifu-ken, 1000 Shimmachi Chuo-ku, Japan</p>
+                <button type="button" className="checkout-link-button">Add delivery instructions</button>
+              </div>
+              <button type="button" className="checkout-link-button">Change</button>
             </section>
 
-            <section className="checkout-section checkout-delivery">
+            <section className="checkout-card checkout-payment-card">
               <div>
-                <label htmlFor="checkout-date">Delivery Date</label>
-                <select id="checkout-date" defaultValue="8/20 (Thu)">
-                  <option>8/20 (Thu)</option>
-                  <option>8/21 (Fri)</option>
-                  <option>8/22 (Sat)</option>
-                </select>
+                <h2>Paying with Visa 8845</h2>
+                <p>Installments available (depending on your card)</p>
+                <button type="button" className="checkout-link-button">Use HomeDeco Points</button>
+                <p className="checkout-payment-points">{availablePoints.toLocaleString()} pt available</p>
+                <button type="button" className="checkout-link-button">Use a gift card, voucher, or promo code</button>
               </div>
-
-              <div>
-                <label htmlFor="checkout-time">Delivery Time</label>
-                <select id="checkout-time" defaultValue="No preference">
-                  <option>No preference</option>
-                  <option>Morning</option>
-                  <option>14:00-16:00</option>
-                  <option>18:00-20:00</option>
-                </select>
-              </div>
+              <button type="button" className="checkout-link-button">Change</button>
             </section>
 
-            <section className="checkout-section checkout-items" aria-label="Order items">
-              {cartItems.length === 0 && (
+            <section className="checkout-card checkout-shipping-card" aria-label="Review items and shipping">
+              <h2>Arriving {deliveryDate}</h2>
+              <p>If you order in the next 8 hours and 37 minutes</p>
+
+              {checkoutItems.length === 0 ? (
                 <div className="checkout-empty">
-                  <h2>Your cart is empty</h2>
-                  <p>Add items before placing an order.</p>
+                  <h3>No items selected</h3>
+                  <p>Select items in your cart before placing an order.</p>
                   <button type="button" onClick={() => navigate('/cart')}>Back to Cart</button>
                 </div>
-              )}
+              ) : (
+                <div className="checkout-review-list">
+                  {checkoutItems.map((item) => (
+                    <article className="checkout-review-item" key={item.id}>
+                      <div className="checkout-review-product">
+                        <div className="checkout-review-image">
+                          <img src={item.image || inlineProductFallback} alt={item.name} />
+                        </div>
 
-              {cartItems.map((item) => (
-                <article className="checkout-item" key={item.id}>
-                  <div className="checkout-item-image">
-                    <img src={item.image || inlineProductFallback} alt={item.name} />
-                  </div>
+                        <div className="checkout-review-info">
+                          <h3>{item.name}</h3>
+                          <strong>{formatPrice(item.price * item.quantity, currency)}</strong>
+                          <p className="checkout-prime-line">Prime</p>
+                          <p>Ships from HomeDeco Japan</p>
+                          <p>Sold by HomeDeco</p>
+                          <div className="checkout-quantity-pill" aria-label="Quantity">
+                            <button
+                              type="button"
+                              className={item.quantity > 1 ? 'checkout-decrease-button' : 'checkout-remove-button'}
+                              onClick={() => {
+                                if (item.quantity > 1) {
+                                  decreaseQuantity(item.id)
+                                  return
+                                }
 
-                  <div className="checkout-item-info">
-                    <h2>{item.name}</h2>
+                                removeItem(item.id)
+                              }}
+                              aria-label={item.quantity > 1 ? 'Decrease quantity' : 'Remove item'}
+                            >
+                              {item.quantity > 1 ? '-' : null}
+                            </button>
+                            <span>{item.quantity}</span>
+                            <button
+                              type="button"
+                              onClick={() => increaseQuantity(item.id)}
+                              aria-label="Increase quantity"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      </div>
 
-                    <div className="checkout-item-meta">
-                      <span>Quantity {item.quantity}</span>
-                      <strong>Subtotal {formatPrice(item.price * item.quantity, currency)}</strong>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </section>
-
-            <section className="checkout-section checkout-service-list" aria-label="Order options">
-              <div className="checkout-service-block">
-                <h2>Earned Points</h2>
-                <div className="checkout-service-row checkout-points-row">
-                  <span>Standard Points</span>
-                  <strong>24 pt</strong>
+                      <div className="checkout-delivery-options">
+                        <label>
+                          <input type="radio" name={`delivery-${item.id}`} defaultChecked />
+                          <span><strong>Fast</strong> Tomorrow, Jul 2</span>
+                          <em>FREE</em>
+                        </label>
+                        <label>
+                          <input type="radio" name={`delivery-${item.id}`} />
+                          <span><strong>Pick your date</strong> Friday, Jul 3<br /><button type="button" className="checkout-link-button">Change date</button></span>
+                          <em>FREE</em>
+                        </label>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              </div>
-
-              <div className="checkout-service-block">
-                <h2>Coupon</h2>
-                <button type="button" className="checkout-service-button">
-                  <span>Not applied</span>
-                  <span aria-hidden="true">&gt;</span>
-                </button>
-              </div>
-
-              <div className="checkout-service-block">
-                <h2>Payment Method</h2>
-                <button type="button" className="checkout-service-button checkout-alert-row">
-                  <span>Please select a payment method</span>
-                  <span aria-hidden="true">&gt;</span>
-                </button>
-              </div>
-
-              <div className="checkout-service-block">
-                <h2>Options</h2>
-                <button type="button" className="checkout-service-button">
-                  <span>Web Receipt</span>
-                  <span>Do not issue &gt;</span>
-                </button>
-                <button type="button" className="checkout-service-button">
-                  <span>Delivery Box Request</span>
-                  <span>No request &gt;</span>
-                </button>
-              </div>
+              )}
             </section>
-          </section>
+
+            <section className="checkout-card checkout-help-card" aria-label="Checkout information">
+              <p>
+                Do you need help? Explore our <button type="button" className="checkout-link-button">Help pages</button> or <button type="button" className="checkout-link-button">contact us</button>.
+              </p>
+              <p>
+                For an item sold by HomeDeco: When you click the &quot;Place your order&quot; button, we will send you an email message acknowledging receipt of your order. Your contract to purchase an item will not be complete until we send you an email notifying you that the item has been shipped. Please refer to this page for information required under applicable commercial transaction rules.
+              </p>
+              <p>
+                For further information on product quantities, see the Product Details page. Regarding when and how to pay, see <button type="button" className="checkout-link-button">Payment Methods</button>. For details on optional service costs and regular subscription prices, please also refer to the Product Details page.
+              </p>
+              <p>
+                Please check the Product Details page for application periods for made-to-order products, invitation-only products, or items with application deadlines.
+              </p>
+              <p>
+                Product Cancellations<br />
+                For further information on canceling an order, see <button type="button" className="checkout-link-button">Cancel Order</button>. Regarding cancellations and timing of payment for pre-ordered products, see <button type="button" className="checkout-link-button">Pre-Order Terms</button>. For products with special cancellation or return conditions, please check the Product Details page.
+              </p>
+              <p>
+                Return Policy<br />
+                You may return unused, unopened merchandise within 30 days of delivery for a full refund, except where product-specific restrictions apply. For marketplace seller items, please review the seller return and refund terms.
+              </p>
+              <button type="button" className="checkout-link-button" onClick={() => navigate('/cart')}>Back to cart</button>
+            </section>
+          </div>
 
           <aside className="checkout-summary" aria-label="Payment details">
-            <h2>Payment Details</h2>
+            <button type="button" className="checkout-summary-save-button" disabled={checkoutItems.length === 0}>
+              Place your order
+            </button>
+
+            <p className="checkout-order-legal">
+              By clicking the &quot;Place your order&quot; button, you place your order for the item after agreeing to HomeDeco&apos;s <button type="button" className="checkout-link-button">Terms and Conditions</button>, <button type="button" className="checkout-link-button">privacy notice</button> and other terms of sale. For prices, product details and seller information, please see each item&apos;s detail page.
+            </p>
+
+            <div className="checkout-summary-divider" />
 
             <div className="checkout-summary-row">
-              <span>Product Total</span>
+              <span>Items:</span>
               <strong>{formatPrice(productTotal, currency)}</strong>
             </div>
             <div className="checkout-summary-row">
-              <span>Shipping & Options</span>
+              <span>Shipping &amp; handling:</span>
               <strong>{formatPrice(shippingFee, currency)}</strong>
             </div>
             <div className="checkout-summary-row">
-              <span>Coupon</span>
-              <strong>{formatPrice(0, currency)}</strong>
+              <span>Total:</span>
+              <strong>{formatPrice(productTotal + shippingFee, currency)}</strong>
             </div>
-            <div className="checkout-summary-row checkout-points">
-              <span>Points</span>
-              <strong>0 pt</strong>
-            </div>
+            {qualifiesForFreeShipping && (
+              <div className="checkout-summary-row checkout-shipping-discount">
+                <span>Standard shipping is free for :</span>
+                <strong>-{formatPrice(standardShippingFee, currency)}</strong>
+              </div>
+            )}
 
             <div className="checkout-summary-total">
-              <span>Total Payment</span>
+              <span>Order total:</span>
               <strong>{formatPrice(orderTotal, currency)}</strong>
             </div>
 
-            <p className="checkout-summary-note">
-              Review your order details, then place your order when everything looks correct.
-            </p>
-
-            <button type="button" className="checkout-confirm-button" disabled={cartItems.length === 0}>
-              Place Order
-            </button>
-
-            <p className="checkout-legal-note">
-              Most items can be canceled within 14 days after delivery, excluding select products.
-            </p>
+            <div className="checkout-summary-points">
+              <span>Points to be earned:</span>
+              <strong>+{pointsToEarn} pt</strong>
+              <button type="button" className="checkout-link-button">Breakdown</button>
+            </div>
           </aside>
         </div>
       </div>
