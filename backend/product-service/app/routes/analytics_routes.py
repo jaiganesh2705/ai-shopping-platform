@@ -4,7 +4,7 @@ Logs user searches, tracks intent detection, and provides search insights
 """
 
 import logging
-from typing import Optional
+from typing import Optional, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, desc
@@ -96,7 +96,7 @@ def get_user_search_history(
     limit: int = 20,
     offset: int = 0,
     db: Session = Depends(get_db),
-) -> dict[str, any]:
+) -> dict[str, Any]:
     """Get search history for a specific user (for personalization)"""
     try:
         total = db.query(func.count(UserSearchHistory.id)).filter(
@@ -172,7 +172,7 @@ def get_search_suggestions(
     partial_query: str,
     limit: int = 10,
     db: Session = Depends(get_db),
-) -> dict[str, any]:
+) -> dict[str, Any]:
     """
     Get autocomplete suggestions based on previous searches.
     Suggests trending queries that start with partial_query
