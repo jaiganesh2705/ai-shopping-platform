@@ -200,7 +200,7 @@ def get_low_result_queries(
     threshold: int = 2,
     limit: int = 20,
     db: Session = Depends(get_db),
-) -> dict[str, any]:
+) -> dict[str, Any]:
     """
     Get search queries that return very few results.
     Useful for identifying gaps in product catalog
