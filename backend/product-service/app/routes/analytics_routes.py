@@ -5,6 +5,7 @@ Logs user searches, tracks intent detection, and provides search insights
 
 import logging
 import os
+import re
 from typing import Optional, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -189,6 +190,110 @@ def _identity_filter(user_id: Optional[int], session_id: Optional[str]) -> list[
     if session_id:
         filters.append(and_(UserSearchHistory.user_id.is_(None), UserSearchHistory.session_id == session_id))
     return filters
+
+
+def _parse_weight(env_key: str, default_value: float) -> float:
+    try:
+        value = float(os.getenv(env_key, str(default_value)))
+        if value < 0:
+            return default_value
+        return value
+    except Exception:
+        return default_value
+
+
+def _tokenize_text(value: str) -> set[str]:
+    stop_words = {
+        "and",
+        "for",
+        "with",
+        "the",
+        "from",
+        "this",
+        "that",
+        "home",
+        "deco",
+        "edition",
+        "modern",
+    }
+    tokens = [token for token in re.split(r"[^a-z0-9]+", value.lower()) if len(token) >= 3]
+    return {token for token in tokens if token not in stop_words}
+
+
+def _build_semantic_candidates_for_seed_products(
+    db: Session,
+    seed_product_ids: set[int],
+    limit: int,
+) -> dict[int, float]:
+    """
+    Lightweight semantic candidate builder (token overlap) used as hybrid scaffold
+    until embedding-based retrieval is introduced.
+    """
+    if not seed_product_ids:
+        return {}
+
+    seeds = db.query(Product).filter(Product.id.in_(list(seed_product_ids))).all()
+    if not seeds:
+        return {}
+
+    seed_tokens: set[str] = set()
+    seed_category_ids: set[int] = set()
+    for seed in seeds:
+        seed_tokens.update(_tokenize_text(seed.title or ""))
+        seed_tokens.update(_tokenize_text(seed.brand or ""))
+        if seed.category_id is not None:
+            seed_category_ids.add(seed.category_id)
+
+    if not seed_tokens and not seed_category_ids:
+        return {}
+
+    candidates = (
+        db.query(Product)
+        .filter(Product.is_active.is_(True), Product.id.notin_(list(seed_product_ids)))
+        .order_by(Product.updated_at.desc())
+        .limit(max(limit * 20, 200))
+        .all()
+    )
+
+    scores: dict[int, float] = {}
+    token_denominator = max(len(seed_tokens), 1)
+    for candidate in candidates:
+        candidate_tokens = _tokenize_text(candidate.title or "") | _tokenize_text(candidate.brand or "")
+        overlap = len(seed_tokens & candidate_tokens)
+        category_bonus = 1.0 if candidate.category_id in seed_category_ids else 0.0
+        semantic_score = (overlap / token_denominator) + (0.2 * category_bonus)
+        if semantic_score > 0:
+            scores[candidate.id] = semantic_score
+
+    ordered = sorted(scores, key=lambda pid: scores[pid], reverse=True)[: max(limit * 3, 30)]
+    return {pid: scores[pid] for pid in ordered}
+
+
+def _merge_candidate_scores(
+    cooccurrence_scores: dict[int, float],
+    semantic_scores: dict[int, float],
+) -> tuple[dict[int, float], dict[int, dict[str, float]]]:
+    behavior_weight = _parse_weight("RECOMMENDER_BEHAVIOR_WEIGHT", 0.7)
+    semantic_weight = _parse_weight("RECOMMENDER_SEMANTIC_WEIGHT", 0.3)
+
+    all_product_ids = set(cooccurrence_scores) | set(semantic_scores)
+    merged_scores: dict[int, float] = {}
+    component_scores: dict[int, dict[str, float]] = {}
+
+    for product_id in all_product_ids:
+        behavior_score = cooccurrence_scores.get(product_id, 0.0)
+        semantic_score = semantic_scores.get(product_id, 0.0)
+        merged = (behavior_weight * behavior_score) + (semantic_weight * semantic_score)
+        if merged <= 0:
+            continue
+        merged_scores[product_id] = merged
+        component_scores[product_id] = {
+            "behavior": round(behavior_score, 4),
+            "semantic": round(semantic_score, 4),
+            "combined": round(merged, 4),
+        }
+
+    return merged_scores, component_scores
 
 
 @router.post("/search-log")
@@ -565,13 +670,23 @@ def get_product_recommendations(
             )
         ).order_by(ProductCooccurrence.cooccurrence_count.desc()).limit(limit * 3).all()
 
-        candidate_scores: dict[int, float] = {}
+        cooccurrence_scores: dict[int, float] = {}
         for pair in pairs:
             candidate_id = pair.product_b_id if pair.product_a_id == product_id else pair.product_a_id
-            candidate_scores[candidate_id] = max(
-                candidate_scores.get(candidate_id, 0.0),
+            cooccurrence_scores[candidate_id] = max(
+                cooccurrence_scores.get(candidate_id, 0.0),
                 float(pair.cooccurrence_count),
             )
+
+        semantic_scores = _build_semantic_candidates_for_seed_products(
+            db=db,
+            seed_product_ids={product_id},
+            limit=limit,
+        )
+        candidate_scores, component_scores = _merge_candidate_scores(
+            cooccurrence_scores=cooccurrence_scores,
+            semantic_scores=semantic_scores,
+        )
 
         ordered_ids = sorted(candidate_scores, key=lambda pid: candidate_scores[pid], reverse=True)[:limit]
         if not ordered_ids:
@@ -593,13 +708,17 @@ def get_product_recommendations(
                     currency=product.currency,
                     brand=product.brand,
                     score=round(candidate_scores[candidate_id], 2),
+                    reason="because_you_clicked" if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else "similar_to_recent",
+                    signals=component_scores[candidate_id],
                 )
             )
+
+        source = "hybrid-cooccurrence-semantic" if semantic_scores else "cooccurrence"
 
         return RecommendationResponse(
             recommendations=recommendations,
             total_count=len(recommendations),
-            source="cooccurrence",
+            source=source,
         )
     except Exception as e:
         logger.error(f"Error fetching product recommendations: {str(e)}")
@@ -629,7 +748,7 @@ def get_personalized_recommendations(
             return RecommendationResponse(recommendations=[], total_count=0, source="personalized-cooccurrence")
 
         seed_product_ids = {row.product_id for row in seed_clicks}
-        candidate_scores: dict[int, float] = {}
+        cooccurrence_scores: dict[int, float] = {}
         fallback_scores: dict[int, float] = {}
 
         for seed in seed_clicks:
@@ -647,11 +766,22 @@ def get_personalized_recommendations(
                 if candidate_id in seed_product_ids:
                     continue
                 # Weight by explicit user affinity to the seed product.
-                candidate_scores[candidate_id] = candidate_scores.get(candidate_id, 0.0) + weighted_score
+                cooccurrence_scores[candidate_id] = cooccurrence_scores.get(candidate_id, 0.0) + weighted_score
+
+        semantic_scores = _build_semantic_candidates_for_seed_products(
+            db=db,
+            seed_product_ids=seed_product_ids,
+            limit=limit,
+        )
+        candidate_scores, component_scores = _merge_candidate_scores(
+            cooccurrence_scores=cooccurrence_scores,
+            semantic_scores=semantic_scores,
+        )
 
         ordered_ids = sorted(candidate_scores, key=lambda pid: candidate_scores[pid], reverse=True)[:limit]
         source = "personalized-cooccurrence"
         score_map = candidate_scores
+        component_map = component_scores
 
         # Sparse-history fallback: when all graph neighbors are already in seed set,
         # return strongest related products rather than empty recommendations.
@@ -659,6 +789,17 @@ def get_personalized_recommendations(
             ordered_ids = sorted(fallback_scores, key=lambda pid: fallback_scores[pid], reverse=True)[:limit]
             source = "personalized-cooccurrence-fallback"
             score_map = fallback_scores
+            component_map = {
+                pid: {
+                    "behavior": round(fallback_scores[pid], 4),
+                    "semantic": 0.0,
+                    "combined": round(fallback_scores[pid], 4),
+                }
+                for pid in ordered_ids
+            }
+
+        if ordered_ids and semantic_scores and source == "personalized-cooccurrence":
+            source = "hybrid-personalized-cooccurrence-semantic"
 
         if not ordered_ids:
             return RecommendationResponse(recommendations=[], total_count=0, source=source)
@@ -679,6 +820,8 @@ def get_personalized_recommendations(
                     currency=product.currency,
                     brand=product.brand,
                     score=round(score_map[candidate_id], 2),
+                    reason="because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent",
+                    signals=component_map[candidate_id],
                 )
             )
 

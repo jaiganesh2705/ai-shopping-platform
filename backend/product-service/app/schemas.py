@@ -200,6 +200,8 @@ class RecommendationItem(BaseModel):
     currency: str
     brand: str | None = None
     score: float
+    reason: str | None = None
+    signals: dict[str, float] | None = None
 
 
 class RecommendationResponse(BaseModel):

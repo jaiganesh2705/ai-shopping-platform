@@ -7,12 +7,13 @@ Goals achieved:
 1. Capture click/search behavior for user or anonymous session.
 2. Build cooccurrence signals from click sequences.
 3. Serve product-level and personalized recommendations.
+4. Blend cooccurrence and semantic candidates (hybrid retrieval scaffold).
 4. Expose data to frontend Home page "Products recommended for you" section.
 
 Out of scope (intentionally deferred):
 1. Cart signals.
 2. UserDeleted anonymization/purge workflow.
-3. Embedding/vector-based semantic recommendations.
+3. Embedding/vector-based semantic recommendations (current semantic layer is token overlap scaffold).
 4. ML learning-to-rank.
 
 ## Architecture Summary
@@ -22,7 +23,10 @@ Data flow:
    1. user_recent_searches
    2. user_recent_clicks
    3. product_cooccurrence
-3. Recommendation endpoints read these tables and return ranked products.
+3. Recommendation endpoints build candidates from:
+  1. cooccurrence behavior graph
+  2. lightweight semantic similarity (token overlap scaffold)
+4. Candidate scores are merged with weighted ranking.
 4. Optional event publishing emits analytics events (log/pubsub/kafka mode).
 
 Key files:
@@ -86,11 +90,17 @@ Response example:
       "price": 799.0,
       "currency": "JPY",
       "brand": "IKEA",
-      "score": 1.0
+      "score": 1.0,
+      "reason": "because_you_clicked",
+      "signals": {
+        "behavior": 1.0,
+        "semantic": 0.0,
+        "combined": 1.0
+      }
     }
   ],
   "total_count": 1,
-  "source": "cooccurrence"
+  "source": "hybrid-cooccurrence-semantic"
 }
 ```
 
@@ -101,10 +111,21 @@ GET /api/v1/analytics/personalized-recommendations?session_id=sess_gke_01&limit=
 Possible source values:
 1. personalized-cooccurrence
 2. personalized-cooccurrence-fallback
+3. hybrid-personalized-cooccurrence-semantic
 
 Why fallback exists:
 1. Sparse session histories can produce only already-clicked neighbors.
 2. Fallback returns strongest related graph items instead of empty output.
+
+## Hybrid Ranking Weights
+Environment variables (optional):
+1. RECOMMENDER_BEHAVIOR_WEIGHT (default 0.7)
+2. RECOMMENDER_SEMANTIC_WEIGHT (default 0.3)
+
+Current semantic mode:
+1. Lightweight token-overlap similarity from product title and brand.
+2. Category bonus is applied when category matches seed products.
+3. This is a scaffold until embedding/vector retrieval is enabled.
 
 ### 5) Log search event
 Endpoint:
