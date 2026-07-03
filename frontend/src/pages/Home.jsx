@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import './Home.css'
-import { getCarouselImages, getCategories, getProductDetail, getProducts } from '../services/api'
+import {
+  getCarouselImages,
+  getCategories,
+  getCurrentUserId,
+  getPersonalizedRecommendations,
+  getProductDetail,
+  getProducts,
+  getSessionId,
+  logClickEvent,
+} from '../services/api'
 import {
   fallbackCategories,
   inlineCategoryFallback,
@@ -50,6 +59,8 @@ export default function Home() {
 
   const [categoryItems, setCategoryItems] = useState([])
   const [allProducts, setAllProducts] = useState([])
+  const [recommendedProducts, setRecommendedProducts] = useState([])
+  const [recommendedLoading, setRecommendedLoading] = useState(true)
   const [homeProductsLoading, setHomeProductsLoading] = useState(true)
   const [currentSlide, setCurrentSlide] = useState(0)
   const [featuredOffset, setFeaturedOffset] = useState(0)
@@ -184,20 +195,63 @@ export default function Home() {
   }, [allProducts])
 
   const featuredProducts = filteredProducts.filter((p) => p.is_featured)
-  const recommendedProducts = filteredProducts.filter((p) => !p.is_featured)
+  const fallbackRecommendedProducts = filteredProducts.filter((p) => !p.is_featured)
+  const recommendedPool = recommendedProducts.length > 0 ? recommendedProducts : fallbackRecommendedProducts
   // reelSize is now dynamically calculated based on screen width
   const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
-  const recommendedVisible = recommendedProducts.slice(recommendedOffset, recommendedOffset + reelSize)
+  const recommendedVisible = recommendedPool.slice(recommendedOffset, recommendedOffset + reelSize)
 
   // Reset reel offsets
   useEffect(() => {
     setFeaturedOffset(0)
-    setRecommendedOffset(0)
   }, [allProducts.length])
+
+  // Reset recommendation reel offset when recommendation data changes
+  useEffect(() => {
+    setRecommendedOffset(0)
+  }, [recommendedProducts.length])
+
+  // Load personalized recommendations for current identity/session.
+  useEffect(() => {
+    let isMounted = true
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+
+    setRecommendedLoading(true)
+    getPersonalizedRecommendations({ userId, sessionId, limit: 24 })
+      .then((res) => {
+        if (!isMounted) return
+        const items = res.data?.recommendations || []
+        const normalized = items.map((item) => ({
+          id: item.product_id,
+          title: item.title,
+          price: item.price,
+          currency: item.currency,
+          brand: item.brand || null,
+          primary_image_url: null,
+        }))
+        setRecommendedProducts(normalized)
+      })
+      .catch(() => {
+        if (isMounted) setRecommendedProducts([])
+      })
+      .finally(() => {
+        if (isMounted) setRecommendedLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
+      // Feed recommendation model by logging clicks from Home interactions.
+      const userId = getCurrentUserId()
+      const sessionId = getSessionId()
+      logClickEvent({ product_id: productId, user_id: userId, session_id: sessionId }).catch(() => {})
+
       const res = await getProductDetail(productId)
       setSelectedProduct(res.data || null)
     } catch {
@@ -348,7 +402,7 @@ export default function Home() {
         <section className="hm010-section">
           <div className="hm010-section-header">
             <h2>Products recommended for you</h2>
-            {recommendedProducts.length > reelSize && (
+            {recommendedPool.length > reelSize && (
               <div className="hm010-reel-controls">
                 <button
                   type="button"
@@ -361,7 +415,7 @@ export default function Home() {
                 <button
                   type="button"
                   aria-label="Next recommendations"
-                  disabled={recommendedOffset + reelSize >= recommendedProducts.length}
+                  disabled={recommendedOffset + reelSize >= recommendedPool.length}
                   onClick={() => setRecommendedOffset((p) => p + reelSize)}
                 >
                   &gt;
@@ -375,7 +429,7 @@ export default function Home() {
                 <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
               ))}
             </div>
-          ) : homeProductsLoading ? (
+          ) : recommendedLoading ? (
             <p className="hm010-loading">Loading recommended products...</p>
           ) : (
             <p className="hm010-loading">No recommended products right now.</p>

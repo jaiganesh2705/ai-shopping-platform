@@ -630,6 +630,7 @@ def get_personalized_recommendations(
 
         seed_product_ids = {row.product_id for row in seed_clicks}
         candidate_scores: dict[int, float] = {}
+        fallback_scores: dict[int, float] = {}
 
         for seed in seed_clicks:
             pairs = db.query(ProductCooccurrence).filter(
@@ -641,16 +642,26 @@ def get_personalized_recommendations(
 
             for pair in pairs:
                 candidate_id = pair.product_b_id if pair.product_a_id == seed.product_id else pair.product_a_id
+                weighted_score = float(pair.cooccurrence_count) * max(seed.click_count, 1)
+                fallback_scores[candidate_id] = fallback_scores.get(candidate_id, 0.0) + weighted_score
                 if candidate_id in seed_product_ids:
                     continue
                 # Weight by explicit user affinity to the seed product.
-                candidate_scores[candidate_id] = candidate_scores.get(candidate_id, 0.0) + (
-                    float(pair.cooccurrence_count) * max(seed.click_count, 1)
-                )
+                candidate_scores[candidate_id] = candidate_scores.get(candidate_id, 0.0) + weighted_score
 
         ordered_ids = sorted(candidate_scores, key=lambda pid: candidate_scores[pid], reverse=True)[:limit]
+        source = "personalized-cooccurrence"
+        score_map = candidate_scores
+
+        # Sparse-history fallback: when all graph neighbors are already in seed set,
+        # return strongest related products rather than empty recommendations.
         if not ordered_ids:
-            return RecommendationResponse(recommendations=[], total_count=0, source="personalized-cooccurrence")
+            ordered_ids = sorted(fallback_scores, key=lambda pid: fallback_scores[pid], reverse=True)[:limit]
+            source = "personalized-cooccurrence-fallback"
+            score_map = fallback_scores
+
+        if not ordered_ids:
+            return RecommendationResponse(recommendations=[], total_count=0, source=source)
 
         products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
         product_map = {p.id: p for p in products}
@@ -667,14 +678,14 @@ def get_personalized_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
-                    score=round(candidate_scores[candidate_id], 2),
+                    score=round(score_map[candidate_id], 2),
                 )
             )
 
         return RecommendationResponse(
             recommendations=recommendations,
             total_count=len(recommendations),
-            source="personalized-cooccurrence",
+            source=source,
         )
     except Exception as e:
         logger.error(f"Error fetching personalized recommendations: {str(e)}")

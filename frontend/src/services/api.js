@@ -112,6 +112,18 @@ export const getSessionId = () => {
 export const logSearchQuery = (data) =>
   productApi.post('/analytics/search-log', data)
 
+export const logClickEvent = (data) =>
+  productApi.post('/analytics/click-log', data)
+
+export const getPersonalizedRecommendations = ({ userId, sessionId, limit = 10 } = {}) =>
+  productApi.get('/analytics/personalized-recommendations', {
+    params: {
+      user_id: userId ?? undefined,
+      session_id: sessionId ?? undefined,
+      limit,
+    },
+  })
+
 export const getTrendingSearches = (limit = 10) =>
   productApi.get('/analytics/trending-searches', { params: { limit } })
 
