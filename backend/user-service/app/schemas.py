@@ -39,6 +39,21 @@ class UserOtpLoginRequest(BaseModel):
     verification_code: str
 
 
+class ResetPasswordRequest(BaseModel):
+    identifier: str
+    verification_code: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def password_length(cls, v):
+        if len(v) < 6:
+            raise ValueError("Password must be at least 6 characters")
+        if len(v) > 64:
+            raise ValueError("Password must be 64 characters or fewer")
+        return v
+
+
 # --- Response Schemas ---
 
 class UserResponse(BaseModel):

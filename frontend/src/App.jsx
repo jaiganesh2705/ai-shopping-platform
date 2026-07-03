@@ -8,6 +8,8 @@ import Login from './components/Login'
 import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
+import MyPage from './pages/MyPage'
+import AccountAccess from './pages/AccountAccess'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
 
 const mapCartItems = (items = []) => items.map((item) => ({
@@ -122,6 +124,7 @@ export default function App() {
           <Route index element={<Home onAddToCart={handleAddToCart} />} />
           <Route path="/category/:slug" element={<CategoryPage onAddToCart={handleAddToCart} />} />
           <Route path="/search" element={<SearchResults onAddToCart={handleAddToCart} />} />
+          <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
           <Route
             path="/cart"
             element={(
@@ -146,6 +149,7 @@ export default function App() {
 
         {/* Auth pages — standalone, no shared layout */}
         <Route path="/login" element={<Login onLogin={handleLogin} />} />
+        <Route path="/reset-password" element={<AccountAccess />} />
         <Route path="/register" element={<Register />} />
       </Routes>
 

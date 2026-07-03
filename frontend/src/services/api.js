@@ -57,6 +57,7 @@ checkoutApi.interceptors.request.use(attachCartHeaders)
 export const registerUser = (data) => api.post('/users/register', data)
 export const loginUser = (data) => api.post('/users/login', data)
 export const loginWithOtp = (data) => api.post('/users/login-otp', data)
+export const resetPassword = (data) => api.post('/users/reset-password', data)
 
 
 export const checkUserExists = (identifier) =>

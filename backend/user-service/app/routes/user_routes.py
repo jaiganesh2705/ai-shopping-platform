@@ -10,6 +10,7 @@ from app.schemas import (
     UserRegisterRequest,
     UserLoginRequest,
     UserOtpLoginRequest,
+    ResetPasswordRequest,
     SendOtpRequest,
     TokenResponse,
     MessageResponse,
@@ -452,6 +453,63 @@ def login_with_otp(payload: UserOtpLoginRequest, db: Session = Depends(get_db)):
     return {
         "access_token": token,
         "token_type": "bearer"
+    }
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    identifier = payload.identifier.strip()
+    verification_code = payload.verification_code.strip()
+
+    if not identifier:
+        raise HTTPException(status_code=400, detail="Identifier is required")
+
+    if not _is_email(identifier) and not _is_phone(identifier):
+        raise HTTPException(
+            status_code=400,
+            detail="Identifier must be a valid email or E.164 phone number"
+        )
+
+    if not verification_code:
+        raise HTTPException(status_code=400, detail="Verification code is required")
+
+    user = db.query(User).filter(
+        or_(
+            User.email == identifier,
+            User.phone == identifier
+        )
+    ).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    otp_record = db.query(UserOtp).filter(
+        UserOtp.identifier == identifier,
+        UserOtp.purpose == "login",
+        UserOtp.is_used.is_(False)
+    ).order_by(UserOtp.created_at.desc()).first()
+
+    if not otp_record:
+        raise HTTPException(
+            status_code=400,
+            detail="Verification code not found. Please request a new code"
+        )
+
+    if _is_expired(otp_record.expires_at):
+        raise HTTPException(status_code=400, detail="Verification code has expired")
+
+    if not verify_otp(verification_code, otp_record.otp_hash):
+        otp_record.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=401, detail="Invalid verification code")
+
+    user.password = hash_password(payload.new_password)
+    otp_record.is_used = True
+    db.commit()
+
+    return {
+        "message": "Password reset successfully",
+        "version": "v1"
     }
 
 

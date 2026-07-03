@@ -290,7 +290,7 @@ export default function Login({ onLogin }) {
 
             <form onSubmit={handleIdentifierSubmit} style={styles.form}>
               <label style={styles.label}>
-                メールアドレスまたは電話番号を入力してください
+                Enter your email address or phone number
               </label>
 
               <div style={styles.identifierInputWrapper}>
@@ -343,7 +343,7 @@ export default function Login({ onLogin }) {
                 type="submit"
                 disabled={isCheckingIdentifier}
               >
-                {isCheckingIdentifier ? '確認中...' : '次へ進む'}
+                {isCheckingIdentifier ? 'Checking...' : 'Continue'}
               </button>
             </form>
 
@@ -409,7 +409,11 @@ export default function Login({ onLogin }) {
             />
 
             <div style={styles.forgotWrapper}>
-              <button style={styles.textButton} type="button">
+              <button
+                style={styles.textButton}
+                type="button"
+                onClick={() => navigate(`/reset-password?identifier=${encodeURIComponent(displayIdentifier)}`)}
+              >
                 Reset password
               </button>
             </div>

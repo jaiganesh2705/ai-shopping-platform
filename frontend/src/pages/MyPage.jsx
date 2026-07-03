@@ -1,0 +1,151 @@
+import { useNavigate } from 'react-router-dom'
+
+const accountItems = [
+  {
+    title: 'Personal Information',
+    description: 'Change your email address, password, and delivery addresses.',
+    icon: 'profile',
+  },
+  {
+    title: 'Order History',
+    description: 'Check the history of items you ordered in the past.',
+    icon: 'orders',
+  },
+  {
+    title: 'Points & Coupons',
+    description: 'Review your points and coupon usage history.',
+    icon: 'points',
+  },
+  {
+    title: 'Favorite Items',
+    description: 'View the items you have added to your favorites.',
+    icon: 'favorites',
+  },
+  {
+    title: 'Contact Us',
+    description: 'Get help or contact customer support here.',
+    icon: 'contact',
+  },
+]
+
+function AccountIcon({ type }) {
+  const commonProps = {
+    width: '30',
+    height: '30',
+    viewBox: '0 0 32 32',
+    fill: 'none',
+    xmlns: 'http://www.w3.org/2000/svg',
+    'aria-hidden': 'true',
+  }
+
+  if (type === 'profile') {
+    return (
+      <svg {...commonProps}>
+        <path d="M10 27v-3.5c0-2.8 2.4-5 6-5s6 2.2 6 5V27" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="16" cy="11" r="4.5" stroke="currentColor" strokeWidth="2.4" />
+        <path d="M23.5 7.5l1.4 1.4 3.1-3.3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  if (type === 'orders') {
+    return (
+      <svg {...commonProps}>
+        <path d="M8 8h16v18H8z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
+        <path d="M12 6h8l2 2H10l2-2zM12 13h8M12 18h6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  if (type === 'points') {
+    return (
+      <svg {...commonProps}>
+        <circle cx="16" cy="16" r="10" stroke="currentColor" strokeWidth="2.4" />
+        <path d="M12 19.5h5.2a3.4 3.4 0 0 0 0-6.8H12V23" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  if (type === 'favorites') {
+    return (
+      <svg {...commonProps}>
+        <path d="M16 25s-9-5.3-9-12.1A5.1 5.1 0 0 1 16 9a5.1 5.1 0 0 1 9 3.9C25 19.7 16 25 16 25z" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg {...commonProps}>
+      <path d="M9 17v-2a7 7 0 0 1 14 0v2" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M8 17h4v7H8a3 3 0 0 1-3-3v-1a3 3 0 0 1 3-3zM20 17h4a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-4v-7z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M20 26h-4" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export default function MyPage({ userEmail }) {
+  const navigate = useNavigate()
+
+  return (
+    <main style={{ backgroundColor: '#fff', minHeight: 'calc(100vh - 150px)', padding: '28px 20px 56px' }}>
+      <section style={{ maxWidth: '900px', margin: '0 auto' }}>
+        <h1 style={{ margin: '0 0 14px', color: '#111', fontSize: '28px', lineHeight: 1.2 }}>Your Account</h1>
+        {userEmail && (
+          <p style={{ margin: '0 0 18px', color: '#565959', fontSize: '14px' }}>{userEmail}</p>
+        )}
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gap: '16px 18px',
+        }}>
+          {accountItems.map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => {
+                if (item.title === 'Order History') navigate('/checkout')
+              }}
+              style={{
+                minHeight: '92px',
+                display: 'grid',
+                gridTemplateColumns: '54px 1fr auto',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px',
+                border: '1px solid #d5d9d9',
+                borderRadius: '8px',
+                backgroundColor: '#fff',
+                cursor: 'pointer',
+                color: '#111',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{
+                width: '52px',
+                height: '52px',
+                borderRadius: '50%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#c7eef2',
+                color: '#0058a3',
+              }}>
+                <AccountIcon type={item.icon} />
+              </span>
+              <span>
+                <span style={{ display: 'block', marginBottom: '4px', fontSize: '17px', fontWeight: 500 }}>
+                  {item.title}
+                </span>
+                <span style={{ display: 'block', color: '#565959', fontSize: '14px', lineHeight: 1.35 }}>
+                  {item.description}
+                </span>
+              </span>
+              <span style={{ color: '#111', fontSize: '28px', lineHeight: 1 }} aria-hidden="true">&rsaquo;</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    </main>
+  )
+}
