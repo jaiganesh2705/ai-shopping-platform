@@ -65,6 +65,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
           </div>
 
           <form className="hm010-search-wrap" onSubmit={handleSearchSubmit} role="search">
+            <span className="hm010-search-orb" aria-hidden="true" />
             <input
               type="text"
               placeholder="Search products, rooms and ideas"
@@ -72,6 +73,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout }) {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
+            <span className="hm010-search-ai-tag" aria-hidden="true">AI</span>
           </form>
 
           <div className="hm010-actions">

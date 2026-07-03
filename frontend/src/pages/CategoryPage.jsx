@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import './Home.css'
-import { getCategories, getProductDetail, getProducts, getSearchFilters } from '../services/api'
+import {
+  getCategories,
+  getProductDetail,
+  getProducts,
+  getSearchFilters,
+} from '../services/api'
 import {
   fallbackCategories,
   inlineCategoryFallback,
@@ -390,7 +395,12 @@ export default function CategoryPage() {
                 gap: '20px',
               }}>
                 {products.map((p) => (
-                  <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onSelect={handleSelectProduct}
+                    trackingContext={categoryTitle || slug || 'category-page'}
+                  />
                 ))}
               </div>
             )}

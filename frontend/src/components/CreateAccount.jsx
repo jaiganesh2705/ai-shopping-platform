@@ -96,7 +96,7 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
         localStorage.setItem('access_token', res.data.access_token)
       }
 
-      onLogin()
+      onLogin(identifier)
     } catch (err) {
       setError(err.response?.data?.detail || 'アカウント作成に失敗しました')
     } finally {

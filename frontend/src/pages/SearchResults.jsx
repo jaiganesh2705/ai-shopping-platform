@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import './Home.css'
-import { searchProducts, getSearchSuggestions, getSearchFilters, getCategories, extractSearchIntent, logSearchQuery, getCurrentUserId, getSessionId } from '../services/api'
+import {
+  extractSearchIntent,
+  getCategories,
+  getCurrentUserId,
+  getProductDetail,
+  getSearchFilters,
+  getSearchSuggestions,
+  getSessionId,
+  logSearchQuery,
+  searchProducts,
+} from '../services/api'
 import {
   inlineProductFallback,
   currencyFormat,
@@ -148,9 +158,8 @@ export default function SearchResults() {
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
-      const res = await searchProducts({ q: searchQuery.trim() })
-      const product = res.data?.items?.find((p) => p.id === productId)
-      setSelectedProduct(product || null)
+      const res = await getProductDetail(productId)
+      setSelectedProduct(res.data || null)
     } catch {
       setSelectedProduct(null)
     } finally {
@@ -448,6 +457,7 @@ export default function SearchResults() {
               key={product.id}
               product={product}
               onSelect={handleSelectProduct}
+              trackingContext={searchQuery.trim() || 'search-results'}
             />
           ))}
         </section>
@@ -458,6 +468,7 @@ export default function SearchResults() {
         product={selectedProduct}
         loading={detailLoading}
         onClose={() => setSelectedProduct(null)}
+        onSelectSimilar={handleSelectProduct}
       />
     </main>
   )

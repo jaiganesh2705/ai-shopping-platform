@@ -1,5 +1,7 @@
 // Shared product helpers, constants, and UI components used by Home and CategoryPage
 
+import { getCurrentUserId, getSessionId, logClickEvent } from '../services/api'
+
 export const fallbackCategories = [
   'Bed', 'Sofa', 'Home Appliances', 'Lighting', 'Curtains', 'Table', 'Mattress',
   'Chair', 'Cushions and Covers', 'Kitchen Tools and Cookware', 'Carpets and Rugs',
@@ -35,17 +37,43 @@ export function currencyFormat(value, currency = 'INR') {
   }).format(numeric)
 }
 
-export function ProductCard({ product, onSelect }) {
+export function ProductCard({ product, onSelect, trackingContext = null }) {
+  const reasonLabelMap = {
+    because_you_clicked: 'Because you viewed similar items',
+    because_you_viewed: 'Because you viewed similar items',
+    similar_to_recent: 'Similar to your recent activity',
+  }
+  const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
+
+  const handleSelect = () => {
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+    logClickEvent({
+      product_id: product.id,
+      user_id: Number.isInteger(userId) ? userId : null,
+      session_id: sessionId,
+      query_text: trackingContext,
+    })
+      .then(() => {
+        window.dispatchEvent(new CustomEvent('recommendation-click-logged', {
+          detail: { productId: product.id, trackingContext },
+        }))
+      })
+      .catch(() => {})
+
+    onSelect(product.id)
+  }
+
   return (
     <article
       className="hm010-product-card hm010-product-card-clickable"
       role="button"
       tabIndex={0}
-      onClick={() => onSelect(product.id)}
+      onClick={handleSelect}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
-          onSelect(product.id)
+          handleSelect()
         }
       }}
     >
@@ -60,6 +88,9 @@ export function ProductCard({ product, onSelect }) {
         loading="lazy"
       />
       <p className="hm010-product-name">{product.title}</p>
+      {recommendationLabel && (
+        <p className="hm010-reco-badge" title={recommendationLabel}>{recommendationLabel}</p>
+      )}
       <div className="hm010-product-row">
         <strong>{currencyFormat(product.price, product.currency)}</strong>
         <button
