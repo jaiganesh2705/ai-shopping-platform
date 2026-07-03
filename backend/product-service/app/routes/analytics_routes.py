@@ -333,13 +333,57 @@ def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[
     return image_map
 
 
+def _clean_reason_seed_title(seed_title: str) -> str:
+    """Normalize product titles for user-facing reason text."""
+    cleaned = seed_title.strip()
+    # Remove trailing quantity/unit suffixes such as:
+    # "Curtains, 1 pair" -> "Curtains"
+    # "Napkin Set 6 pcs" -> "Napkin Set"
+    cleaned = re.sub(
+        r"(?:\s*,\s*|\s+)(?:\d+\s*(?:x\s*)?)?(?:pair|pairs|pc|pcs|piece|pieces|set|sets|pack|packs)\b\s*$",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    ).strip(" ,")
+    return cleaned
+
+
 def _format_reason_text(seed_title: str | None) -> str | None:
     if not seed_title:
         return None
-    cleaned = seed_title.strip()
+    cleaned = _clean_reason_seed_title(seed_title)
     if not cleaned:
         return None
     return f"Because you viewed {cleaned}"
+
+
+def _format_search_reason_text(search_query: str | None) -> str | None:
+    if not search_query:
+        return None
+    cleaned = search_query.strip()
+    if not cleaned:
+        return None
+    return f"Because you searched {cleaned}"
+
+
+def _get_latest_search_query(
+    db: Session,
+    user_id: Optional[int],
+    session_id: Optional[str],
+) -> str | None:
+    query = db.query(UserRecentSearch)
+    if user_id is not None:
+        query = query.filter(UserRecentSearch.user_id == user_id)
+    elif session_id:
+        query = query.filter(
+            UserRecentSearch.user_id.is_(None),
+            UserRecentSearch.session_id == session_id,
+        )
+    else:
+        return None
+
+    latest_search = query.order_by(UserRecentSearch.last_searched_at.desc()).first()
+    return latest_search.query_text if latest_search else None
 
 
 @router.post("/search-log")
@@ -789,6 +833,13 @@ def get_personalized_recommendations(
         raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
 
     try:
+        latest_search_query = _get_latest_search_query(
+            db=db,
+            user_id=user_id,
+            session_id=session_id,
+        )
+        latest_search_reason_text = _format_search_reason_text(latest_search_query)
+
         recent_query = db.query(UserRecentClick)
         if user_id is not None:
             recent_query = recent_query.filter(UserRecentClick.user_id == user_id)
@@ -874,6 +925,10 @@ def get_personalized_recommendations(
             reason_code = "because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent"
             seed_info = behavior_seed_by_candidate.get(candidate_id)
             seed_title = seed_title_by_id.get(seed_info[0]) if seed_info else None
+            if reason_code == "because_you_clicked":
+                reason_text = _format_reason_text(seed_title)
+            else:
+                reason_text = latest_search_reason_text
             recommendations.append(
                 RecommendationItem(
                     product_id=product.id,
@@ -884,7 +939,7 @@ def get_personalized_recommendations(
                     image_url=image_map.get(product.id),
                     score=round(score_map[candidate_id], 2),
                     reason=reason_code,
-                    reason_text=_format_reason_text(seed_title) if reason_code == "because_you_clicked" else None,
+                    reason_text=reason_text,
                     signals=component_map[candidate_id],
                 )
             )
