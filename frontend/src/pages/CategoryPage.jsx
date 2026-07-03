@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import './Home.css'
-import { getCategories, getProductDetail, getProducts, getSearchFilters } from '../services/api'
+import {
+  getCategories,
+  getCurrentUserId,
+  getProductDetail,
+  getProducts,
+  getSearchFilters,
+  getSessionId,
+  logClickEvent,
+} from '../services/api'
 import {
   fallbackCategories,
   inlineCategoryFallback,
@@ -143,6 +151,15 @@ export default function CategoryPage() {
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
+      const userId = getCurrentUserId()
+      const sessionId = getSessionId()
+      logClickEvent({
+        product_id: productId,
+        user_id: userId,
+        session_id: sessionId,
+        query_text: categoryTitle || slug || null,
+      }).catch(() => {})
+
       const res = await getProductDetail(productId)
       setSelectedProduct(res.data || null)
     } catch {

@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import './Home.css'
-import { searchProducts, getSearchSuggestions, getSearchFilters, getCategories, extractSearchIntent, logSearchQuery, getCurrentUserId, getSessionId } from '../services/api'
+import {
+  extractSearchIntent,
+  getCategories,
+  getCurrentUserId,
+  getProductDetail,
+  getSearchFilters,
+  getSearchSuggestions,
+  getSessionId,
+  logClickEvent,
+  logSearchQuery,
+  searchProducts,
+} from '../services/api'
 import {
   inlineProductFallback,
   currencyFormat,
@@ -148,9 +159,17 @@ export default function SearchResults() {
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
-      const res = await searchProducts({ q: searchQuery.trim() })
-      const product = res.data?.items?.find((p) => p.id === productId)
-      setSelectedProduct(product || null)
+      const userId = getCurrentUserId()
+      const sessionId = getSessionId()
+      logClickEvent({
+        product_id: productId,
+        user_id: userId,
+        session_id: sessionId,
+        query_text: searchQuery.trim() || null,
+      }).catch(() => {})
+
+      const res = await getProductDetail(productId)
+      setSelectedProduct(res.data || null)
     } catch {
       setSelectedProduct(null)
     } finally {
