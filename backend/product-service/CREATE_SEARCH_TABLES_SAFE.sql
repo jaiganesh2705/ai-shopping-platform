@@ -17,10 +17,24 @@ DROP INDEX IF EXISTS idx_ush_session_id CASCADE;
 DROP INDEX IF EXISTS idx_sq_query_text CASCADE;
 DROP INDEX IF EXISTS idx_sq_created_at CASCADE;
 DROP INDEX IF EXISTS idx_sq_is_trending CASCADE;
+DROP INDEX IF EXISTS idx_urs_user_id CASCADE;
+DROP INDEX IF EXISTS idx_urs_session_id CASCADE;
+DROP INDEX IF EXISTS idx_urs_query_text CASCADE;
+DROP INDEX IF EXISTS idx_urs_last_searched_at CASCADE;
+DROP INDEX IF EXISTS idx_urc_user_id CASCADE;
+DROP INDEX IF EXISTS idx_urc_session_id CASCADE;
+DROP INDEX IF EXISTS idx_urc_product_id CASCADE;
+DROP INDEX IF EXISTS idx_urc_last_clicked_at CASCADE;
+DROP INDEX IF EXISTS idx_pc_product_a_id CASCADE;
+DROP INDEX IF EXISTS idx_pc_product_b_id CASCADE;
+DROP INDEX IF EXISTS idx_pc_last_updated_at CASCADE;
 
 -- Step 2: Drop existing tables (if re-running)
 DROP TABLE IF EXISTS search_queries CASCADE;
 DROP TABLE IF EXISTS user_search_history CASCADE;
+DROP TABLE IF EXISTS product_cooccurrence CASCADE;
+DROP TABLE IF EXISTS user_recent_clicks CASCADE;
+DROP TABLE IF EXISTS user_recent_searches CASCADE;
 DROP TABLE IF EXISTS inventory CASCADE;
 DROP TABLE IF EXISTS product_keywords CASCADE;
 
@@ -127,6 +141,69 @@ CREATE INDEX idx_sq_query_text ON search_queries(query_text);
 CREATE INDEX idx_sq_created_at ON search_queries(created_at);
 CREATE INDEX idx_sq_is_trending ON search_queries(is_trending);
 
+-- ============================================================================
+-- Table 5: User Recent Searches
+-- Collapsed recent searches per identity for quick personalization
+-- ============================================================================
+CREATE TABLE user_recent_searches (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER,
+    session_id VARCHAR(100),
+    query_text VARCHAR(500) NOT NULL,
+    intent VARCHAR(50),
+    search_count INTEGER NOT NULL DEFAULT 1,
+    last_result_count INTEGER NOT NULL DEFAULT 0,
+    last_searched_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_urs_user_id ON user_recent_searches(user_id);
+CREATE INDEX idx_urs_session_id ON user_recent_searches(session_id);
+CREATE INDEX idx_urs_query_text ON user_recent_searches(query_text);
+CREATE INDEX idx_urs_last_searched_at ON user_recent_searches(last_searched_at);
+
+-- ============================================================================
+-- Table 6: User Recent Clicks
+-- Collapsed recent clicks per identity for recommendation seeding
+-- ============================================================================
+CREATE TABLE user_recent_clicks (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER,
+    session_id VARCHAR(100),
+    product_id INTEGER NOT NULL,
+    click_count INTEGER NOT NULL DEFAULT 1,
+    last_clicked_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_urc_user_id ON user_recent_clicks(user_id);
+CREATE INDEX idx_urc_session_id ON user_recent_clicks(session_id);
+CREATE INDEX idx_urc_product_id ON user_recent_clicks(product_id);
+CREATE INDEX idx_urc_last_clicked_at ON user_recent_clicks(last_clicked_at);
+
+-- ============================================================================
+-- Table 7: Product Cooccurrence
+-- Collaborative filtering signal for recommendations
+-- ============================================================================
+CREATE TABLE product_cooccurrence (
+    id SERIAL PRIMARY KEY,
+    product_a_id INTEGER NOT NULL,
+    product_b_id INTEGER NOT NULL,
+    cooccurrence_count INTEGER NOT NULL DEFAULT 1,
+    score DECIMAL(8, 4) NOT NULL DEFAULT 0,
+    last_updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    CONSTRAINT ck_product_cooccurrence_order CHECK (product_a_id < product_b_id),
+    CONSTRAINT uq_product_cooccurrence_pair UNIQUE (product_a_id, product_b_id)
+);
+
+CREATE INDEX idx_pc_product_a_id ON product_cooccurrence(product_a_id);
+CREATE INDEX idx_pc_product_b_id ON product_cooccurrence(product_b_id);
+CREATE INDEX idx_pc_last_updated_at ON product_cooccurrence(last_updated_at);
+
 -- Optional hardening (run only if products.id and users.id are unique/primary keys):
 -- ALTER TABLE product_keywords
 --   ADD CONSTRAINT fk_product_keywords_product_id FOREIGN KEY (product_id)
@@ -184,7 +261,15 @@ SELECT 'Tables created successfully!' as status;
 -- Check if tables exist
 SELECT table_name FROM information_schema.tables 
 WHERE table_schema = 'public' 
-AND table_name IN ('product_keywords', 'inventory', 'user_search_history', 'search_queries')
+AND table_name IN (
+    'product_keywords',
+    'inventory',
+    'user_search_history',
+    'search_queries',
+    'user_recent_searches',
+    'user_recent_clicks',
+    'product_cooccurrence'
+)
 ORDER BY table_name;
 
 -- View sample data
@@ -192,3 +277,6 @@ SELECT 'Product Keywords:' as section; SELECT * FROM product_keywords LIMIT 5;
 SELECT 'Inventory:' as section; SELECT * FROM inventory LIMIT 5;
 SELECT 'Search Queries:' as section; SELECT * FROM search_queries;
 SELECT 'Search History:' as section; SELECT * FROM user_search_history;
+SELECT 'Recent Searches:' as section; SELECT * FROM user_recent_searches LIMIT 5;
+SELECT 'Recent Clicks:' as section; SELECT * FROM user_recent_clicks LIMIT 5;
+SELECT 'Product Cooccurrence:' as section; SELECT * FROM product_cooccurrence LIMIT 5;

@@ -128,6 +128,14 @@ class LogSearchRequest(BaseModel):
     dwell_time_ms: int | None = None  # How long user spent on results
 
 
+class LogClickRequest(BaseModel):
+    """Log a product click for recommendation training"""
+    product_id: int = Field(..., gt=0)
+    user_id: int | None = None
+    session_id: str | None = None
+    query_text: str | None = Field(default=None, max_length=500)
+
+
 class SearchHistoryResponse(BaseModel):
     """User search history item"""
     id: int
@@ -161,6 +169,43 @@ class TrendingSearchesResponse(BaseModel):
     """Response for trending searches"""
     trending: list[SearchQueryAnalytics]
     total_count: int
+
+
+class UserRecentSearchResponse(BaseModel):
+    id: int
+    query_text: str
+    intent: str | None
+    search_count: int
+    last_result_count: int
+    last_searched_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UserRecentClickResponse(BaseModel):
+    id: int
+    product_id: int
+    click_count: int
+    last_clicked_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class RecommendationItem(BaseModel):
+    product_id: int
+    title: str
+    price: float
+    currency: str
+    brand: str | None = None
+    score: float
+
+
+class RecommendationResponse(BaseModel):
+    recommendations: list[RecommendationItem]
+    total_count: int
+    source: str
 
 
 class ProductKeywordResponse(BaseModel):

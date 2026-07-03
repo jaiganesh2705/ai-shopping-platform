@@ -6,6 +6,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    CheckConstraint,
     Text,
     UniqueConstraint,
 )
@@ -207,3 +208,53 @@ class SearchQuery(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
     product = relationship("Product")
+
+
+class UserRecentSearch(Base):
+    """Collapsed recent-search view for fast personalization lookups"""
+    __tablename__ = "user_recent_searches"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    session_id = Column(String(100), nullable=True, index=True)
+    query_text = Column(String(500), nullable=False, index=True)
+    intent = Column(String(50), nullable=True)
+    search_count = Column(Integer, nullable=False, default=1)
+    last_result_count = Column(Integer, nullable=False, default=0)
+    last_searched_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class UserRecentClick(Base):
+    """Collapsed recent click interactions for recommendation seeding"""
+    __tablename__ = "user_recent_clicks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    session_id = Column(String(100), nullable=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    click_count = Column(Integer, nullable=False, default=1)
+    last_clicked_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    product = relationship("Product")
+
+
+class ProductCooccurrence(Base):
+    """Pairwise product cooccurrence counts used for collaborative filtering"""
+    __tablename__ = "product_cooccurrence"
+    __table_args__ = (
+        UniqueConstraint("product_a_id", "product_b_id", name="uq_product_cooccurrence_pair"),
+        CheckConstraint("product_a_id < product_b_id", name="ck_product_cooccurrence_order"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_a_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_b_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    cooccurrence_count = Column(Integer, nullable=False, default=1)
+    score = Column(Numeric(8, 4), nullable=False, default=0)
+    last_updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

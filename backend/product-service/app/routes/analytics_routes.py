@@ -4,23 +4,191 @@ Logs user searches, tracks intent detection, and provides search insights
 """
 
 import logging
+import os
 from typing import Optional, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, desc
+from sqlalchemy import func, desc, and_, or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import SearchQuery, UserSearchHistory, Product
+from app.events import publish_analytics_event
+from app.models import (
+    Product,
+    ProductCooccurrence,
+    SearchQuery,
+    UserRecentClick,
+    UserRecentSearch,
+    UserSearchHistory,
+)
 from app.schemas import (
+    LogClickRequest,
     LogSearchRequest,
+    RecommendationItem,
+    RecommendationResponse,
     SearchHistoryResponse,
     SearchQueryAnalytics,
     TrendingSearchesResponse,
+    UserRecentClickResponse,
+    UserRecentSearchResponse,
 )
 
 logger = logging.getLogger("product-service.analytics")
 router = APIRouter(prefix="/api/v1/analytics", tags=["search-analytics"])
+
+
+def _normalize_query_text(query_text: str) -> str:
+    return query_text.lower().strip()
+
+
+def _upsert_user_recent_search(db: Session, request: LogSearchRequest, normalized_query: str) -> None:
+    if request.user_id is None and not request.session_id:
+        return
+
+    query = db.query(UserRecentSearch).filter(UserRecentSearch.query_text == normalized_query)
+    if request.user_id is not None:
+        query = query.filter(UserRecentSearch.user_id == request.user_id)
+    else:
+        query = query.filter(UserRecentSearch.user_id.is_(None), UserRecentSearch.session_id == request.session_id)
+
+    recent = query.first()
+    if recent:
+        recent.search_count += 1
+        recent.intent = request.intent or recent.intent
+        recent.last_result_count = request.result_count
+        recent.last_searched_at = func.now()
+    else:
+        recent = UserRecentSearch(
+            user_id=request.user_id,
+            session_id=request.session_id,
+            query_text=normalized_query,
+            intent=request.intent,
+            search_count=1,
+            last_result_count=request.result_count,
+            last_searched_at=func.now(),
+        )
+        db.add(recent)
+
+    max_entries = int(os.getenv("ANALYTICS_MAX_RECENT_SEARCHES", "50"))
+    if request.user_id is not None:
+        scoped = db.query(UserRecentSearch).filter(UserRecentSearch.user_id == request.user_id)
+    else:
+        scoped = db.query(UserRecentSearch).filter(
+            UserRecentSearch.user_id.is_(None),
+            UserRecentSearch.session_id == request.session_id,
+        )
+
+    stale_rows = scoped.order_by(UserRecentSearch.last_searched_at.desc()).offset(max_entries).all()
+    for stale in stale_rows:
+        db.delete(stale)
+
+
+def _upsert_user_recent_click(
+    db: Session,
+    user_id: Optional[int],
+    session_id: Optional[str],
+    product_id: int,
+) -> UserRecentClick | None:
+    if user_id is None and not session_id:
+        return None
+
+    query = db.query(UserRecentClick).filter(UserRecentClick.product_id == product_id)
+    if user_id is not None:
+        query = query.filter(UserRecentClick.user_id == user_id)
+    else:
+        query = query.filter(UserRecentClick.user_id.is_(None), UserRecentClick.session_id == session_id)
+
+    recent_click = query.first()
+    if recent_click:
+        recent_click.click_count += 1
+        recent_click.last_clicked_at = func.now()
+    else:
+        recent_click = UserRecentClick(
+            user_id=user_id,
+            session_id=session_id,
+            product_id=product_id,
+            click_count=1,
+            last_clicked_at=func.now(),
+        )
+        db.add(recent_click)
+
+    max_entries = int(os.getenv("ANALYTICS_MAX_RECENT_CLICKS", "50"))
+    if user_id is not None:
+        scoped = db.query(UserRecentClick).filter(UserRecentClick.user_id == user_id)
+    else:
+        scoped = db.query(UserRecentClick).filter(
+            UserRecentClick.user_id.is_(None),
+            UserRecentClick.session_id == session_id,
+        )
+
+    stale_rows = scoped.order_by(UserRecentClick.last_clicked_at.desc()).offset(max_entries).all()
+    for stale in stale_rows:
+        db.delete(stale)
+
+    return recent_click
+
+
+def _update_product_cooccurrence(
+    db: Session,
+    current_product_id: int,
+    user_id: Optional[int],
+    session_id: Optional[str],
+) -> int:
+    """Update pairwise cooccurrence counts using this user's/session's previous clicks."""
+    if user_id is None and not session_id:
+        return 0
+
+    if user_id is not None:
+        recent_clicks = db.query(UserRecentClick).filter(
+            UserRecentClick.user_id == user_id,
+            UserRecentClick.product_id != current_product_id,
+        )
+    else:
+        recent_clicks = db.query(UserRecentClick).filter(
+            UserRecentClick.user_id.is_(None),
+            UserRecentClick.session_id == session_id,
+            UserRecentClick.product_id != current_product_id,
+        )
+
+    previous_products = recent_clicks.order_by(UserRecentClick.last_clicked_at.desc()).limit(20).all()
+    updated_pairs = 0
+
+    for row in previous_products:
+        a_id = min(current_product_id, row.product_id)
+        b_id = max(current_product_id, row.product_id)
+        if a_id == b_id:
+            continue
+
+        pair = db.query(ProductCooccurrence).filter(
+            ProductCooccurrence.product_a_id == a_id,
+            ProductCooccurrence.product_b_id == b_id,
+        ).first()
+
+        if pair:
+            pair.cooccurrence_count += 1
+            pair.last_updated_at = func.now()
+            pair.score = pair.cooccurrence_count
+        else:
+            pair = ProductCooccurrence(
+                product_a_id=a_id,
+                product_b_id=b_id,
+                cooccurrence_count=1,
+                score=1,
+                last_updated_at=func.now(),
+            )
+            db.add(pair)
+        updated_pairs += 1
+
+    return updated_pairs
+
+
+def _identity_filter(user_id: Optional[int], session_id: Optional[str]) -> list[Any]:
+    filters: list[Any] = []
+    if user_id is not None:
+        filters.append(UserSearchHistory.user_id == user_id)
+    if session_id:
+        filters.append(and_(UserSearchHistory.user_id.is_(None), UserSearchHistory.session_id == session_id))
+    return filters
 
 
 @router.post("/search-log")
@@ -33,10 +201,12 @@ def log_search_query(
     Called by frontend after search results are displayed.
     """
     try:
+        normalized_query = _normalize_query_text(request.query_text)
+
         # 1. Log to user_search_history (for personalization)
         history = UserSearchHistory(
             user_id=request.user_id,
-            query_text=request.query_text.lower().strip(),
+            query_text=normalized_query,
             intent=request.intent,
             result_count=request.result_count,
             clicked_product_id=request.clicked_product_id,
@@ -47,7 +217,7 @@ def log_search_query(
 
         # 2. Update or create search_queries aggregate
         search_query = db.query(SearchQuery).filter(
-            SearchQuery.query_text == request.query_text.lower().strip()
+            SearchQuery.query_text == normalized_query
         ).first()
 
         if search_query:
@@ -64,14 +234,14 @@ def log_search_query(
 
             # Mark as trending if searched 5+ times in last 24 hours
             recent_searches = db.query(func.count(UserSearchHistory.id)).filter(
-                UserSearchHistory.query_text == request.query_text.lower().strip(),
+                UserSearchHistory.query_text == normalized_query,
                 UserSearchHistory.created_at >= func.now() - func.interval('24 hours'),
             ).scalar()
             search_query.is_trending = recent_searches >= 5
         else:
             # Create new search query entry
             search_query = SearchQuery(
-                query_text=request.query_text.lower().strip(),
+                query_text=normalized_query,
                 detected_intent=request.intent,
                 search_count=1,
                 result_count_avg=float(request.result_count),
@@ -80,7 +250,36 @@ def log_search_query(
             )
             db.add(search_query)
 
+        # 3. Update collapsed recent-search projection
+        _upsert_user_recent_search(db=db, request=request, normalized_query=normalized_query)
+
+        # 4. If click is provided with search event, update click projection + cooccurrence
+        if request.clicked_product_id:
+            _upsert_user_recent_click(
+                db=db,
+                user_id=request.user_id,
+                session_id=request.session_id,
+                product_id=request.clicked_product_id,
+            )
+            _update_product_cooccurrence(
+                db=db,
+                current_product_id=request.clicked_product_id,
+                user_id=request.user_id,
+                session_id=request.session_id,
+            )
+
         db.commit()
+        publish_analytics_event(
+            event_type="search.logged",
+            payload={
+                "query_text": normalized_query,
+                "intent": request.intent,
+                "user_id": request.user_id,
+                "session_id": request.session_id,
+                "result_count": request.result_count,
+                "clicked_product_id": request.clicked_product_id,
+            },
+        )
         logger.info(f"Logged search: query={request.query_text}, intent={request.intent}, results={request.result_count}")
         return {"status": "logged"}
 
@@ -227,4 +426,256 @@ def get_low_result_queries(
 
     except Exception as e:
         logger.error(f"Error fetching low result queries: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/click-log")
+def log_click_event(
+    request: LogClickRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Log product click and update recommendation training projections."""
+    if request.user_id is None and not request.session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        product = db.query(Product.id).filter(Product.id == request.product_id, Product.is_active.is_(True)).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="Product not found")
+
+        recent_click = _upsert_user_recent_click(
+            db=db,
+            user_id=request.user_id,
+            session_id=request.session_id,
+            product_id=request.product_id,
+        )
+        updated_pairs = _update_product_cooccurrence(
+            db=db,
+            current_product_id=request.product_id,
+            user_id=request.user_id,
+            session_id=request.session_id,
+        )
+
+        # Backfill click into most recent matching search record when possible.
+        history_filters = _identity_filter(request.user_id, request.session_id)
+        if history_filters:
+            history_query = db.query(UserSearchHistory).filter(or_(*history_filters))
+            if request.query_text:
+                history_query = history_query.filter(
+                    UserSearchHistory.query_text == _normalize_query_text(request.query_text)
+                )
+            latest_history = history_query.order_by(UserSearchHistory.created_at.desc()).first()
+            if latest_history:
+                latest_history.clicked_product_id = request.product_id
+
+        db.commit()
+        publish_analytics_event(
+            event_type="product.clicked",
+            payload={
+                "product_id": request.product_id,
+                "user_id": request.user_id,
+                "session_id": request.session_id,
+                "query_text": _normalize_query_text(request.query_text) if request.query_text else None,
+                "cooccurrence_pairs_updated": updated_pairs,
+                "click_count": recent_click.click_count if recent_click else 0,
+            },
+        )
+
+        return {
+            "status": "logged",
+            "product_id": request.product_id,
+            "cooccurrence_pairs_updated": updated_pairs,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error logging click event: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/user-recent-searches")
+def get_user_recent_searches(
+    user_id: Optional[int] = None,
+    session_id: Optional[str] = None,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Fast recent-search lookup for personalization and quick search chips."""
+    if user_id is None and not session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        query = db.query(UserRecentSearch)
+        if user_id is not None:
+            query = query.filter(UserRecentSearch.user_id == user_id)
+        else:
+            query = query.filter(UserRecentSearch.user_id.is_(None), UserRecentSearch.session_id == session_id)
+
+        rows = query.order_by(UserRecentSearch.last_searched_at.desc()).limit(limit).all()
+        return {
+            "items": [UserRecentSearchResponse.from_orm(row) for row in rows],
+            "count": len(rows),
+        }
+    except Exception as e:
+        logger.error(f"Error fetching user recent searches: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/user-recent-clicks")
+def get_user_recent_clicks(
+    user_id: Optional[int] = None,
+    session_id: Optional[str] = None,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Fast recent-click lookup for recommendation seeding."""
+    if user_id is None and not session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        query = db.query(UserRecentClick)
+        if user_id is not None:
+            query = query.filter(UserRecentClick.user_id == user_id)
+        else:
+            query = query.filter(UserRecentClick.user_id.is_(None), UserRecentClick.session_id == session_id)
+
+        rows = query.order_by(UserRecentClick.last_clicked_at.desc()).limit(limit).all()
+        return {
+            "items": [UserRecentClickResponse.from_orm(row) for row in rows],
+            "count": len(rows),
+        }
+    except Exception as e:
+        logger.error(f"Error fetching user recent clicks: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/recommendations/{product_id}", response_model=RecommendationResponse)
+def get_product_recommendations(
+    product_id: int,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+) -> RecommendationResponse:
+    """Get collaborative-filtering recommendations for a specific product."""
+    try:
+        pairs = db.query(ProductCooccurrence).filter(
+            or_(
+                ProductCooccurrence.product_a_id == product_id,
+                ProductCooccurrence.product_b_id == product_id,
+            )
+        ).order_by(ProductCooccurrence.cooccurrence_count.desc()).limit(limit * 3).all()
+
+        candidate_scores: dict[int, float] = {}
+        for pair in pairs:
+            candidate_id = pair.product_b_id if pair.product_a_id == product_id else pair.product_a_id
+            candidate_scores[candidate_id] = max(
+                candidate_scores.get(candidate_id, 0.0),
+                float(pair.cooccurrence_count),
+            )
+
+        ordered_ids = sorted(candidate_scores, key=lambda pid: candidate_scores[pid], reverse=True)[:limit]
+        if not ordered_ids:
+            return RecommendationResponse(recommendations=[], total_count=0, source="cooccurrence")
+
+        products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
+        product_map = {p.id: p for p in products}
+
+        recommendations: list[RecommendationItem] = []
+        for candidate_id in ordered_ids:
+            product = product_map.get(candidate_id)
+            if not product:
+                continue
+            recommendations.append(
+                RecommendationItem(
+                    product_id=product.id,
+                    title=product.title,
+                    price=float(product.price),
+                    currency=product.currency,
+                    brand=product.brand,
+                    score=round(candidate_scores[candidate_id], 2),
+                )
+            )
+
+        return RecommendationResponse(
+            recommendations=recommendations,
+            total_count=len(recommendations),
+            source="cooccurrence",
+        )
+    except Exception as e:
+        logger.error(f"Error fetching product recommendations: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/personalized-recommendations", response_model=RecommendationResponse)
+def get_personalized_recommendations(
+    user_id: Optional[int] = None,
+    session_id: Optional[str] = None,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+) -> RecommendationResponse:
+    """Recommend products from user/session click history using cooccurrence signals."""
+    if user_id is None and not session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        recent_query = db.query(UserRecentClick)
+        if user_id is not None:
+            recent_query = recent_query.filter(UserRecentClick.user_id == user_id)
+        else:
+            recent_query = recent_query.filter(UserRecentClick.user_id.is_(None), UserRecentClick.session_id == session_id)
+
+        seed_clicks = recent_query.order_by(UserRecentClick.last_clicked_at.desc()).limit(10).all()
+        if not seed_clicks:
+            return RecommendationResponse(recommendations=[], total_count=0, source="personalized-cooccurrence")
+
+        seed_product_ids = {row.product_id for row in seed_clicks}
+        candidate_scores: dict[int, float] = {}
+
+        for seed in seed_clicks:
+            pairs = db.query(ProductCooccurrence).filter(
+                or_(
+                    ProductCooccurrence.product_a_id == seed.product_id,
+                    ProductCooccurrence.product_b_id == seed.product_id,
+                )
+            ).order_by(ProductCooccurrence.cooccurrence_count.desc()).limit(30).all()
+
+            for pair in pairs:
+                candidate_id = pair.product_b_id if pair.product_a_id == seed.product_id else pair.product_a_id
+                if candidate_id in seed_product_ids:
+                    continue
+                # Weight by explicit user affinity to the seed product.
+                candidate_scores[candidate_id] = candidate_scores.get(candidate_id, 0.0) + (
+                    float(pair.cooccurrence_count) * max(seed.click_count, 1)
+                )
+
+        ordered_ids = sorted(candidate_scores, key=lambda pid: candidate_scores[pid], reverse=True)[:limit]
+        if not ordered_ids:
+            return RecommendationResponse(recommendations=[], total_count=0, source="personalized-cooccurrence")
+
+        products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
+        product_map = {p.id: p for p in products}
+
+        recommendations: list[RecommendationItem] = []
+        for candidate_id in ordered_ids:
+            product = product_map.get(candidate_id)
+            if not product:
+                continue
+            recommendations.append(
+                RecommendationItem(
+                    product_id=product.id,
+                    title=product.title,
+                    price=float(product.price),
+                    currency=product.currency,
+                    brand=product.brand,
+                    score=round(candidate_scores[candidate_id], 2),
+                )
+            )
+
+        return RecommendationResponse(
+            recommendations=recommendations,
+            total_count=len(recommendations),
+            source="personalized-cooccurrence",
+        )
+    except Exception as e:
+        logger.error(f"Error fetching personalized recommendations: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
