@@ -4,12 +4,9 @@ import './Home.css'
 import {
   getCarouselImages,
   getCategories,
-  getCurrentUserId,
   getPersonalizedRecommendations,
   getProductDetail,
   getProducts,
-  getSessionId,
-  logClickEvent,
 } from '../services/api'
 import {
   fallbackCategories,
@@ -256,16 +253,16 @@ export default function Home() {
     }
   }, [loadRecommendations])
 
+  // Refresh recommendation strip when any ProductCard logs a click.
+  useEffect(() => {
+    const refresh = () => loadRecommendations()
+    window.addEventListener('recommendation-click-logged', refresh)
+    return () => window.removeEventListener('recommendation-click-logged', refresh)
+  }, [loadRecommendations])
+
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
-      // Feed recommendation model by logging clicks from Home interactions.
-      const userId = getCurrentUserId()
-      const sessionId = getSessionId()
-      logClickEvent({ product_id: productId, user_id: userId, session_id: sessionId })
-        .then(() => loadRecommendations())
-        .catch(() => {})
-
       const res = await getProductDetail(productId)
       setSelectedProduct(res.data || null)
     } catch {
@@ -402,7 +399,7 @@ export default function Home() {
           {featuredVisible.length > 0 ? (
             <div className="hm010-recommended-row">
               {featuredVisible.map((p) => (
-                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} trackingContext="home-featured" />
               ))}
             </div>
           ) : homeProductsLoading ? (
@@ -443,7 +440,7 @@ export default function Home() {
           {recommendedVisible.length > 0 ? (
             <div className="hm010-recommended-row">
               {recommendedVisible.map((p) => (
-                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} trackingContext="home-recommended" />
               ))}
             </div>
           ) : recommendedLoading ? (

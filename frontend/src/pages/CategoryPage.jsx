@@ -3,12 +3,9 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import './Home.css'
 import {
   getCategories,
-  getCurrentUserId,
   getProductDetail,
   getProducts,
   getSearchFilters,
-  getSessionId,
-  logClickEvent,
 } from '../services/api'
 import {
   fallbackCategories,
@@ -151,15 +148,6 @@ export default function CategoryPage() {
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
-      const userId = getCurrentUserId()
-      const sessionId = getSessionId()
-      logClickEvent({
-        product_id: productId,
-        user_id: userId,
-        session_id: sessionId,
-        query_text: categoryTitle || slug || null,
-      }).catch(() => {})
-
       const res = await getProductDetail(productId)
       setSelectedProduct(res.data || null)
     } catch {
@@ -407,7 +395,12 @@ export default function CategoryPage() {
                 gap: '20px',
               }}>
                 {products.map((p) => (
-                  <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onSelect={handleSelectProduct}
+                    trackingContext={categoryTitle || slug || 'category-page'}
+                  />
                 ))}
               </div>
             )}

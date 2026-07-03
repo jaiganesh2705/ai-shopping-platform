@@ -9,7 +9,6 @@ import {
   getSearchFilters,
   getSearchSuggestions,
   getSessionId,
-  logClickEvent,
   logSearchQuery,
   searchProducts,
 } from '../services/api'
@@ -159,15 +158,6 @@ export default function SearchResults() {
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
     try {
-      const userId = getCurrentUserId()
-      const sessionId = getSessionId()
-      logClickEvent({
-        product_id: productId,
-        user_id: userId,
-        session_id: sessionId,
-        query_text: searchQuery.trim() || null,
-      }).catch(() => {})
-
       const res = await getProductDetail(productId)
       setSelectedProduct(res.data || null)
     } catch {
@@ -467,6 +457,7 @@ export default function SearchResults() {
               key={product.id}
               product={product}
               onSelect={handleSelectProduct}
+              trackingContext={searchQuery.trim() || 'search-results'}
             />
           ))}
         </section>
@@ -477,6 +468,7 @@ export default function SearchResults() {
         product={selectedProduct}
         loading={detailLoading}
         onClose={() => setSelectedProduct(null)}
+        onSelectSimilar={handleSelectProduct}
       />
     </main>
   )
