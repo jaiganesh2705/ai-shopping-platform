@@ -333,6 +333,15 @@ def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[
     return image_map
 
 
+def _format_reason_text(seed_title: str | None) -> str | None:
+    if not seed_title:
+        return None
+    cleaned = seed_title.strip()
+    if not cleaned:
+        return None
+    return f"Because you viewed {cleaned}"
+
+
 @router.post("/search-log")
 def log_search_query(
     request: LogSearchRequest,
@@ -700,6 +709,9 @@ def get_product_recommendations(
 ) -> RecommendationResponse:
     """Get collaborative-filtering recommendations for a specific product."""
     try:
+        seed_product = db.query(Product).filter(Product.id == product_id).first()
+        seed_reason_text = _format_reason_text(seed_product.title if seed_product else None)
+
         pairs = db.query(ProductCooccurrence).filter(
             or_(
                 ProductCooccurrence.product_a_id == product_id,
@@ -748,6 +760,7 @@ def get_product_recommendations(
                     image_url=image_map.get(product.id),
                     score=round(candidate_scores[candidate_id], 2),
                     reason="because_you_clicked" if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else "similar_to_recent",
+                    reason_text=seed_reason_text if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else None,
                     signals=component_scores[candidate_id],
                 )
             )
@@ -787,8 +800,11 @@ def get_personalized_recommendations(
             return RecommendationResponse(recommendations=[], total_count=0, source="personalized-cooccurrence")
 
         seed_product_ids = {row.product_id for row in seed_clicks}
+        seed_products = db.query(Product).filter(Product.id.in_(list(seed_product_ids))).all()
+        seed_title_by_id = {product.id: product.title for product in seed_products}
         cooccurrence_scores: dict[int, float] = {}
         fallback_scores: dict[int, float] = {}
+        behavior_seed_by_candidate: dict[int, tuple[int, float]] = {}
 
         for seed in seed_clicks:
             pairs = db.query(ProductCooccurrence).filter(
@@ -802,6 +818,9 @@ def get_personalized_recommendations(
                 candidate_id = pair.product_b_id if pair.product_a_id == seed.product_id else pair.product_a_id
                 weighted_score = float(pair.cooccurrence_count) * max(seed.click_count, 1)
                 fallback_scores[candidate_id] = fallback_scores.get(candidate_id, 0.0) + weighted_score
+                existing = behavior_seed_by_candidate.get(candidate_id)
+                if existing is None or weighted_score > existing[1]:
+                    behavior_seed_by_candidate[candidate_id] = (seed.product_id, weighted_score)
                 if candidate_id in seed_product_ids:
                     continue
                 # Weight by explicit user affinity to the seed product.
@@ -852,6 +871,9 @@ def get_personalized_recommendations(
             product = product_map.get(candidate_id)
             if not product:
                 continue
+            reason_code = "because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent"
+            seed_info = behavior_seed_by_candidate.get(candidate_id)
+            seed_title = seed_title_by_id.get(seed_info[0]) if seed_info else None
             recommendations.append(
                 RecommendationItem(
                     product_id=product.id,
@@ -861,7 +883,8 @@ def get_personalized_recommendations(
                     brand=product.brand,
                     image_url=image_map.get(product.id),
                     score=round(score_map[candidate_id], 2),
-                    reason="because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent",
+                    reason=reason_code,
+                    reason_text=_format_reason_text(seed_title) if reason_code == "because_you_clicked" else None,
                     signals=component_map[candidate_id],
                 )
             )

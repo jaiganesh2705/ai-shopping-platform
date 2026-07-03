@@ -39,10 +39,11 @@ export function currencyFormat(value, currency = 'INR') {
 
 export function ProductCard({ product, onSelect, trackingContext = null }) {
   const reasonLabelMap = {
-    because_you_clicked: 'Because you clicked similar items',
+    because_you_clicked: 'Because you viewed similar items',
+    because_you_viewed: 'Because you viewed similar items',
     similar_to_recent: 'Similar to your recent activity',
   }
-  const recommendationLabel = product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null
+  const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
 
   const handleSelect = () => {
     const userId = getCurrentUserId()

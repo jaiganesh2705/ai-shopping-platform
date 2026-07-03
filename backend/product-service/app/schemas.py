@@ -202,6 +202,7 @@ class RecommendationItem(BaseModel):
     image_url: str | None = None
     score: float
     reason: str | None = None
+    reason_text: str | None = None
     signals: dict[str, float] | None = None
 
 
