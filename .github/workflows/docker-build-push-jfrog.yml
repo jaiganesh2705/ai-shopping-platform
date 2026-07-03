@@ -111,6 +111,38 @@ jobs:
           echo "encoded_user=${ENCODED_USER}" >> "$GITHUB_OUTPUT"
           echo "encoded_token=${ENCODED_TOKEN}" >> "$GITHUB_OUTPUT"
 
+      - name: Debug JFrog access preflight (temporary)
+        if: steps.config.outputs.image_name != 'frontend'
+        shell: bash
+        env:
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
+        run: |
+          set +e
+
+          BASE_MANIFEST_URL="https://infyartifactory.jfrog.io/v2/rai-jp/base_python/manifests/24"
+          PYPI_SIMPLE_URL="https://infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple/"
+
+          BASE_CODE=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -u "${JFROG_USER}:${JFROG_TOKEN}" \
+            -H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
+            "$BASE_MANIFEST_URL")
+
+          PYPI_CODE=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -u "${JFROG_USER}:${JFROG_TOKEN}" \
+            "$PYPI_SIMPLE_URL")
+
+          echo "base_python_manifest_http_code=$BASE_CODE"
+          echo "pypi_remote_simple_http_code=$PYPI_CODE"
+
+          if [ "$BASE_CODE" != "200" ]; then
+            echo "Warning: base image access is not 200. Build may fail while pulling rai-jp/base_python:24."
+          fi
+
+          if [ "$PYPI_CODE" != "200" ]; then
+            echo "Warning: PyPI remote access is not 200. Build may fail during pip install."
+          fi
+
       - name: Create image tags
         id: tags
         shell: bash
