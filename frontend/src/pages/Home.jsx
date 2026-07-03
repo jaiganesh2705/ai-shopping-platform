@@ -229,7 +229,7 @@ export default function Home() {
           price: item.price,
           currency: item.currency,
           brand: item.brand || null,
-          primary_image_url: null,
+          primary_image_url: item.image_url || null,
           reason: item.reason || null,
           signals: item.signals || null,
         }))

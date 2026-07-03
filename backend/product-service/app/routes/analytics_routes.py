@@ -14,8 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.events import publish_analytics_event
+from app.gcs_image_urls import resolve_image_url
 from app.models import (
     Product,
+    ProductImage,
     ProductCooccurrence,
     SearchQuery,
     UserRecentClick,
@@ -294,6 +296,41 @@ def _merge_candidate_scores(
         }
 
     return merged_scores, component_scores
+
+
+def _get_primary_images_by_product(db: Session, product_ids: list[int]) -> dict[int, str]:
+    if not product_ids:
+        return {}
+
+    primary_images = (
+        db.query(ProductImage)
+        .filter(ProductImage.product_id.in_(product_ids), ProductImage.is_primary.is_(True))
+        .order_by(ProductImage.product_id.asc(), ProductImage.display_order.asc(), ProductImage.id.asc())
+        .all()
+    )
+
+    image_map: dict[int, str] = {}
+    for image in primary_images:
+        if image.product_id not in image_map:
+            resolved = resolve_image_url(image.image_url)
+            if resolved:
+                image_map[image.product_id] = resolved
+
+    missing = [pid for pid in product_ids if pid not in image_map]
+    if missing:
+        fallback_images = (
+            db.query(ProductImage)
+            .filter(ProductImage.product_id.in_(missing))
+            .order_by(ProductImage.product_id.asc(), ProductImage.display_order.asc(), ProductImage.id.asc())
+            .all()
+        )
+        for image in fallback_images:
+            if image.product_id not in image_map:
+                resolved = resolve_image_url(image.image_url)
+                if resolved:
+                    image_map[image.product_id] = resolved
+
+    return image_map
 
 
 @router.post("/search-log")
@@ -694,6 +731,7 @@ def get_product_recommendations(
 
         products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
         product_map = {p.id: p for p in products}
+        image_map = _get_primary_images_by_product(db, ordered_ids)
 
         recommendations: list[RecommendationItem] = []
         for candidate_id in ordered_ids:
@@ -707,6 +745,7 @@ def get_product_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
+                    image_url=image_map.get(product.id),
                     score=round(candidate_scores[candidate_id], 2),
                     reason="because_you_clicked" if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else "similar_to_recent",
                     signals=component_scores[candidate_id],
@@ -806,6 +845,7 @@ def get_personalized_recommendations(
 
         products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
         product_map = {p.id: p for p in products}
+        image_map = _get_primary_images_by_product(db, ordered_ids)
 
         recommendations: list[RecommendationItem] = []
         for candidate_id in ordered_ids:
@@ -819,6 +859,7 @@ def get_personalized_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
+                    image_url=image_map.get(product.id),
                     score=round(score_map[candidate_id], 2),
                     reason="because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent",
                     signals=component_map[candidate_id],

@@ -199,6 +199,7 @@ class RecommendationItem(BaseModel):
     price: float
     currency: str
     brand: str | None = None
+    image_url: str | None = None
     score: float
     reason: str | None = None
     signals: dict[str, float] | None = None
