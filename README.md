@@ -70,6 +70,13 @@ POC in progress 🚀
 
 ---
 
+## 📘 Recommendation MVP Documentation
+
+Implementation and rollout guide for Phase 2 event-driven recommendations:
+1. [backend/product-service/RECOMMENDATIONS_MVP_README.md](backend/product-service/RECOMMENDATIONS_MVP_README.md)
+
+---
+
 ## 🐳 Day 6-7: Docker Build & Push to JFrog
 
 ### Prerequisites on Ubuntu VM
