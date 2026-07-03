@@ -99,6 +99,18 @@ jobs:
           username: ${{ secrets.JFROG_USER }}
           password: ${{ secrets.JFROG_TOKEN }}
 
+      - name: Encode JFrog credentials for pip index URL
+        id: pypi_creds
+        shell: bash
+        env:
+          RAW_USER: ${{ secrets.JFROG_USER }}
+          RAW_TOKEN: ${{ secrets.JFROG_TOKEN }}
+        run: |
+          ENCODED_USER=$(python3 -c "import os, urllib.parse; print(urllib.parse.quote(os.environ['RAW_USER'], safe=''))")
+          ENCODED_TOKEN=$(python3 -c "import os, urllib.parse; print(urllib.parse.quote(os.environ['RAW_TOKEN'], safe=''))")
+          echo "encoded_user=${ENCODED_USER}" >> "$GITHUB_OUTPUT"
+          echo "encoded_token=${ENCODED_TOKEN}" >> "$GITHUB_OUTPUT"
+
       - name: Create image tags
         id: tags
         shell: bash
@@ -118,5 +130,5 @@ jobs:
             ${{ steps.tags.outputs.sha_tag }}
             ${{ steps.tags.outputs.run_tag }}
           build-args: |
-            EMAIL_ID=${{ secrets.JFROG_USER }}
-            JFROG_TOKEN=${{ secrets.JFROG_TOKEN }}
+            EMAIL_ID_ENCODED=${{ steps.pypi_creds.outputs.encoded_user }}
+            JFROG_TOKEN_ENCODED=${{ steps.pypi_creds.outputs.encoded_token }}
