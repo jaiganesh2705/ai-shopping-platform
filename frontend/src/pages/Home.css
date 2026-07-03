@@ -366,6 +366,27 @@
   gap: 16px;
 }
 
+.hm010-reco-headline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hm010-reco-source {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  letter-spacing: 0.2px;
+  color: #004e7e;
+  background: linear-gradient(120deg, rgba(0, 176, 255, 0.16), rgba(0, 88, 163, 0.16));
+  border: 1px solid rgba(0, 88, 163, 0.24);
+}
+
 .hm010-reel-controls {
   display: flex;
   gap: 8px;
@@ -411,6 +432,23 @@
 .hm010-product-name {
   margin: 6px 0 4px;
   font-size: 12px;
+}
+
+.hm010-reco-badge {
+  margin: 2px 0 8px;
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b2a00;
+  background: linear-gradient(120deg, #ffe9d9, #ffd8bf 55%, #ffd0a8);
+  border: 1px solid #ffbb86;
+  box-shadow: 0 2px 8px rgba(255, 145, 56, 0.18);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hm010-product-row {

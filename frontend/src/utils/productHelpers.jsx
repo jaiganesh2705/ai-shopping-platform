@@ -36,6 +36,12 @@ export function currencyFormat(value, currency = 'INR') {
 }
 
 export function ProductCard({ product, onSelect }) {
+  const reasonLabelMap = {
+    because_you_clicked: 'Because you clicked similar items',
+    similar_to_recent: 'Similar to your recent activity',
+  }
+  const recommendationLabel = product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null
+
   return (
     <article
       className="hm010-product-card hm010-product-card-clickable"
@@ -60,6 +66,9 @@ export function ProductCard({ product, onSelect }) {
         loading="lazy"
       />
       <p className="hm010-product-name">{product.title}</p>
+      {recommendationLabel && (
+        <p className="hm010-reco-badge" title={recommendationLabel}>{recommendationLabel}</p>
+      )}
       <div className="hm010-product-row">
         <strong>{currencyFormat(product.price, product.currency)}</strong>
         <button

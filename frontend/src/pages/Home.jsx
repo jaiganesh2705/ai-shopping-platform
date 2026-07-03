@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import './Home.css'
 import {
@@ -61,6 +61,7 @@ export default function Home() {
   const [allProducts, setAllProducts] = useState([])
   const [recommendedProducts, setRecommendedProducts] = useState([])
   const [recommendedLoading, setRecommendedLoading] = useState(true)
+  const [recommendationSource, setRecommendationSource] = useState('')
   const [homeProductsLoading, setHomeProductsLoading] = useState(true)
   const [currentSlide, setCurrentSlide] = useState(0)
   const [featuredOffset, setFeaturedOffset] = useState(0)
@@ -69,6 +70,7 @@ export default function Home() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [reelSize, setReelSize] = useState(5) // Responsive carousel size
   const carouselRef = useRef(null)
+  const mountedRef = useRef(true)
   const [carouselTranslate, setCarouselTranslate] = useState(0)
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
 
@@ -195,7 +197,8 @@ export default function Home() {
   }, [allProducts])
 
   const featuredProducts = filteredProducts.filter((p) => p.is_featured)
-  const fallbackRecommendedProducts = filteredProducts.filter((p) => !p.is_featured)
+  const nonFeaturedFallback = filteredProducts.filter((p) => !p.is_featured)
+  const fallbackRecommendedProducts = nonFeaturedFallback.length > 0 ? nonFeaturedFallback : filteredProducts
   const recommendedPool = recommendedProducts.length > 0 ? recommendedProducts : fallbackRecommendedProducts
   // reelSize is now dynamically calculated based on screen width
   const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
@@ -211,16 +214,14 @@ export default function Home() {
     setRecommendedOffset(0)
   }, [recommendedProducts.length])
 
-  // Load personalized recommendations for current identity/session.
-  useEffect(() => {
-    let isMounted = true
+  const loadRecommendations = useCallback(() => {
     const userId = getCurrentUserId()
     const sessionId = getSessionId()
 
     setRecommendedLoading(true)
     getPersonalizedRecommendations({ userId, sessionId, limit: 24 })
       .then((res) => {
-        if (!isMounted) return
+        if (!mountedRef.current) return
         const items = res.data?.recommendations || []
         const normalized = items.map((item) => ({
           id: item.product_id,
@@ -229,20 +230,31 @@ export default function Home() {
           currency: item.currency,
           brand: item.brand || null,
           primary_image_url: null,
+          reason: item.reason || null,
+          signals: item.signals || null,
         }))
         setRecommendedProducts(normalized)
+        setRecommendationSource(res.data?.source || '')
       })
       .catch(() => {
-        if (isMounted) setRecommendedProducts([])
+        if (mountedRef.current) {
+          setRecommendedProducts([])
+          setRecommendationSource('')
+        }
       })
       .finally(() => {
-        if (isMounted) setRecommendedLoading(false)
+        if (mountedRef.current) setRecommendedLoading(false)
       })
+  }, [])
+
+  // Load personalized recommendations for current identity/session.
+  useEffect(() => {
+    loadRecommendations()
 
     return () => {
-      isMounted = false
+      mountedRef.current = false
     }
-  }, [])
+  }, [loadRecommendations])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
@@ -250,7 +262,9 @@ export default function Home() {
       // Feed recommendation model by logging clicks from Home interactions.
       const userId = getCurrentUserId()
       const sessionId = getSessionId()
-      logClickEvent({ product_id: productId, user_id: userId, session_id: sessionId }).catch(() => {})
+      logClickEvent({ product_id: productId, user_id: userId, session_id: sessionId })
+        .then(() => loadRecommendations())
+        .catch(() => {})
 
       const res = await getProductDetail(productId)
       setSelectedProduct(res.data || null)
@@ -401,7 +415,10 @@ export default function Home() {
         {/* RECOMMENDED */}
         <section className="hm010-section">
           <div className="hm010-section-header">
-            <h2>Products recommended for you</h2>
+            <div className="hm010-reco-headline">
+              <h2>Products recommended for you</h2>
+              {recommendationSource && <span className="hm010-reco-source">{recommendationSource.replaceAll('-', ' ')}</span>}
+            </div>
             {recommendedPool.length > reelSize && (
               <div className="hm010-reel-controls">
                 <button
