@@ -4,9 +4,11 @@ import './Home.css'
 import {
   getCarouselImages,
   getCategories,
+  getCurrentUserId,
   getPersonalizedRecommendations,
   getProductDetail,
   getProducts,
+  getSessionId,
 } from '../services/api'
 import {
   fallbackCategories,
