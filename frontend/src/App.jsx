@@ -6,10 +6,37 @@ import CategoryPage from './pages/CategoryPage'
 import SearchResults from './pages/SearchResults'
 import Login from './components/Login'
 import Register from './components/Register'
+import CartPage from './pages/CartPage'
+import CheckoutPage from './pages/CheckoutPage'
+import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
+
+const mapCartItems = (items = []) => items.map((item) => ({
+  id: item.cart_item_id,
+  productId: item.product_id,
+  name: item.product_name,
+  price: Number(item.unit_price || 0),
+  currency: item.currency || 'JPY',
+  quantity: item.quantity || 1,
+  image: item.product_image_url || null,
+  sellerName: item.seller_name || 'HomeDeco',
+  shippingLabel: item.shipping_label || 'FREE delivery Tomorrow 5AM - 1PM',
+}))
 
 export default function App() {
   const [userEmail, setUserEmail] = useState(null)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [cartItems, setCartItems] = useState([])
+  const [cartMessage, setCartMessage] = useState('')
+
+  useEffect(() => {
+    if (!cartMessage) return undefined
+
+    const timer = window.setTimeout(() => {
+      setCartMessage('')
+    }, 2600)
+
+    return () => window.clearTimeout(timer)
+  }, [cartMessage])
 
   // Check login state on app load from localStorage
   useEffect(() => {
@@ -21,10 +48,23 @@ export default function App() {
     }
   }, [])
 
+  const refreshCart = async () => {
+    const res = await getCart()
+    setCartItems(mapCartItems(res.data?.items || []))
+  }
+
+  useEffect(() => {
+    refreshCart().catch(() => {
+      setCartItems([])
+      setCartMessage('Cart service is unavailable.')
+    })
+  }, [])
+
   const handleLogin = (email) => {
     setUserEmail(email)
     setIsLoggedIn(true)
     localStorage.setItem('userEmail', email)
+    refreshCart().catch(() => setCartMessage('Cart service is unavailable.'))
   }
 
   const handleLogout = () => {
@@ -32,22 +72,88 @@ export default function App() {
     setIsLoggedIn(false)
     localStorage.removeItem('userEmail')
     localStorage.removeItem('access_token')
+    refreshCart().catch(() => setCartMessage('Cart service is unavailable.'))
   }
+
+  const handleAddToCart = async (product) => {
+    setCartMessage(`${product.title || product.name || 'Item'} added to cart.`)
+    try {
+      const res = await addCartItem({
+        product_id: product.id,
+        product_name: product.title || product.name || 'HomeDeco Product',
+        product_image_url: product.primary_image_url || product.image_url || product.image || null,
+        unit_price: Number(product.price || 0),
+        currency: product.currency || 'JPY',
+        quantity: 1,
+        seller_name: product.seller_name || product.brand || 'HomeDeco',
+        shipping_label: 'FREE delivery Tomorrow 5AM - 1PM',
+      })
+      setCartItems(mapCartItems(res.data?.items || []))
+    } catch {
+      setCartMessage('Unable to add item to cart.')
+    }
+  }
+
+  const handleUpdateCartQuantity = async (id, quantity) => {
+    try {
+      const res = await updateCartItem(id, { quantity })
+      setCartItems(mapCartItems(res.data?.items || []))
+    } catch {
+      setCartMessage('Unable to update cart item.')
+    }
+  }
+
+  const handleRemoveCartItem = async (id) => {
+    try {
+      const res = await deleteCartItem(id)
+      setCartItems(mapCartItems(res.data?.items || []))
+    } catch {
+      setCartMessage('Unable to remove cart item.')
+    }
+  }
+
+  const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
     <BrowserRouter>
       <Routes>
         {/* Layout wraps all shopping pages — header and footer stay constant */}
-        <Route element={<Layout userEmail={userEmail} isLoggedIn={isLoggedIn} onLogout={handleLogout} />}>
-          <Route index element={<Home />} />
-          <Route path="/category/:slug" element={<CategoryPage />} />
-          <Route path="/search" element={<SearchResults />} />
+        <Route element={<Layout userEmail={userEmail} isLoggedIn={isLoggedIn} onLogout={handleLogout} cartItemCount={cartItemCount} />}>
+          <Route index element={<Home onAddToCart={handleAddToCart} />} />
+          <Route path="/category/:slug" element={<CategoryPage onAddToCart={handleAddToCart} />} />
+          <Route path="/search" element={<SearchResults onAddToCart={handleAddToCart} />} />
+          <Route
+            path="/cart"
+            element={(
+              <CartPage
+                cartItems={cartItems}
+                onUpdateQuantity={handleUpdateCartQuantity}
+                onRemoveItem={handleRemoveCartItem}
+              />
+            )}
+          />
+          <Route
+            path="/checkout"
+            element={(
+              <CheckoutPage
+                cartItems={cartItems}
+                onUpdateQuantity={handleUpdateCartQuantity}
+                onRemoveItem={handleRemoveCartItem}
+              />
+            )}
+          />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}
         <Route path="/login" element={<Login onLogin={handleLogin} />} />
         <Route path="/register" element={<Register />} />
       </Routes>
+
+      {cartMessage && (
+        <div className="hm010-cart-toast" role="status" aria-live="polite">
+          {cartMessage}
+        </div>
+      )}
     </BrowserRouter>
   )
 }

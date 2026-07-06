@@ -17,7 +17,7 @@ import {
 
 const PAGE_SIZE = 20
 
-export default function CategoryPage() {
+export default function CategoryPage({ onAddToCart }) {
   const { slug } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -399,6 +399,7 @@ export default function CategoryPage() {
                     key={p.id}
                     product={p}
                     onSelect={handleSelectProduct}
+                    onAddToCart={onAddToCart}
                     trackingContext={categoryTitle || slug || 'category-page'}
                   />
                 ))}
@@ -414,6 +415,7 @@ export default function CategoryPage() {
         loading={detailLoading}
         onClose={() => setSelectedProduct(null)}
         onSelectSimilar={handleSelectProduct}
+        onAddToCart={onAddToCart}
       />
     </>
   )

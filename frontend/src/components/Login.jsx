@@ -77,10 +77,10 @@ export default function Login({ onLogin }) {
 
   const getOtpNoticeMessage = (submitIdentifier) => {
     if (submitIdentifier.includes('@')) {
-      return '上記のEメールアドレスに認証コードを送信しました。確認を完了するために入力してください。'
+      return 'We sent a verification code to the email address above. Enter it to complete verification.'
     }
 
-    return '上記の電話番号に認証コードを送信しました。確認を完了するために入力してください。'
+    return 'We sent a verification code to the phone number above. Enter it to complete verification.'
   }
 
   const handleIdentifierChange = (e) => {
@@ -108,12 +108,12 @@ export default function Login({ onLogin }) {
     const trimmedIdentifier = identifier.trim()
 
     if (!trimmedIdentifier) {
-      setError('メールアドレスまたは電話番号を入力してください')
+      setError('Please enter your email address or phone number')
       return
     }
 
     if (!isValidEmail(trimmedIdentifier) && !isValidPhone(trimmedIdentifier)) {
-      setError('有効なメールアドレスまたは電話番号を入力してください')
+      setError('Please enter a valid email address or phone number')
       return
     }
 
@@ -130,7 +130,7 @@ export default function Login({ onLogin }) {
         setStep('register')
       }
     } catch (err) {
-      setError(err.response?.data?.detail || 'ユーザー確認に失敗しました')
+      setError(err.response?.data?.detail || 'Could not verify the user')
     } finally {
       setIsCheckingIdentifier(false)
     }
@@ -141,7 +141,7 @@ export default function Login({ onLogin }) {
     setError('')
 
     if (!password) {
-      setError('パスワードを入力してください')
+      setError('Please enter your password')
       return
     }
 
@@ -161,7 +161,7 @@ export default function Login({ onLogin }) {
 
       handleLoginSuccess(submitIdentifier)
     } catch (err) {
-      setError(err.response?.data?.detail || 'ログインに失敗しました')
+      setError(err.response?.data?.detail || 'Sign in failed')
     } finally {
       setIsPasswordLoginLoading(false)
     }
@@ -189,7 +189,7 @@ export default function Login({ onLogin }) {
       setVerificationCode('')
       setStep('otp-login')
     } catch (err) {
-      setError(err.response?.data?.detail || '認証コード送信に失敗しました')
+      setError(err.response?.data?.detail || 'Could not send the verification code')
     } finally {
       setIsSendingLoginOtp(false)
     }
@@ -204,7 +204,7 @@ export default function Login({ onLogin }) {
     setError('')
 
     if (!verificationCode.trim()) {
-      setError('認証コードを入力してください')
+      setError('Please enter the verification code')
       return
     }
 
@@ -224,7 +224,7 @@ export default function Login({ onLogin }) {
 
       handleLoginSuccess(submitIdentifier)
     } catch (err) {
-      setError(err.response?.data?.detail || '認証コードログインに失敗しました')
+      setError(err.response?.data?.detail || 'Verification code sign in failed')
     } finally {
       setIsOtpLoginLoading(false)
     }
@@ -386,14 +386,14 @@ export default function Login({ onLogin }) {
           </div>
 
           <p style={styles.terms}>
-            続行することで、利用規約およびプライバシー通知に同意したものとみなされます。
+            By continuing, you agree to the Terms of Use and Privacy Notice.
           </p>
         </div>
       )}
 
       {step === 'password' && (
         <div style={styles.passwordCard}>
-          <h1 style={styles.passwordTitle}>パスワードを入力</h1>
+          <h1 style={styles.passwordTitle}>Enter your password</h1>
 
           <p style={styles.identifierText}>{displayIdentifier}</p>
 
@@ -412,7 +412,7 @@ export default function Login({ onLogin }) {
 
             <div style={styles.forgotWrapper}>
               <button style={styles.textButton} type="button">
-                パスワード再設定
+                Reset password
               </button>
             </div>
 
@@ -421,7 +421,7 @@ export default function Login({ onLogin }) {
               type="submit"
               disabled={isPasswordLoginLoading}
             >
-              {isPasswordLoginLoading ? 'ログイン中...' : 'Sign In'}
+              {isPasswordLoginLoading ? 'Signing in...' : 'Sign In'}
             </button>
 
             <button
@@ -430,7 +430,7 @@ export default function Login({ onLogin }) {
               onClick={handleCodeLogin}
               disabled={isSendingLoginOtp}
             >
-              {isSendingLoginOtp ? '送信中...' : '認証コードでログイン'}
+              {isSendingLoginOtp ? 'Sending...' : 'Sign in with verification code'}
             </button>
           </form>
 
@@ -441,7 +441,7 @@ export default function Login({ onLogin }) {
             type="button"
             onClick={handleBackToIdentifier}
           >
-            入力内容を変更
+            Change entered information
           </button>
         </div>
       )}
@@ -456,7 +456,7 @@ export default function Login({ onLogin }) {
 
       {step === 'otp-login' && (
         <OtpCodeScreen
-          title="認証コードを入力"
+          title="Enter verification code"
           identifier={displayIdentifier}
           notice={otpNotice}
           verificationCode={verificationCode}
@@ -471,10 +471,10 @@ export default function Login({ onLogin }) {
           isResending={isSendingLoginOtp}
           error={error}
           submitText="Sign In"
-          submittingText="確認中..."
-          resendText="コードの再送信"
-          resendingText="送信中..."
-          backText="パスワード入力に戻る"
+          submittingText="Checking..."
+          resendText="Resend code"
+          resendingText="Sending..."
+          backText="Back to password entry"
         />
       )}
     </div>

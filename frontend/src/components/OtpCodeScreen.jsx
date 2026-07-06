@@ -1,5 +1,5 @@
 export default function OtpCodeScreen({
-  title = '認証コードを入力',
+  title = 'Enter verification code',
   identifier,
   notice,
   verificationCode,
@@ -11,10 +11,10 @@ export default function OtpCodeScreen({
   isResending,
   error,
   submitText = 'Sign In',
-  submittingText = '確認中...',
-  resendText = 'コードの再送信',
-  resendingText = '送信中...',
-  backText = '戻る',
+  submittingText = 'Checking...',
+  resendText = 'Resend code',
+  resendingText = 'Sending...',
+  backText = 'Back',
 }) {
   return (
     <div style={styles.otpCard}>
