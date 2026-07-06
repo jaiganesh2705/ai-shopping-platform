@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from datetime import datetime, timedelta
+import os
 import re
 
 from app.database import get_db
@@ -148,12 +149,24 @@ def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
     db.commit()
     print(f"[OTP CREATED] identifier={identifier}, purpose={purpose}, otp={otp}, db_id={otp_record.id}")
 
+    demo_bypass_enabled = bool(os.getenv("DEMO_OTP_CODE", "").strip())
+
     try:
         if _is_email(identifier):
             send_otp_email(identifier, otp)
         else:
             send_otp_sms(identifier, otp)
     except Exception as exc:
+        if demo_bypass_enabled:
+            # Demo mode: email/SMS delivery is unavailable, but we keep the
+            # OTP record so the demo bypass code (DEMO_OTP_CODE) can still be
+            # used to complete the flow.
+            print(f"[OTP DELIVERY SKIPPED - DEMO] identifier={identifier}, error={exc}")
+            return {
+                "message": "Verification code sent",
+                "version": "v1"
+            }
+
         db.delete(otp_record)
         db.commit()
         raise HTTPException(
