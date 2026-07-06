@@ -34,6 +34,11 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
     navigate('/')
   }
 
+  const handleAccountClick = () => {
+    setShowUserMenu(false)
+    navigate('/mypage')
+  }
+
   const handleSearchSubmit = (e) => {
     e.preventDefault()
     const q = searchInput.trim()
@@ -128,15 +133,26 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
                       overflow: 'hidden'
                     }}
                   >
-                    <div style={{
+                    <button
+                      type="button"
+                      onClick={handleAccountClick}
+                      style={{
                       padding: '12px 16px',
                       borderBottom: '1px solid #eee',
+                      borderTop: 'none',
+                      borderLeft: 'none',
+                      borderRight: 'none',
+                      borderRadius: 0,
+                      width: '100%',
+                      backgroundColor: '#fff',
+                      cursor: 'pointer',
                       fontSize: '14px',
-                      color: '#333'
+                      color: '#333',
+                      textAlign: 'left'
                     }}>
                       <div style={{ fontWeight: '500', marginBottom: '4px' }}>Account</div>
                       <div style={{ color: '#666', fontSize: '13px', wordBreak: 'break-all' }}>{userEmail}</div>
-                    </div>
+                    </button>
                     <button
                       type="button"
                       onClick={handleSignOut}
