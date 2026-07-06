@@ -19,7 +19,7 @@ import {
   ProductDetailDrawer,
 } from '../utils/productHelpers'
 
-export default function SearchResults() {
+export default function SearchResults({ onAddToCart }) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const searchQuery = searchParams.get('q') || ''
@@ -457,6 +457,7 @@ export default function SearchResults() {
               key={product.id}
               product={product}
               onSelect={handleSelectProduct}
+              onAddToCart={onAddToCart}
               trackingContext={searchQuery.trim() || 'search-results'}
             />
           ))}
@@ -469,6 +470,7 @@ export default function SearchResults() {
         loading={detailLoading}
         onClose={() => setSelectedProduct(null)}
         onSelectSimilar={handleSelectProduct}
+        onAddToCart={onAddToCart}
       />
     </main>
   )
