@@ -342,7 +342,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* CATEGORIES — clicking navigates to /category/:slug */}
-        <section className="hm010-section">
+        <section className="hm010-section hm010-section--categories">
           <h2>Category</h2>
           <div className="hm010-category-grid">
             {categories.map((category) => (
@@ -377,7 +377,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* FEATURED ITEMS */}
-        <section className="hm010-section">
+        <section className="hm010-section hm010-section--product-reel">
           <div className="hm010-section-header">
             <h2>Featured Items</h2>
             {featuredProducts.length > reelSize && (
@@ -415,7 +415,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* RECOMMENDED */}
-        <section className="hm010-section">
+        <section className="hm010-section hm010-section--product-reel">
           <div className="hm010-section-header">
             <div className="hm010-reco-headline">
               <h2>Products recommended for you</h2>
