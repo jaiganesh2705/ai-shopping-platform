@@ -212,6 +212,34 @@ class RecommendationResponse(BaseModel):
     source: str
 
 
+class CartSignalLogRequest(BaseModel):
+    """Cart interaction event used for recommendation personalization."""
+
+    product_id: int = Field(..., gt=0)
+    event_type: Literal["add", "remove", "update_qty", "clear"]
+    quantity: int = Field(default=1, ge=0)
+    user_id: int | None = None
+    session_id: str | None = None
+    cart_subtotal: float | None = None
+
+
+class RecentlyViewedItem(BaseModel):
+    product_id: int
+    title: str
+    price: float
+    currency: str
+    brand: str | None = None
+    image_url: str | None = None
+    click_count: int
+    last_viewed_at: datetime
+
+
+class RecentlyViewedResponse(BaseModel):
+    items: list[RecentlyViewedItem]
+    total_count: int
+    source: str
+
+
 class ProductKeywordResponse(BaseModel):
     """Product keywords for search relevance"""
     id: int

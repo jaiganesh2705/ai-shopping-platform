@@ -1,12 +1,12 @@
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
     Integer,
     Numeric,
     String,
-    CheckConstraint,
     Text,
     UniqueConstraint,
 )
@@ -258,3 +258,22 @@ class ProductCooccurrence(Base):
     last_updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class CartSignal(Base):
+    """Raw cart interaction events used to improve recommendation quality."""
+
+    __tablename__ = "cart_signals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    session_id = Column(String(100), nullable=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(30), nullable=False, index=True)
+    quantity = Column(Integer, nullable=False, default=1)
+    cart_subtotal = Column(Numeric(12, 2), nullable=True)
+    signal_strength = Column(Numeric(8, 4), nullable=False, default=1)
+    occurred_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    product = relationship("Product")

@@ -8,6 +8,7 @@ import {
   getPersonalizedRecommendations,
   getProductDetail,
   getProducts,
+  getRecentlyViewed,
   getSessionId,
 } from '../services/api'
 import {
@@ -61,10 +62,13 @@ export default function Home({ onAddToCart }) {
   const [recommendedProducts, setRecommendedProducts] = useState([])
   const [recommendedLoading, setRecommendedLoading] = useState(true)
   const [recommendationSource, setRecommendationSource] = useState('')
+  const [recentlyViewedProducts, setRecentlyViewedProducts] = useState([])
+  const [recentlyViewedLoading, setRecentlyViewedLoading] = useState(true)
   const [homeProductsLoading, setHomeProductsLoading] = useState(true)
   const [currentSlide, setCurrentSlide] = useState(1)
   const [featuredOffset, setFeaturedOffset] = useState(0)
   const [recommendedOffset, setRecommendedOffset] = useState(0)
+  const [recentlyViewedOffset, setRecentlyViewedOffset] = useState(0)
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [reelSize, setReelSize] = useState(5) // Responsive carousel size
@@ -198,9 +202,11 @@ export default function Home({ onAddToCart }) {
   const nonFeaturedFallback = filteredProducts.filter((p) => !p.is_featured)
   const fallbackRecommendedProducts = nonFeaturedFallback.length > 0 ? nonFeaturedFallback : filteredProducts
   const recommendedPool = recommendedProducts.length > 0 ? recommendedProducts : fallbackRecommendedProducts
+  const recentlyViewedPool = recentlyViewedProducts
   // reelSize is now dynamically calculated based on screen width
   const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
   const recommendedVisible = recommendedPool.slice(recommendedOffset, recommendedOffset + reelSize)
+  const recentlyViewedVisible = recentlyViewedPool.slice(recentlyViewedOffset, recentlyViewedOffset + reelSize)
 
   // Reset reel offsets
   useEffect(() => {
@@ -211,6 +217,10 @@ export default function Home({ onAddToCart }) {
   useEffect(() => {
     setRecommendedOffset(0)
   }, [recommendedProducts.length])
+
+  useEffect(() => {
+    setRecentlyViewedOffset(0)
+  }, [recentlyViewedProducts.length])
 
   const loadRecommendations = useCallback(() => {
     const userId = getCurrentUserId()
@@ -245,21 +255,54 @@ export default function Home({ onAddToCart }) {
       })
   }, [])
 
+  const loadRecentlyViewed = useCallback(() => {
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+
+    setRecentlyViewedLoading(true)
+    getRecentlyViewed({ userId, sessionId, limit: 24 })
+      .then((res) => {
+        if (!mountedRef.current) return
+        const items = res.data?.items || []
+        const normalized = items.map((item) => ({
+          id: item.product_id,
+          title: item.title,
+          price: item.price,
+          currency: item.currency,
+          brand: item.brand || null,
+          primary_image_url: item.image_url || null,
+        }))
+        setRecentlyViewedProducts(normalized)
+      })
+      .catch(() => {
+        if (mountedRef.current) {
+          setRecentlyViewedProducts([])
+        }
+      })
+      .finally(() => {
+        if (mountedRef.current) setRecentlyViewedLoading(false)
+      })
+  }, [])
+
   // Load personalized recommendations for current identity/session.
   useEffect(() => {
     loadRecommendations()
+    loadRecentlyViewed()
 
     return () => {
       mountedRef.current = false
     }
-  }, [loadRecommendations])
+  }, [loadRecommendations, loadRecentlyViewed])
 
   // Refresh recommendation strip when any ProductCard logs a click.
   useEffect(() => {
-    const refresh = () => loadRecommendations()
+    const refresh = () => {
+      loadRecommendations()
+      loadRecentlyViewed()
+    }
     window.addEventListener('recommendation-click-logged', refresh)
     return () => window.removeEventListener('recommendation-click-logged', refresh)
-  }, [loadRecommendations])
+  }, [loadRecommendations, loadRecentlyViewed])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
@@ -452,6 +495,43 @@ export default function Home({ onAddToCart }) {
             <p className="hm010-loading">Loading recommended products...</p>
           ) : (
             <p className="hm010-loading">No recommended products right now.</p>
+          )}
+        </section>
+
+        <section className="hm010-section hm010-section--product-reel">
+          <div className="hm010-section-header">
+            <h2>Recently viewed</h2>
+            {recentlyViewedPool.length > reelSize && (
+              <div className="hm010-reel-controls">
+                <button
+                  type="button"
+                  aria-label="Previous recently viewed products"
+                  disabled={recentlyViewedOffset === 0}
+                  onClick={() => setRecentlyViewedOffset((p) => Math.max(0, p - reelSize))}
+                >
+                  &lt;
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next recently viewed products"
+                  disabled={recentlyViewedOffset + reelSize >= recentlyViewedPool.length}
+                  onClick={() => setRecentlyViewedOffset((p) => p + reelSize)}
+                >
+                  &gt;
+                </button>
+              </div>
+            )}
+          </div>
+          {recentlyViewedVisible.length > 0 ? (
+            <div className="hm010-recommended-row">
+              {recentlyViewedVisible.map((p) => (
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} onAddToCart={onAddToCart} trackingContext="home-recently-viewed" />
+              ))}
+            </div>
+          ) : recentlyViewedLoading ? (
+            <p className="hm010-loading">Loading recently viewed products...</p>
+          ) : (
+            <p className="hm010-loading">No recently viewed products yet.</p>
           )}
         </section>
       </main>
