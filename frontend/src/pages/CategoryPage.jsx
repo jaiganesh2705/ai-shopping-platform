@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import './Home.css'
-import { getCategories, getProductDetail, getProducts } from '../services/api'
+import {
+  getCategories,
+  getProductDetail,
+  getProducts,
+  getSearchFilters,
+} from '../services/api'
 import {
   fallbackCategories,
   inlineCategoryFallback,
@@ -12,7 +17,7 @@ import {
 
 const PAGE_SIZE = 20
 
-export default function CategoryPage() {
+export default function CategoryPage({ onAddToCart }) {
   const { slug } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -25,6 +30,16 @@ export default function CategoryPage() {
   const [selectedProduct, setSelectedProduct] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
 
+  // Filter states
+  const [sortBy, setSortBy] = useState('relevance')
+  const [brands, setBrands] = useState([])
+  const [selectedBrands, setSelectedBrands] = useState([])
+  const [minPrice, setMinPrice] = useState(0)
+  const [maxPrice, setMaxPrice] = useState(100000)
+  const [priceRange, setPriceRange] = useState([0, 100000])
+  const [inStock, setInStock] = useState(false)
+  const [minRating, setMinRating] = useState(0)
+
   // Load categories for the sub-category navigation row
   useEffect(() => {
     let isMounted = true
@@ -32,6 +47,20 @@ export default function CategoryPage() {
       .then((res) => { if (isMounted) setCategoryItems(res.data?.items || []) })
       .catch(() => { if (isMounted) setCategoryItems([]) })
     return () => { isMounted = false }
+  }, [])
+
+  // Load filter options
+  useEffect(() => {
+    getSearchFilters()
+      .then((res) => {
+        if (res.data?.brands) setBrands(res.data.brands)
+        if (res.data?.price_range) {
+          setMinPrice(res.data.price_range.min)
+          setMaxPrice(res.data.price_range.max)
+          setPriceRange([res.data.price_range.min, res.data.price_range.max])
+        }
+      })
+      .catch(() => {})
   }, [])
 
   // Reset offset + scroll to top when navigating to a different category
@@ -42,21 +71,45 @@ export default function CategoryPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [slug])
 
-  // Load products for the current slug + offset
+  // Load products for the current slug + offset with filters
   useEffect(() => {
     let isMounted = true
     setProductsLoading(true)
     getProducts({ categorySlug: slug, limit: PAGE_SIZE, offset })
       .then((res) => {
         if (isMounted) {
-          setProducts(res.data?.items || [])
-          setTotalCount(res.data?.total_count || 0)
+          let items = res.data?.items || []
+          
+          // Client-side filtering by price
+          items = items.filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1])
+          
+          // Client-side filtering by brand
+          if (selectedBrands.length > 0) {
+            items = items.filter((p) => selectedBrands.includes(p.brand))
+          }
+          
+          // Client-side filtering by in-stock
+          if (inStock) {
+            items = items.filter((p) => p.in_stock)
+          }
+          
+          // Client-side sorting
+          if (sortBy === 'price_asc') {
+            items.sort((a, b) => a.price - b.price)
+          } else if (sortBy === 'price_desc') {
+            items.sort((a, b) => b.price - a.price)
+          } else if (sortBy === 'rating') {
+            items.sort((a, b) => (b.rating || 0) - (a.rating || 0))
+          }
+          
+          setProducts(items)
+          setTotalCount(items.length)
         }
       })
       .catch(() => { if (isMounted) { setProducts([]); setTotalCount(0) } })
       .finally(() => { if (isMounted) setProductsLoading(false) })
     return () => { isMounted = false }
-  }, [slug, offset])
+  }, [slug, offset, sortBy, selectedBrands, priceRange, inStock])
 
   const categories = useMemo(() => {
     if (!categoryItems.length) {
@@ -108,6 +161,20 @@ export default function CategoryPage() {
     navigate(`/category/${cat.slug}`, { state: { categoryTitle: cat.title } })
   }
 
+  const handleBrandToggle = (brand) => {
+    setSelectedBrands((prev) =>
+      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
+    )
+  }
+
+  const handleClearFilters = () => {
+    setSortBy('relevance')
+    setSelectedBrands([])
+    setPriceRange([minPrice, maxPrice])
+    setInStock(false)
+    setMinRating(0)
+  }
+
   const hasPrev = offset > 0
   const hasNext = offset + PAGE_SIZE < totalCount
   const from = Math.min(offset + 1, totalCount)
@@ -155,51 +222,191 @@ export default function CategoryPage() {
           ))}
         </div>
 
-        {/* PRODUCT GRID */}
-        <section className="hm010-section">
-          <div className="hm010-section-header">
-            <h2>
-              {productsLoading
-                ? 'Loading...'
-                : `${totalCount} product${totalCount !== 1 ? 's' : ''}`}
-            </h2>
-            <div className="hm010-reel-controls">
-              <button
-                type="button"
-                disabled={!hasPrev}
-                onClick={() => setOffset((p) => Math.max(0, p - PAGE_SIZE))}
+        {/* FILTERS + PRODUCTS LAYOUT */}
+        <div style={{ display: 'flex' }}>
+          {/* Sidebar filters */}
+          <aside style={{
+            width: '280px',
+            padding: '20px',
+            borderRight: '1px solid #e0e0e0',
+            backgroundColor: '#f9f9f9',
+            maxHeight: '100vh',
+            overflowY: 'auto',
+          }}>
+            <h3 style={{ marginTop: 0, marginBottom: '25px', fontSize: '16px', fontWeight: 'bold' }}>Filters</h3>
+
+            {/* SORT */}
+            <div style={{ marginBottom: '25px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Sort</label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px',
+                  border: '1px solid #ccc',
+                  borderRadius: '4px',
+                  fontSize: '13px',
+                }}
               >
-                Prev
-              </button>
-              <button
-                type="button"
-                disabled={!hasNext}
-                onClick={() => setOffset((p) => p + PAGE_SIZE)}
-              >
-                Next
-              </button>
+                <option value="relevance">Relevance</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="rating">Top Rated</option>
+              </select>
             </div>
-          </div>
 
-          {productsLoading && <p className="hm010-loading">Loading products...</p>}
+            {/* PRICE RANGE */}
+            <div style={{ marginBottom: '25px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Price</label>
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                <input
+                  type="number"
+                  placeholder="Min"
+                  value={priceRange[0]}
+                  onChange={(e) => setPriceRange([Math.max(0, parseInt(e.target.value) || 0), priceRange[1]])}
+                  style={{
+                    flex: 1,
+                    padding: '6px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                  }}
+                />
+                <input
+                  type="number"
+                  placeholder="Max"
+                  value={priceRange[1]}
+                  onChange={(e) => setPriceRange([priceRange[0], Math.max(priceRange[0], parseInt(e.target.value) || 100000)])}
+                  style={{
+                    flex: 1,
+                    padding: '6px',
+                    border: '1px solid #ccc',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                  }}
+                />
+              </div>
+              <input
+                type="range"
+                min={minPrice}
+                max={maxPrice}
+                value={priceRange[1]}
+                onChange={(e) => setPriceRange([priceRange[0], parseInt(e.target.value)])}
+                style={{ width: '100%' }}
+              />
+            </div>
 
-          {!productsLoading && products.length === 0 && (
-            <p className="hm010-loading">No products found in this category.</p>
-          )}
+            {/* BRAND */}
+            {brands.length > 0 && (
+              <div style={{ marginBottom: '25px' }}>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Brand</label>
+                <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                  {brands.slice(0, 8).map((brand) => (
+                    <label key={brand} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedBrands.includes(brand)}
+                        onChange={() => handleBrandToggle(brand)}
+                        style={{ marginRight: '8px', cursor: 'pointer' }}
+                      />
+                      {brand}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
-          {!productsLoading && products.length > 0 && (
-            <>
-              <div className="hm010-product-grid">
+            {/* IN STOCK */}
+            <div style={{ marginBottom: '25px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', fontSize: '13px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={inStock}
+                  onChange={(e) => setInStock(e.target.checked)}
+                  style={{ marginRight: '8px', cursor: 'pointer' }}
+                />
+                In Stock Only
+              </label>
+            </div>
+
+            {/* RATING FILTER */}
+            <div style={{ marginBottom: '25px' }}>
+              <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Rating</label>
+              {[4, 3, 2, 1].map((stars) => (
+                <label key={stars} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    name="rating"
+                    checked={minRating === stars}
+                    onChange={() => setMinRating(stars)}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {'★'.repeat(stars)}{'☆'.repeat(5 - stars)} {stars}+
+                </label>
+              ))}
+            </div>
+
+            {/* CLEAR FILTERS */}
+            <button
+              onClick={handleClearFilters}
+              style={{
+                width: '100%',
+                padding: '10px',
+                backgroundColor: '#f0f0f0',
+                border: '1px solid #ddd',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                fontSize: '13px',
+                fontWeight: 'bold',
+              }}
+            >
+              Clear Filters
+            </button>
+          </aside>
+
+          {/* PRODUCT GRID */}
+          <section style={{ flex: 1 }}>
+            <div style={{
+              padding: '20px 30px',
+              backgroundColor: '#fff',
+              borderBottom: '1px solid #e0e0e0',
+            }}>
+              <h2 style={{ margin: 0, marginBottom: '5px' }}>
+                {productsLoading
+                  ? 'Loading...'
+                  : `${totalCount} product${totalCount !== 1 ? 's' : ''}`}
+              </h2>
+            </div>
+
+            {productsLoading && (
+              <p style={{ padding: '30px', textAlign: 'center', color: '#666' }}>Loading products...</p>
+            )}
+
+            {!productsLoading && products.length === 0 && (
+              <p style={{ padding: '30px', textAlign: 'center', color: '#999' }}>No products found with selected filters.</p>
+            )}
+
+            {!productsLoading && products.length > 0 && (
+              <div style={{
+                padding: '30px',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                gap: '20px',
+              }}>
                 {products.map((p) => (
-                  <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} />
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onSelect={handleSelectProduct}
+                    onAddToCart={onAddToCart}
+                    trackingContext={categoryTitle || slug || 'category-page'}
+                  />
                 ))}
               </div>
-              <p className="hm010-pagination-status">
-                Showing {from}–{to} of {totalCount}
-              </p>
-            </>
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </main>
 
       {/* Product detail drawer — slides in from the right */}
@@ -208,6 +415,7 @@ export default function CategoryPage() {
         loading={detailLoading}
         onClose={() => setSelectedProduct(null)}
         onSelectSimilar={handleSelectProduct}
+        onAddToCart={onAddToCart}
       />
     </>
   )

@@ -23,7 +23,12 @@ const countries = [
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate()
-  const handleLoginSuccess = () => { if (onLogin) onLogin(); else navigate('/') }
+  const handleLoginSuccess = (userIdentifier) => {
+    if (onLogin) {
+      onLogin(userIdentifier)
+    }
+    navigate('/')
+  }
   const [step, setStep] = useState('identifier')
   // 'identifier' | 'password' | 'register' | 'otp-login'
 
@@ -72,10 +77,10 @@ export default function Login({ onLogin }) {
 
   const getOtpNoticeMessage = (submitIdentifier) => {
     if (submitIdentifier.includes('@')) {
-      return '上記のEメールアドレスに認証コードを送信しました。確認を完了するために入力してください。'
+      return 'We sent a verification code to the email address above. Enter it to complete verification.'
     }
 
-    return '上記の電話番号に認証コードを送信しました。確認を完了するために入力してください。'
+    return 'We sent a verification code to the phone number above. Enter it to complete verification.'
   }
 
   const handleIdentifierChange = (e) => {
@@ -103,12 +108,12 @@ export default function Login({ onLogin }) {
     const trimmedIdentifier = identifier.trim()
 
     if (!trimmedIdentifier) {
-      setError('メールアドレスまたは電話番号を入力してください')
+      setError('Please enter your email address or phone number')
       return
     }
 
     if (!isValidEmail(trimmedIdentifier) && !isValidPhone(trimmedIdentifier)) {
-      setError('有効なメールアドレスまたは電話番号を入力してください')
+      setError('Please enter a valid email address or phone number')
       return
     }
 
@@ -125,7 +130,7 @@ export default function Login({ onLogin }) {
         setStep('register')
       }
     } catch (err) {
-      setError(err.response?.data?.detail || 'ユーザー確認に失敗しました')
+      setError(err.response?.data?.detail || 'Could not verify the user')
     } finally {
       setIsCheckingIdentifier(false)
     }
@@ -136,7 +141,7 @@ export default function Login({ onLogin }) {
     setError('')
 
     if (!password) {
-      setError('パスワードを入力してください')
+      setError('Please enter your password')
       return
     }
 
@@ -154,9 +159,9 @@ export default function Login({ onLogin }) {
         localStorage.setItem('access_token', res.data.access_token)
       }
 
-      handleLoginSuccess()
+      handleLoginSuccess(submitIdentifier)
     } catch (err) {
-      setError(err.response?.data?.detail || 'ログインに失敗しました')
+      setError(err.response?.data?.detail || 'Sign in failed')
     } finally {
       setIsPasswordLoginLoading(false)
     }
@@ -184,7 +189,7 @@ export default function Login({ onLogin }) {
       setVerificationCode('')
       setStep('otp-login')
     } catch (err) {
-      setError(err.response?.data?.detail || '認証コード送信に失敗しました')
+      setError(err.response?.data?.detail || 'Could not send the verification code')
     } finally {
       setIsSendingLoginOtp(false)
     }
@@ -199,7 +204,7 @@ export default function Login({ onLogin }) {
     setError('')
 
     if (!verificationCode.trim()) {
-      setError('認証コードを入力してください')
+      setError('Please enter the verification code')
       return
     }
 
@@ -217,9 +222,9 @@ export default function Login({ onLogin }) {
         localStorage.setItem('access_token', res.data.access_token)
       }
 
-      handleLoginSuccess()
+      handleLoginSuccess(submitIdentifier)
     } catch (err) {
-      setError(err.response?.data?.detail || '認証コードログインに失敗しました')
+      setError(err.response?.data?.detail || 'Verification code sign in failed')
     } finally {
       setIsOtpLoginLoading(false)
     }
@@ -236,88 +241,113 @@ export default function Login({ onLogin }) {
 
   return (
     <div style={styles.page}>
-      {step === 'identifier' && (
-        <div style={styles.identifierCard}>
-          <h1 style={styles.title}>Sign In/Register</h1>
-
-          <div style={styles.couponBox}>
-            <div style={styles.couponItem}>
-              <div style={styles.couponIcon}>%</div>
-              <strong>New Users 30% OFF</strong>
-              <span>Coupon Code: NEWP</span>
-            </div>
-
-            <div style={styles.couponItem}>
-              <div style={styles.couponIcon}>🚚</div>
-              <strong>First Order Free Shipping</strong>
-              <span>Delivered in 6-8 days</span>
-            </div>
-
-            <div style={styles.couponItem}>
-              <div style={styles.couponIcon}>↩</div>
-              <strong>Free Return within 40 Days</strong>
-              <span>Safe+Secure Convenient</span>
-            </div>
+      {/* BLUE LEFT SIDEBAR */}
+      <div style={styles.leftSidebar}>
+        <div style={styles.sidebarContent}>
+          <div style={styles.logo}>
+            <div style={styles.logoText}>HD</div>
           </div>
+          <h2 style={styles.sidebarTitle}>Login to your HOME DECO account.</h2>
+          <p style={styles.sidebarSubtitle}>Discover quality furniture and home decor at great prices</p>
+        </div>
+        <div style={styles.sidebarFooter}>
+          <p style={styles.footerText}>HOME DECO - Your Home, Your Style</p>
+          <p style={styles.footerText}>© HOME DECO 2024</p>
+        </div>
+      </div>
 
-          <form onSubmit={handleIdentifierSubmit} style={styles.form}>
-            <label style={styles.label}>
-              メールアドレスまたは電話番号を入力してください
-            </label>
+      {/* RIGHT CONTENT AREA */}
+      <div style={styles.rightPanel}>
+        <button 
+          style={styles.backButtonHeader}
+          onClick={() => navigate('/')}
+          title="Back to Home"
+        >
+          ←
+        </button>
 
-            <div style={styles.identifierInputWrapper}>
-              {identifierType === 'phone' && (
-                <div style={styles.countryCodeBox}>
-                  <select
-                    style={styles.countrySelect}
-                    value={selectedCountry.code}
-                    onChange={handleCountryChange}
-                  >
-                    {countries.map((country) => (
-                      <option key={country.code} value={country.code}>
-                        {country.code} {country.dialCode}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+        {step === 'identifier' && (
+          <div style={styles.identifierCard}>
+            <h1 style={styles.title}>Sign In/Register</h1>
 
-              <input
-                style={{
-                  ...styles.identifierInput,
-                  borderLeft:
-                    identifierType === 'phone' ? 'none' : '1px solid #bbb',
-                  borderRadius:
-                    identifierType === 'phone' ? '0 3px 3px 0' : 3,
-                }}
-                value={identifier}
-                onChange={handleIdentifierChange}
-                inputMode={identifierType === 'phone' ? 'tel' : 'text'}
-                autoComplete="username"
-                required
-              />
+            <div style={styles.couponBox}>
+              <div style={styles.couponItem}>
+                <div style={styles.couponIcon}>%</div>
+                <strong>New Users 30% OFF</strong>
+                <span>Coupon Code: NEWP</span>
+              </div>
 
-              {identifier && (
-                <button
-                  type="button"
-                  style={styles.clearButton}
-                  onClick={handleClearIdentifier}
-                >
-                  ×
-                </button>
-              )}
+              <div style={styles.couponItem}>
+                <div style={styles.couponIcon}>🚚</div>
+                <strong>First Order Free Shipping</strong>
+                <span>Delivered in 6-8 days</span>
+              </div>
+
+              <div style={styles.couponItem}>
+                <div style={styles.couponIcon}>↩</div>
+                <strong>Free Return within 40 Days</strong>
+                <span>Safe+Secure Convenient</span>
+              </div>
             </div>
 
-            {error && <p style={styles.error}>{error}</p>}
+            <form onSubmit={handleIdentifierSubmit} style={styles.form}>
+              <label style={styles.label}>
+                Enter your email address or phone number
+              </label>
 
-            <button
-              style={styles.mainButton}
-              type="submit"
-              disabled={isCheckingIdentifier}
-            >
-              {isCheckingIdentifier ? '確認中...' : '次へ進む'}
-            </button>
-          </form>
+              <div style={styles.identifierInputWrapper}>
+                {identifierType === 'phone' && (
+                  <div style={styles.countryCodeBox}>
+                    <select
+                      style={styles.countrySelect}
+                      value={selectedCountry.code}
+                      onChange={handleCountryChange}
+                    >
+                      {countries.map((country) => (
+                        <option key={country.code} value={country.code}>
+                          {country.code} {country.dialCode}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <input
+                  style={{
+                    ...styles.identifierInput,
+                    borderLeft:
+                      identifierType === 'phone' ? 'none' : '1px solid #bbb',
+                    borderRadius:
+                      identifierType === 'phone' ? '0 3px 3px 0' : 3,
+                  }}
+                  value={identifier}
+                  onChange={handleIdentifierChange}
+                  inputMode={identifierType === 'phone' ? 'tel' : 'text'}
+                  autoComplete="username"
+                  required
+                />
+
+                {identifier && (
+                  <button
+                    type="button"
+                    style={styles.clearButton}
+                    onClick={handleClearIdentifier}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              {error && <p style={styles.error}>{error}</p>}
+
+              <button
+                style={styles.mainButton}
+                type="submit"
+                disabled={isCheckingIdentifier}
+              >
+                {isCheckingIdentifier ? 'Checking...' : 'Continue'}
+              </button>
+            </form>
 
           <div style={styles.orRow}>
             <span style={styles.line}></span>
@@ -356,14 +386,14 @@ export default function Login({ onLogin }) {
           </div>
 
           <p style={styles.terms}>
-            続行することで、利用規約およびプライバシー通知に同意したものとみなされます。
+            By continuing, you agree to the Terms of Use and Privacy Notice.
           </p>
         </div>
       )}
 
       {step === 'password' && (
         <div style={styles.passwordCard}>
-          <h1 style={styles.passwordTitle}>パスワードを入力</h1>
+          <h1 style={styles.passwordTitle}>Enter your password</h1>
 
           <p style={styles.identifierText}>{displayIdentifier}</p>
 
@@ -381,8 +411,12 @@ export default function Login({ onLogin }) {
             />
 
             <div style={styles.forgotWrapper}>
-              <button style={styles.textButton} type="button">
-                パスワード再設定
+              <button
+                style={styles.textButton}
+                type="button"
+                onClick={() => navigate(`/reset-password?identifier=${encodeURIComponent(displayIdentifier)}`)}
+              >
+                Reset password
               </button>
             </div>
 
@@ -391,7 +425,7 @@ export default function Login({ onLogin }) {
               type="submit"
               disabled={isPasswordLoginLoading}
             >
-              {isPasswordLoginLoading ? 'ログイン中...' : 'Sign In'}
+              {isPasswordLoginLoading ? 'Signing in...' : 'Sign In'}
             </button>
 
             <button
@@ -400,7 +434,7 @@ export default function Login({ onLogin }) {
               onClick={handleCodeLogin}
               disabled={isSendingLoginOtp}
             >
-              {isSendingLoginOtp ? '送信中...' : '認証コードでログイン'}
+              {isSendingLoginOtp ? 'Sending...' : 'Sign in with verification code'}
             </button>
           </form>
 
@@ -411,7 +445,7 @@ export default function Login({ onLogin }) {
             type="button"
             onClick={handleBackToIdentifier}
           >
-            入力内容を変更
+            Change entered information
           </button>
         </div>
       )}
@@ -420,13 +454,13 @@ export default function Login({ onLogin }) {
         <CreateAccount
           identifier={getSubmitIdentifier()}
           onBack={handleBackToIdentifier}
-          onLogin={onLogin}
+          onLogin={handleLoginSuccess}
         />
       )}
 
       {step === 'otp-login' && (
         <OtpCodeScreen
-          title="認証コードを入力"
+          title="Enter verification code"
           identifier={displayIdentifier}
           notice={otpNotice}
           verificationCode={verificationCode}
@@ -441,13 +475,14 @@ export default function Login({ onLogin }) {
           isResending={isSendingLoginOtp}
           error={error}
           submitText="Sign In"
-          submittingText="確認中..."
-          resendText="コードの再送信"
-          resendingText="送信中..."
-          backText="パスワード入力に戻る"
+          submittingText="Checking..."
+          resendText="Resend code"
+          resendingText="Sending..."
+          backText="Back to password entry"
         />
       )}
     </div>
+  </div>
   )
 }
 
@@ -456,75 +491,167 @@ const styles = {
     minHeight: '100vh',
     background: '#fff',
     display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     color: '#111',
   },
 
+  // LEFT SIDEBAR (BLUE)
+  leftSidebar: {
+    width: '40%',
+    background: 'linear-gradient(135deg, #0058a3 0%, #004080 100%)',
+    color: '#fff',
+    padding: '60px 40px',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    minHeight: '100vh',
+  },
+
+  sidebarContent: {
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+
+  logo: {
+    marginBottom: '40px',
+  },
+
+  logoText: {
+    width: '70px',
+    height: '70px',
+    backgroundColor: '#fbd914',
+    color: '#0058a3',
+    fontSize: '28px',
+    fontWeight: 'bold',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '8px',
+    border: '3px solid #fff',
+  },
+
+  sidebarTitle: {
+    fontSize: '42px',
+    fontWeight: '700',
+    marginBottom: '20px',
+    lineHeight: '1.2',
+  },
+
+  sidebarSubtitle: {
+    fontSize: '16px',
+    fontWeight: '400',
+    color: 'rgba(255,255,255,0.9)',
+    lineHeight: '1.6',
+  },
+
+  sidebarFooter: {
+    fontSize: '12px',
+    color: 'rgba(255,255,255,0.8)',
+    borderTop: '1px solid rgba(255,255,255,0.2)',
+    paddingTop: '20px',
+  },
+
+  footerText: {
+    margin: '5px 0',
+  },
+
+  // RIGHT PANEL
+  rightPanel: {
+    width: '60%',
+    padding: '60px 80px',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflowY: 'auto',
+    maxHeight: '100vh',
+    position: 'relative',
+  },
+
   identifierCard: {
-    width: 430,
+    width: '100%',
     textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
   },
 
   title: {
-    fontSize: 30,
-    fontWeight: 700,
-    marginBottom: 16,
+    fontSize: '32px',
+    fontWeight: '700',
+    marginBottom: '30px',
+    textAlign: 'center',
+  },
+
+  subtitle: {
+    fontSize: '14px',
+    color: '#666',
+    marginBottom: '20px',
+    textAlign: 'left',
   },
 
   couponBox: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, 1fr)',
     background: '#fff3ef',
-    marginBottom: 22,
-    padding: '10px 8px',
-    gap: 8,
+    marginBottom: '30px',
+    padding: '15px 12px',
+    gap: '12px',
+    borderRadius: '6px',
+    maxWidth: '500px',
   },
 
   couponItem: {
-    fontSize: 9,
+    fontSize: '11px',
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 3,
-    lineHeight: 1.2,
+    gap: '4px',
+    lineHeight: '1.2',
   },
 
   couponIcon: {
-    fontSize: 15,
-    fontWeight: 700,
+    fontSize: '18px',
+    fontWeight: '700',
   },
 
   form: {
-    textAlign: 'left',
+    textAlign: 'center',
+    width: '100%',
+    maxWidth: '500px',
   },
 
   label: {
     display: 'block',
-    fontSize: 15,
-    fontWeight: 700,
-    marginBottom: 12,
+    fontSize: '15px',
+    fontWeight: '600',
+    marginBottom: '12px',
+    color: '#111',
   },
 
   identifierInputWrapper: {
     display: 'flex',
     alignItems: 'center',
     width: '100%',
-    height: 46,
+    height: '48px',
     position: 'relative',
+    marginBottom: '20px',
+    maxWidth: '500px',
   },
 
   countryCodeBox: {
-    width: 118,
-    height: 46,
-    border: '1px solid #bbb',
+    width: '140px',
+    height: '48px',
+    border: '1px solid #ccc',
     borderRight: 'none',
-    borderRadius: '3px 0 0 3px',
+    borderRadius: '4px 0 0 4px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    background: '#fff',
+    background: '#f9f9f9',
     boxSizing: 'border-box',
   },
 
@@ -534,181 +661,250 @@ const styles = {
     border: 'none',
     outline: 'none',
     background: 'transparent',
-    fontSize: 14,
+    fontSize: '14px',
     color: '#333',
-    paddingLeft: 10,
+    paddingLeft: '12px',
     cursor: 'pointer',
   },
 
   identifierInput: {
     flex: 1,
-    height: 46,
-    border: '1px solid #bbb',
-    fontSize: 16,
-    padding: '0 42px 0 12px',
+    height: '48px',
+    border: '1px solid #ccc',
+    borderRadius: '4px',
+    fontSize: '16px',
+    padding: '0 42px 0 16px',
     boxSizing: 'border-box',
     outline: 'none',
+    transition: 'border-color 0.2s',
   },
 
   clearButton: {
     position: 'absolute',
-    right: 14,
+    right: '12px',
     top: '50%',
     transform: 'translateY(-50%)',
-    width: 18,
-    height: 18,
-    borderRadius: '50%',
+    background: 'none',
     border: 'none',
-    background: '#cfcfcf',
-    color: '#fff',
-    fontSize: 14,
-    lineHeight: '18px',
+    fontSize: '24px',
+    color: '#999',
     cursor: 'pointer',
+    width: '30px',
+    height: '30px',
+    padding: 0,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 0,
+  },
+
+  passwordInput: {
+    width: '100%',
+    height: '48px',
+    border: '1px solid #ccc',
+    borderRadius: '4px',
+    fontSize: '16px',
+    padding: '12px 16px',
+    boxSizing: 'border-box',
+    outline: 'none',
+    marginBottom: '20px',
+  },
+
+  error: {
+    color: '#d32f2f',
+    fontSize: '13px',
+    marginBottom: '16px',
+    textAlign: 'left',
   },
 
   mainButton: {
-    width: '80%',
-    height: 44,
-    display: 'block',
-    margin: '30px auto 0',
-    border: 'none',
-    borderRadius: 24,
-    background: '#000',
+    width: '100%',
+    height: '48px',
+    backgroundColor: '#0058a3',
     color: '#fff',
-    fontSize: 16,
-    fontWeight: 700,
+    border: 'none',
+    borderRadius: '4px',
+    fontSize: '16px',
+    fontWeight: '600',
     cursor: 'pointer',
+    transition: 'background-color 0.2s',
+    marginBottom: '20px',
+  },
+
+  submitButton: {
+    width: '100%',
+    height: '48px',
+    backgroundColor: '#0058a3',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '4px',
+    fontSize: '16px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'background-color 0.2s',
+  },
+
+  submitButtonDisabled: {
+    backgroundColor: '#ccc',
+    cursor: 'not-allowed',
+  },
+
+  submitButtonRow: {
+    marginBottom: '20px',
   },
 
   orRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: 12,
-    margin: '24px 40px 16px',
+    gap: '12px',
+    margin: '20px 0',
   },
 
   line: {
     flex: 1,
-    height: 1,
-    background: '#e5e5e5',
+    height: '1px',
+    background: '#ddd',
   },
 
   orText: {
-    color: '#aaa',
-    fontSize: 14,
+    color: '#999',
+    fontSize: '13px',
   },
 
   socialArea: {
     display: 'flex',
     flexDirection: 'column',
-    gap: 10,
-    alignItems: 'center',
+    gap: '10px',
+    marginBottom: '20px',
+    width: '100%',
+    maxWidth: '500px',
   },
 
   socialButton: {
-    width: '78%',
-    height: 38,
-    background: '#fff',
-    border: '1px solid #ddd',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    fontSize: 13,
+    gap: '10px',
+    height: '44px',
+    border: '1px solid #ddd',
+    borderRadius: '4px',
+    background: '#fff',
+    fontSize: '14px',
     cursor: 'pointer',
+    transition: 'background-color 0.2s',
+    width: '100%',
   },
 
   socialIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: '50%',
-    color: '#fff',
-    fontSize: 10,
+    width: '32px',
+    height: '32px',
+    borderRadius: '4px',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontWeight: 700,
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: '14px',
   },
 
   terms: {
-    textAlign: 'left',
-    fontSize: 13,
-    fontWeight: 700,
-    lineHeight: 1.5,
-    marginTop: 24,
+    fontSize: '11px',
+    color: '#999',
+    lineHeight: '1.5',
+    textAlign: 'center',
+    maxWidth: '500px',
   },
 
-  passwordCard: {
-    width: 560,
+  backButtonHeader: {
+    position: 'absolute',
+    top: '20px',
+    left: '80px',
+    background: 'linear-gradient(135deg, #0058a3 0%, #004080 100%)',
+    border: '2px solid #0058a3',
+    fontSize: '20px',
+    cursor: 'pointer',
+    color: '#fff',
+    padding: '10px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '50%',
+    width: '44px',
+    height: '44px',
+    transition: 'all 0.3s ease',
+    fontWeight: 'bold',
+    boxShadow: '0 4px 12px rgba(0, 88, 163, 0.3)',
   },
 
-  passwordTitle: {
-    fontSize: 28,
-    fontWeight: 700,
-    marginBottom: 8,
+  altLoginRow: {
+    textAlign: 'center',
+    marginTop: '20px',
   },
 
-  identifierText: {
-    fontSize: 16,
-    marginBottom: 22,
-  },
-
-  passwordInput: {
-    width: '100%',
-    height: 48,
-    border: '1px solid #bbb',
-    borderRadius: 4,
-    fontSize: 16,
-    padding: '0 12px',
-    boxSizing: 'border-box',
-    outline: 'none',
+  altLink: {
+    background: 'none',
+    border: 'none',
+    color: '#0058a3',
+    cursor: 'pointer',
+    fontSize: '13px',
+    textDecoration: 'underline',
+    padding: '5px 0',
   },
 
   forgotWrapper: {
-    textAlign: 'right',
-    marginTop: 8,
-    marginBottom: 22,
+    marginBottom: '20px',
+  },
+
+  passwordCard: {
+    width: '100%',
+    textAlign: 'center',
+  },
+
+  passwordTitle: {
+    fontSize: '32px',
+    fontWeight: '700',
+    marginBottom: '16px',
+  },
+
+  identifierText: {
+    fontSize: '14px',
+    color: '#666',
+    marginBottom: '20px',
   },
 
   textButton: {
     border: 'none',
     background: 'transparent',
     color: '#555',
-    fontSize: 14,
+    fontSize: '14px',
     cursor: 'pointer',
-    fontWeight: 600,
     padding: 0,
   },
 
   signInButton: {
     width: '80%',
-    height: 44,
+    height: '40px',
     display: 'block',
-    margin: '0 auto 20px',
+    margin: '0 auto 10px',
     border: 'none',
-    borderRadius: 24,
+    borderRadius: '24px',
     background: '#000',
     color: '#fff',
-    fontSize: 17,
-    fontWeight: 700,
+    fontSize: '15px',
+    fontWeight: '700',
     cursor: 'pointer',
   },
 
   codeLoginButton: {
     width: '80%',
-    height: 44,
+    height: '40px',
     display: 'block',
     margin: '0 auto',
-    border: '1px solid #111',
-    borderRadius: 24,
+    border: '1px solid #bdbdbd',
+    borderRadius: '24px',
     background: '#fff',
     color: '#111',
-    fontSize: 17,
-    fontWeight: 700,
+    fontSize: '14px',
+    fontWeight: '600',
     cursor: 'pointer',
   },
 
@@ -719,13 +915,6 @@ const styles = {
     background: 'transparent',
     color: '#555',
     cursor: 'pointer',
-    fontSize: 14,
-  },
-
-  error: {
-    color: 'red',
-    textAlign: 'center',
-    fontSize: 14,
-    marginTop: 14,
+    fontSize: '14px',
   },
 }

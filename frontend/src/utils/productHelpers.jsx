@@ -1,5 +1,7 @@
 // Shared product helpers, constants, and UI components used by Home and CategoryPage
 
+import { getCurrentUserId, getSessionId, logClickEvent } from '../services/api'
+
 export const fallbackCategories = [
   'Bed', 'Sofa', 'Home Appliances', 'Lighting', 'Curtains', 'Table', 'Mattress',
   'Chair', 'Cushions and Covers', 'Kitchen Tools and Cookware', 'Carpets and Rugs',
@@ -10,13 +12,13 @@ export const fallbackCategories = [
 ]
 
 export const fallbackImageBySlug = {
-  bed: 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Furniture/Bed/bed.png',
-  sofa: 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Furniture/Sofa/sofa.png',
-  'home-appliances': 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Everyday%20Essentials/Home%20Appliances/home-appliances.png',
-  lighting: 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Home%20Decor/Lighting/lighting.png',
-  curtains: 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Home%20Decor/Curtains/curtains.png',
-  table: 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Furniture/Table/table.png',
-  mattress: 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Sleep%20%26%20Comfort/Mattress/mattress.png',
+  bed: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g1' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23e8d5c4;stop-opacity:1' /><stop offset='100%' style='stop-color:%23d4a574;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g1)'/><rect x='40' y='80' width='240' height='140' fill='%23f5e6d3' stroke='%238b7355' stroke-width='2'/><circle cx='100' cy='140' r='12' fill='%238b7355'/><circle cx='220' cy='140' r='12' fill='%238b7355'/><text x='50%' y='250' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Bed</text></svg>",
+  sofa: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g2' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23c9b8d8;stop-opacity:1' /><stop offset='100%' style='stop-color:%23b399c6;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g2)'/><ellipse cx='160' cy='120' rx='90' ry='50' fill='%23d4c4e0' stroke='%236b5b7d' stroke-width='2'/><rect x='50' y='150' width='30' height='80' fill='%236b5b7d'/><rect x='240' y='150' width='30' height='80' fill='%236b5b7d'/><text x='50%' y='270' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Sofa</text></svg>",
+  'home-appliances': "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g3' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23d5e8f7;stop-opacity:1' /><stop offset='100%' style='stop-color:%23b3d9f0;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g3)'/><rect x='60' y='80' width='200' height='150' rx='10' fill='%23e8f0f7' stroke='%232c3e50' stroke-width='2'/><circle cx='160' cy='160' r='25' fill='%232c3e50'/><rect x='90' y='200' width='140' height='20' fill='%232c3e50'/><text x='50%' y='270' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Appliances</text></svg>",
+  lighting: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g4' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23fff8dc;stop-opacity:1' /><stop offset='100%' style='stop-color:%23ffd700;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g4)'/><circle cx='160' cy='100' r='50' fill='%23ffed4e' stroke='%23ffa500' stroke-width='2'/><path d='M 160 150 L 140 220 L 180 220 Z' fill='%23c0c0c0' stroke='%23808080' stroke-width='1'/><rect x='150' y='220' width='20' height='30' fill='%23808080'/><text x='50%' y='280' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Lighting</text></svg>",
+  curtains: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g5' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23e6ccff;stop-opacity:1' /><stop offset='100%' style='stop-color:%23cc99ff;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g5)'/><path d='M 60 80 L 80 200 L 60 220 Z' fill='%239966cc' stroke='%236633cc' stroke-width='2'/><path d='M 260 80 L 240 200 L 260 220 Z' fill='%239966cc' stroke='%236633cc' stroke-width='2'/><line x1='60' y1='80' x2='260' y2='80' stroke='%23666' stroke-width='3'/><text x='50%' y='270' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Curtains</text></svg>",
+  table: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g6' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23deb887;stop-opacity:1' /><stop offset='100%' style='stop-color:%23a0826d;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g6)'/><rect x='50' y='100' width='220' height='100' rx='5' fill='%23d2b48c' stroke='%23654321' stroke-width='2'/><rect x='70' y='200' width='20' height='50' fill='%23654321'/><rect x='230' y='200' width='20' height='50' fill='%23654321'/><text x='50%' y='270' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Table</text></svg>",
+  mattress: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><defs><linearGradient id='g7' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' style='stop-color:%23e8d5c4;stop-opacity:1' /><stop offset='100%' style='stop-color:%23d4a574;stop-opacity:1' /></linearGradient></defs><rect width='100%' height='100%' fill='url(%23g7)'/><rect x='40' y='100' width='240' height='120' rx='10' fill='%23f5deb3' stroke='%238b4513' stroke-width='2'/><circle cx='80' cy='130' r='8' fill='%23fff' opacity='0.6'/><circle cx='160' cy='140' r='8' fill='%23fff' opacity='0.6'/><circle cx='240' cy='135' r='8' fill='%23fff' opacity='0.6'/><text x='50%' y='270' text-anchor='middle' fill='%23333' font-size='18' font-family='Arial' font-weight='bold'>Mattress</text></svg>",
 }
 
 export const inlineCategoryFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><rect width='100%' height='100%' fill='%23ececec'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23777777' font-size='24' font-family='Arial'>Category</text></svg>"
@@ -35,17 +37,43 @@ export function currencyFormat(value, currency = 'INR') {
   }).format(numeric)
 }
 
-export function ProductCard({ product, onSelect }) {
+export function ProductCard({ product, onSelect, onAddToCart, trackingContext = null }) {
+  const reasonLabelMap = {
+    because_you_clicked: 'Because you viewed similar items',
+    because_you_viewed: 'Because you viewed similar items',
+    similar_to_recent: 'Similar to your recent activity',
+  }
+  const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
+
+  const handleSelect = () => {
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+    logClickEvent({
+      product_id: product.id,
+      user_id: Number.isInteger(userId) ? userId : null,
+      session_id: sessionId,
+      query_text: trackingContext,
+    })
+      .then(() => {
+        window.dispatchEvent(new CustomEvent('recommendation-click-logged', {
+          detail: { productId: product.id, trackingContext },
+        }))
+      })
+      .catch(() => {})
+
+    onSelect(product.id)
+  }
+
   return (
     <article
       className="hm010-product-card hm010-product-card-clickable"
       role="button"
       tabIndex={0}
-      onClick={() => onSelect(product.id)}
+      onClick={handleSelect}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
-          onSelect(product.id)
+          handleSelect()
         }
       }}
     >
@@ -60,13 +88,19 @@ export function ProductCard({ product, onSelect }) {
         loading="lazy"
       />
       <p className="hm010-product-name">{product.title}</p>
+      {recommendationLabel && (
+        <p className="hm010-reco-badge" title={recommendationLabel}>{recommendationLabel}</p>
+      )}
       <div className="hm010-product-row">
         <strong>{currencyFormat(product.price, product.currency)}</strong>
         <button
           type="button"
           className="hm010-cart-btn"
           aria-label="Add to cart"
-          onClick={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            onAddToCart?.(product)
+          }}
         >
           Cart
         </button>
@@ -75,7 +109,7 @@ export function ProductCard({ product, onSelect }) {
   )
 }
 
-export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar }) {
+export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar, onAddToCart }) {
   return (
     <aside className={`hm010-drawer ${product || loading ? 'is-open' : ''}`} aria-hidden={!product && !loading}>
       <div className="hm010-drawer-head">
@@ -99,6 +133,13 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
           />
           <h4>{product.title}</h4>
           <p className="hm010-drawer-price">{currencyFormat(product.price, product.currency)}</p>
+          <button
+            type="button"
+            className="hm010-drawer-cart-btn"
+            onClick={() => onAddToCart?.(product)}
+          >
+            Add to Cart
+          </button>
           {product.short_description && <p>{product.short_description}</p>}
           {product.description && <p className="hm010-drawer-description">{product.description}</p>}
 
@@ -120,7 +161,7 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
                   key={item.id}
                   type="button"
                   className="hm010-similar-item"
-                  onClick={() => onSelectSimilar(item.id)}
+                  onClick={() => onSelectSimilar?.(item.id)}
                 >
                   <img
                     src={item.image_url || inlineProductFallback}

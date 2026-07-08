@@ -1,0 +1,674 @@
+"""
+Product Search Service
+Handles advanced product search with synonym expansion, filters, and relevance scoring
+"""
+
+import re
+from typing import Optional
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import Session
+
+from app.models import Category, Product, ProductAttribute, ProductImage, ProductSynonym, ProductKeyword
+
+
+_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "for",
+    "from",
+    "how",
+    "i",
+    "in",
+    "is",
+    "it",
+    "me",
+    "my",
+    "of",
+    "on",
+    "or",
+    "out",
+    "place",
+    "the",
+    "to",
+    "we",
+    "with",
+    "you",
+}
+
+
+def normalize_search_term(term: str) -> str:
+    """
+    Normalize search term: lowercase, remove extra whitespace, remove special chars
+    
+    Args:
+        term: Raw search term
+        
+    Returns:
+        Normalized term
+    """
+    # Lowercase and strip whitespace
+    normalized = term.lower().strip()
+    # Remove special characters except spaces and hyphens
+    normalized = re.sub(r'[^\w\s\-]', '', normalized)
+    # Remove extra whitespace
+    normalized = re.sub(r'\s+', ' ', normalized)
+    return normalized
+
+
+def get_synonym_variations(db: Session, search_term: str, language_code: str = "en") -> list[str]:
+    """
+    Get all synonym variations for a search term
+    
+    Args:
+        db: Database session
+        search_term: Original search term
+        language_code: Language code (default: 'en')
+        
+    Returns:
+        List of terms including original and synonyms
+    """
+    normalized = normalize_search_term(search_term)
+    
+    # Get all synonyms for this term
+    synonyms = (
+        db.query(ProductSynonym.synonym)
+        .filter(
+            ProductSynonym.is_active.is_(True),
+            ProductSynonym.language_code == language_code,
+            or_(
+                ProductSynonym.term == normalized,
+                ProductSynonym.normalized_term == normalized,
+            ),
+        )
+        .all()
+    )
+    
+    # Build list of all terms (original + synonyms)
+    all_terms = [normalized]
+    all_terms.extend([syn[0] for syn in synonyms])
+    
+    # Remove duplicates while preserving order
+    seen = set()
+    unique_terms = []
+    for term in all_terms:
+        if term not in seen:
+            seen.add(term)
+            unique_terms.append(term)
+    
+    return unique_terms
+
+
+def enhance_search_terms_with_keywords(
+    db: Session,
+    search_terms: list[str],
+    max_terms: int = 20,
+) -> list[str]:
+    """
+    Enhance search terms by including relevant product keywords.
+    This helps find products even when keywords don't exactly match the query.
+    
+    Example: If user searches "moving supplies", this adds keywords like
+    "boxes", "packing tape", "organizer" that are tagged on relevant products.
+    
+    Args:
+        db: Database session
+        search_terms: List of normalized search terms
+        max_terms: Maximum total terms to include
+        
+    Returns:
+        Enhanced list of search terms
+    """
+    if not search_terms:
+        return []
+    
+    enhanced_terms = list(search_terms)  # Start with original terms
+    seen = set(enhanced_terms)
+    
+    # For each search term, find high-priority keywords from products matching that term
+    for term in search_terms:
+        # Find product keywords that might be related
+        related_keywords = db.query(ProductKeyword.keyword).filter(
+            ProductKeyword.is_active.is_(True),
+            ProductKeyword.priority >= 100,  # Only high-priority keywords
+            or_(
+                ProductKeyword.keyword.contains(term),
+                ProductKeyword.product_id.in_(
+                    db.query(Product.id).filter(
+                        or_(
+                            func.lower(Product.title).contains(term),
+                            func.lower(Product.description).contains(term),
+                            func.lower(Product.brand).contains(term),
+                        )
+                    )
+                ),
+            ),
+        ).limit(5).all()
+        
+        for kw in related_keywords:
+            if kw[0] not in seen and len(enhanced_terms) < max_terms:
+                enhanced_terms.append(kw[0])
+                seen.add(kw[0])
+    
+    return enhanced_terms[:max_terms]
+
+
+def build_search_query(
+    db: Session,
+    search_term: Optional[str] = None,
+    category_id: Optional[int] = None,
+    brand: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    in_stock_only: bool = False,
+) -> any:
+    """
+    Build a complex search query with filters
+    
+    Args:
+        db: Database session
+        search_term: Text to search for (title, description, brand)
+        category_id: Filter by category ID
+        brand: Filter by brand name
+        min_price: Minimum price filter
+        max_price: Maximum price filter
+        in_stock_only: Only return products in stock
+        
+    Returns:
+        SQLAlchemy query object
+    """
+    query = db.query(Product).filter(Product.is_active.is_(True))
+    
+    # Text search with synonym expansion
+    if search_term:
+        search_terms = get_synonym_variations(db, search_term)
+        
+        # Build OR conditions for title, description, and brand
+        text_filters = []
+        for term in search_terms:
+            # Use ILIKE for case-insensitive search (PostgreSQL)
+            # For SQLite compatibility, use lower() instead
+            text_filters.append(
+                func.lower(Product.title).contains(term.lower())
+            )
+            if term:  # Only add description filter for non-empty terms
+                text_filters.append(
+                    func.lower(Product.description).contains(term.lower())
+                )
+            text_filters.append(
+                func.lower(Product.brand).contains(term.lower())
+            )
+        
+        if text_filters:
+            query = query.filter(or_(*text_filters))
+    
+    # Category filter
+    if category_id:
+        query = query.filter(Product.category_id == category_id)
+    
+    # Brand filter
+    if brand:
+        query = query.filter(func.lower(Product.brand) == brand.lower())
+    
+    # Price range filter
+    if min_price is not None:
+        query = query.filter(Product.price >= min_price)
+    if max_price is not None:
+        query = query.filter(Product.price <= max_price)
+    
+    # Stock filter
+    if in_stock_only:
+        query = query.filter(Product.stock_qty > 0)
+    
+    return query
+
+
+def search_products_by_attribute(
+    db: Session,
+    attr_key: str,
+    attr_value: str,
+) -> list[int]:
+    """
+    Search for product IDs that have a specific attribute
+    
+    Args:
+        db: Database session
+        attr_key: Attribute key (e.g., 'color', 'size')
+        attr_value: Attribute value
+        
+    Returns:
+        List of product IDs matching the attribute
+    """
+    product_ids = (
+        db.query(ProductAttribute.product_id)
+        .filter(
+            func.lower(ProductAttribute.attr_key) == attr_key.lower(),
+            func.lower(ProductAttribute.attr_value) == attr_value.lower(),
+        )
+        .distinct()
+        .all()
+    )
+    return [pid[0] for pid in product_ids]
+
+
+def calculate_relevance_score(
+    product: Product,
+    search_term: str,
+) -> float:
+    """
+    Calculate relevance score for a product based on search term match location
+    
+    Higher score = more relevant
+    - Title match: highest relevance (weight: 3.0)
+    - Brand match: medium relevance (weight: 2.0)
+    - Description match: lower relevance (weight: 1.0)
+    
+    Args:
+        product: Product object
+        search_term: Normalized search term
+        
+    Returns:
+        Relevance score (float)
+    """
+    score = 0.0
+    term_lower = search_term.lower()
+    
+    # Bonus for title match (especially if it starts with the term)
+    if product.title:
+        title_lower = product.title.lower()
+        if title_lower.startswith(term_lower):
+            score += 3.0
+        elif term_lower in title_lower:
+            score += 2.5
+    
+    # Bonus for brand match
+    if product.brand and term_lower in product.brand.lower():
+        score += 2.0
+    
+    # Bonus for description match
+    if product.description and term_lower in product.description.lower():
+        score += 1.0
+    
+    # Add featured boost
+    if product.is_featured:
+        score += 0.5
+    
+    # Add rating boost (normalized to 0-1)
+    if product.rating_avg:
+        score += float(product.rating_avg) / 5.0
+    
+    return score
+
+
+def search_products(
+    db: Session,
+    search_term: Optional[str] = None,
+    category_id: Optional[int] = None,
+    brand: Optional[str] = None,
+    attr_key: Optional[str] = None,
+    attr_value: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    in_stock_only: bool = False,
+    limit: int = 20,
+    offset: int = 0,
+    sort_by: str = "relevance",  # relevance, price_asc, price_desc, newest, rating
+) -> tuple[list[Product], int]:
+    """
+    Comprehensive product search with filters and sorting
+    
+    Args:
+        db: Database session
+        search_term: Text to search for
+        category_id: Filter by category
+        brand: Filter by brand
+        attr_key: Attribute key to filter by
+        attr_value: Attribute value to filter by
+        min_price: Minimum price
+        max_price: Maximum price
+        in_stock_only: Only in-stock products
+        limit: Results per page
+        offset: Pagination offset
+        sort_by: Sort order (relevance, price_asc, price_desc, newest, rating)
+        
+    Returns:
+        Tuple of (products list, total count)
+    """
+    # Build base query
+    query = build_search_query(
+        db,
+        search_term=search_term,
+        category_id=category_id,
+        brand=brand,
+        min_price=min_price,
+        max_price=max_price,
+        in_stock_only=in_stock_only,
+    )
+    
+    # Apply attribute filter if specified
+    if attr_key and attr_value:
+        attr_product_ids = search_products_by_attribute(db, attr_key, attr_value)
+        if attr_product_ids:
+            query = query.filter(Product.id.in_(attr_product_ids))
+        else:
+            # No products match this attribute
+            return [], 0
+    
+    # Get total count before sorting/limiting
+    total_count = query.with_entities(func.count(Product.id)).scalar() or 0
+    
+    # Apply sorting
+    if sort_by == "price_asc":
+        query = query.order_by(Product.price.asc())
+    elif sort_by == "price_desc":
+        query = query.order_by(Product.price.desc())
+    elif sort_by == "newest":
+        query = query.order_by(Product.created_at.desc())
+    elif sort_by == "rating":
+        query = query.order_by(Product.rating_avg.desc(), Product.rating_count.desc())
+    else:  # relevance (default)
+        # For relevance, sort by featured and updated_at as default
+        # The relevance score will be calculated client-side or in post-processing
+        query = query.order_by(Product.is_featured.desc(), Product.updated_at.desc())
+    
+    # Apply pagination
+    products = query.offset(offset).limit(limit).all()
+    
+    # If sorting by relevance and we have a search term, calculate and re-sort
+    if sort_by == "relevance" and search_term:
+        normalized_term = normalize_search_term(search_term)
+        products_with_scores = [
+            (product, calculate_relevance_score(product, normalized_term))
+            for product in products
+        ]
+        # Sort by relevance score descending
+        products_with_scores.sort(key=lambda x: x[1], reverse=True)
+        products = [p for p, _ in products_with_scores]
+    
+    return products, total_count
+
+
+def _clean_terms(terms: list[str], max_terms: int = 12) -> list[str]:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+
+    for term in terms:
+        normalized = normalize_search_term(term)
+        if not normalized:
+            continue
+
+        for token in normalized.split():
+            if len(token) < 3 or token in _STOPWORDS or token in seen:
+                continue
+            seen.add(token)
+            cleaned.append(token)
+            if len(cleaned) >= max_terms:
+                return cleaned
+
+    return cleaned
+
+
+def _calculate_intent_score(product: Product, original_query: str, terms: list[str], categories: list[str]) -> float:
+    score = calculate_relevance_score(product, normalize_search_term(original_query))
+
+    title_lower = (product.title or "").lower()
+    short_desc_lower = (product.short_description or "").lower()
+    desc_lower = (product.description or "").lower()
+    brand_lower = (product.brand or "").lower()
+    category_name = (product.category.name.lower() if product.category and product.category.name else "")
+    category_slug = (product.category.slug.lower() if product.category and product.category.slug else "")
+
+    for term in terms:
+        if term in title_lower:
+            score += 1.6
+        if term in short_desc_lower or term in desc_lower:
+            score += 0.9
+        if term in brand_lower:
+            score += 0.7
+
+    for category_term in categories:
+        normalized_category_term = normalize_search_term(category_term)
+        if not normalized_category_term:
+            continue
+        if normalized_category_term in category_name or normalized_category_term in category_slug:
+            score += 2.5
+
+    if product.stock_qty > 0:
+        score += 0.2
+
+    return score
+
+
+def search_products_with_intent(
+    db: Session,
+    original_query: str,
+    intent_payload: dict,
+    category_id: Optional[int] = None,
+    brand: Optional[str] = None,
+    attr_key: Optional[str] = None,
+    attr_value: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    in_stock_only: bool = False,
+    limit: int = 20,
+    offset: int = 0,
+    sort_by: str = "relevance",
+) -> tuple[list[Product], int]:
+    """
+    Intent-aware search retrieval and ranking.
+
+    Uses intent keywords to improve recall for natural-language queries.
+    Combines original query + keywords from AI intent extraction.
+    Note: AI-returned categories are semantic labels (e.g. "packing", "storage")
+    and don't directly map to database category names, so we use keyword matching instead.
+    """
+    # Combine original query + AI-extracted keywords (skip intent category names as they don't map to DB)
+    raw_terms: list[str] = [original_query]
+    raw_terms.extend(intent_payload.get("keywords") or [])
+    # Intentionally skip: intent_payload.get("categories") - these are semantic labels, not DB category names
+
+    search_terms = _clean_terms(raw_terms)
+
+    query = db.query(Product).filter(Product.is_active.is_(True))
+
+    # Build intent-aware text recall query using only keywords (not category names)
+    recall_filters = []
+    for term in search_terms:
+        recall_filters.append(func.lower(Product.title).contains(term))
+        recall_filters.append(func.lower(Product.short_description).contains(term))
+        recall_filters.append(func.lower(Product.description).contains(term))
+        recall_filters.append(func.lower(Product.brand).contains(term))
+
+    if recall_filters:
+        query = query.filter(or_(*recall_filters))
+    else:
+        # Fallback: if no recall filters generated, use regular search on original query
+        query = build_search_query(
+            db,
+            search_term=original_query,
+            category_id=category_id,
+            brand=brand,
+            min_price=min_price,
+            max_price=max_price,
+            in_stock_only=in_stock_only,
+        )
+
+    if category_id:
+        query = query.filter(Product.category_id == category_id)
+
+    if brand:
+        query = query.filter(func.lower(Product.brand) == brand.lower())
+
+    if min_price is not None:
+        query = query.filter(Product.price >= min_price)
+
+    if max_price is not None:
+        query = query.filter(Product.price <= max_price)
+
+    if in_stock_only:
+        query = query.filter(Product.stock_qty > 0)
+
+    if attr_key and attr_value:
+        attr_product_ids = search_products_by_attribute(db, attr_key, attr_value)
+        if attr_product_ids:
+            query = query.filter(Product.id.in_(attr_product_ids))
+        else:
+            return [], 0
+
+    total_count = query.with_entities(func.count(Product.id)).scalar() or 0
+    if total_count == 0:
+        return [], 0
+
+    # Pull a larger candidate set and then apply ranking in memory.
+    candidate_size = min(max(limit * 5, 80), 400)
+    candidates = query.limit(candidate_size).all()
+
+    if sort_by == "price_asc":
+        candidates.sort(key=lambda p: float(p.price))
+    elif sort_by == "price_desc":
+        candidates.sort(key=lambda p: float(p.price), reverse=True)
+    elif sort_by == "newest":
+        candidates.sort(key=lambda p: p.created_at, reverse=True)
+    elif sort_by == "rating":
+        candidates.sort(key=lambda p: (float(p.rating_avg), p.rating_count), reverse=True)
+    else:
+        candidates.sort(
+            key=lambda p: _calculate_intent_score(p, original_query, search_terms, []),
+            reverse=True,
+        )
+
+    paginated = candidates[offset : offset + limit]
+    return paginated, total_count
+
+
+def get_search_suggestions(
+    db: Session,
+    partial_term: str,
+    limit: int = 10,
+) -> list[str]:
+    """
+    Get autocomplete suggestions based on partial term
+    Uses product titles, brands, and synonyms
+    
+    Args:
+        db: Database session
+        partial_term: Partial search term (e.g., "chai")
+        limit: Max suggestions to return
+        
+    Returns:
+        List of suggestion strings
+    """
+    if not partial_term or len(partial_term) < 2:
+        return []
+    
+    partial_lower = partial_term.lower()
+    
+    suggestions_set = set()
+    
+    # Get suggestions from product titles
+    title_suggestions = (
+        db.query(Product.title)
+        .filter(
+            Product.is_active.is_(True),
+            func.lower(Product.title).contains(partial_lower),
+        )
+        .distinct()
+        .limit(limit)
+        .all()
+    )
+    suggestions_set.update([t[0] for t in title_suggestions if t[0]])
+    
+    # Get suggestions from brands
+    brand_suggestions = (
+        db.query(Product.brand)
+        .filter(
+            Product.is_active.is_(True),
+            Product.brand.isnot(None),
+            func.lower(Product.brand).contains(partial_lower),
+        )
+        .distinct()
+        .limit(limit)
+        .all()
+    )
+    suggestions_set.update([b[0] for b in brand_suggestions if b[0]])
+    
+    # Get suggestions from synonyms
+    synonym_suggestions = (
+        db.query(ProductSynonym.synonym)
+        .filter(
+            ProductSynonym.is_active.is_(True),
+            func.lower(ProductSynonym.synonym).contains(partial_lower),
+        )
+        .distinct()
+        .limit(limit)
+        .all()
+    )
+    suggestions_set.update([s[0] for s in synonym_suggestions if s[0]])
+    
+    # Convert to sorted list and limit
+    suggestions = sorted(list(suggestions_set))[:limit]
+    return suggestions
+
+
+def get_available_filters(
+    db: Session,
+    search_term: Optional[str] = None,
+    category_id: Optional[int] = None,
+) -> dict:
+    """
+    Get available filter options for current search
+    Useful for faceted search UI
+    
+    Args:
+        db: Database session
+        search_term: Current search term (optional)
+        category_id: Current category filter (optional)
+        
+    Returns:
+        Dictionary with available filters (brands, price range, etc.)
+    """
+    query = db.query(Product).filter(Product.is_active.is_(True))
+    
+    # Apply existing filters to narrow down options
+    if search_term:
+        search_terms = get_synonym_variations(db, search_term)
+        text_filters = []
+        for term in search_terms:
+            text_filters.append(func.lower(Product.title).contains(term.lower()))
+            text_filters.append(func.lower(Product.description).contains(term.lower()))
+            text_filters.append(func.lower(Product.brand).contains(term.lower()))
+        if text_filters:
+            query = query.filter(or_(*text_filters))
+    
+    if category_id:
+        query = query.filter(Product.category_id == category_id)
+    
+    # Get available brands
+    brands = (
+        query.with_entities(Product.brand)
+        .filter(Product.brand.isnot(None))
+        .distinct()
+        .order_by(Product.brand.asc())
+        .all()
+    )
+    
+    # Get price range
+    price_stats = (
+        query.with_entities(
+            func.min(Product.price).label("min_price"),
+            func.max(Product.price).label("max_price"),
+        )
+        .first()
+    )
+    
+    return {
+        "brands": [b[0] for b in brands if b[0]],
+        "price_range": {
+            "min": float(price_stats.min_price) if price_stats.min_price else 0,
+            "max": float(price_stats.max_price) if price_stats.max_price else 0,
+        },
+    }

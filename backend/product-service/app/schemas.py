@@ -1,4 +1,7 @@
-from pydantic import BaseModel
+from typing import Literal
+from datetime import datetime
+
+from pydantic import BaseModel, Field
 
 
 class CategoryNode(BaseModel):
@@ -88,3 +91,150 @@ class ProductDetailResponse(BaseModel):
     category_slug: str | None = None
     images: list[ProductImageResponse]
     similar_products: list[SimilarProductItem]
+
+
+class AiIntentRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=500)
+
+
+class AiIntentPayload(BaseModel):
+    intent: str
+    categories: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    price_hint: Literal["budget", "mid", "premium", "unspecified"] = "unspecified"
+
+
+class AiIntentResponse(BaseModel):
+    version: str = "v1"
+    query: str
+    payload: AiIntentPayload
+    source: Literal["gemini", "fallback"]
+    fallback_used: bool = False
+    latency_ms: float
+
+
+# ============================================================================
+# Semantic Search Analytics Schemas
+# ============================================================================
+
+class LogSearchRequest(BaseModel):
+    """Log a user search query"""
+    query_text: str = Field(..., min_length=1, max_length=500)
+    intent: str | None = None  # AI-detected intent
+    user_id: int | None = None
+    session_id: str | None = None
+    result_count: int = 0
+    clicked_product_id: int | None = None
+    dwell_time_ms: int | None = None  # How long user spent on results
+
+
+class LogClickRequest(BaseModel):
+    """Log a product click for recommendation training"""
+    product_id: int = Field(..., gt=0)
+    user_id: int | None = None
+    session_id: str | None = None
+    query_text: str | None = Field(default=None, max_length=500)
+
+
+class SearchHistoryResponse(BaseModel):
+    """User search history item"""
+    id: int
+    query_text: str
+    intent: str | None
+    result_count: int
+    created_at: datetime
+    clicked_product_id: int | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class SearchQueryAnalytics(BaseModel):
+    """Aggregated search query analytics"""
+    id: int
+    query_text: str
+    detected_intent: str | None
+    search_count: int
+    result_count_avg: float | None
+    click_through_rate: float | None
+    is_trending: bool
+    last_searched_at: datetime | None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class TrendingSearchesResponse(BaseModel):
+    """Response for trending searches"""
+    trending: list[SearchQueryAnalytics]
+    total_count: int
+
+
+class UserRecentSearchResponse(BaseModel):
+    id: int
+    query_text: str
+    intent: str | None
+    search_count: int
+    last_result_count: int
+    last_searched_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UserRecentClickResponse(BaseModel):
+    id: int
+    product_id: int
+    click_count: int
+    last_clicked_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class RecommendationItem(BaseModel):
+    product_id: int
+    title: str
+    price: float
+    currency: str
+    brand: str | None = None
+    image_url: str | None = None
+    score: float
+    reason: str | None = None
+    reason_text: str | None = None
+    signals: dict[str, float] | None = None
+
+
+class RecommendationResponse(BaseModel):
+    recommendations: list[RecommendationItem]
+    total_count: int
+    source: str
+
+
+class ProductKeywordResponse(BaseModel):
+    """Product keywords for search relevance"""
+    id: int
+    product_id: int
+    keyword: str
+    priority: int
+    source: str
+    is_active: bool
+
+    class Config:
+        from_attributes = True
+
+
+class InventoryResponse(BaseModel):
+    """Warehouse inventory details"""
+    id: int
+    product_id: int
+    warehouse_id: int
+    warehouse_name: str
+    stock_qty: int
+    reorder_level: int
+    location: str | None
+    last_counted_at: datetime | None
+
+    class Config:
+        from_attributes = True

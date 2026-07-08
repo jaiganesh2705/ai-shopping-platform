@@ -7,12 +7,16 @@
 # This file intentionally contains only active resources (no duplicates):
 # - Product service: secret, configmap, migration job, deployment, service
 # - User service: secret, migration job, deployment, service
+# - Cart service: secret, deployment, service
+# - Checkout service: deployment, service
 # - Frontend: deployment, service
 # - Product workload identity service account
 #
 # Note:
 # - Create image pull secret jfrog-secret separately in cluster.
 # - Create cloud-sql-sa-key secret separately if using user-service cloud-sql proxy.
+# - Cart service auto-creates its tables at startup (SQLAlchemy create_all).
+#   Ensure the target database (e.g. cart_db) exists in Postgres beforehand.
 # ============================================================================
 
 ---
@@ -26,7 +30,7 @@ metadata:
     component: database
 type: Opaque
 stringData:
-  database_url: "postgresql://ECOMMERCEPOC:<DB_PASSWORD_URLENCODED>@<PSC_ENDPOINT_IP>:5432/product_db?sslmode=require"
+  database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/product_db?sslmode=require"
 
 ---
 apiVersion: v1
@@ -54,6 +58,19 @@ type: Opaque
 stringData:
   database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/ecommerceshopping-poc-dna?sslmode=require"
   jwt_secret: "<YOUR_JWT_SECRET_KEY>"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cart-service-db
+  namespace: default
+  labels:
+    app: cart-app
+    component: database
+type: Opaque
+stringData:
+  database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/cart_db?sslmode=require"
 
 ---
 
@@ -173,8 +190,8 @@ spec:
         - name: jfrog-secret
       serviceAccountName: backend-ksa
       containers:
-        - name: product-app
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-fcops-pl-182-6d18bf4-fixed6
+        - name: product-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:dev-cart-recomendation
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8080"]
           ports:
@@ -207,6 +224,10 @@ spec:
               value: "metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
             - name: no_proxy
               value: "metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
+            - name: VERTEX_INTENT_MODEL
+              value: "gemini-3.5-flash"
+            - name: VERTEX_LOCATION
+              value: "asia-south1"
           resources:
             requests:
               memory: "128Mi"
@@ -235,7 +256,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: product-app
+  name: product-service
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
@@ -275,8 +296,8 @@ spec:
         - name: jfrog-secret
       serviceAccountName: backend-ksa
       containers:
-        - name: user-app
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-fcops-pl-182-6d18bf4-fixed6
+        - name: user-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-myprofile-1
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
           ports:
@@ -294,6 +315,8 @@ spec:
                 secretKeyRef:
                   name: user-service-db
                   key: jwt_secret
+            - name: DEMO_OTP_CODE
+              value: "123456"
           resources:
             requests:
               memory: "128Mi"
@@ -321,7 +344,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: user-app
+  name: user-service
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
@@ -334,6 +357,175 @@ spec:
   ports:
     - port: 80
       targetPort: 5000
+      protocol: TCP
+      name: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart-app
+  namespace: default
+  labels:
+    app: cart-app
+    component: api-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cart-app
+  template:
+    metadata:
+      labels:
+        app: cart-app
+        component: api-server
+    spec:
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: cart-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/cart-service:dev-cart-recomendation
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "8081"]
+          ports:
+            - containerPort: 8081
+              name: http
+              protocol: TCP
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: cart-service-db
+                  key: database_url
+            - name: FREE_SHIPPING_THRESHOLD
+              value: "3000"
+            - name: STANDARD_SHIPPING_FEE
+              value: "550"
+            - name: DEFAULT_CURRENCY
+              value: "JPY"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/cart/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/cart/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart-service
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+  namespace: default
+  labels:
+    app: cart-app
+spec:
+  type: ClusterIP
+  selector:
+    app: cart-app
+  ports:
+    - port: 80
+      targetPort: 8081
+      protocol: TCP
+      name: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-app
+  namespace: default
+  labels:
+    app: checkout-app
+    component: api-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout-app
+  template:
+    metadata:
+      labels:
+        app: checkout-app
+        component: api-server
+    spec:
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: checkout-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/checkout-service:dev-cart-recomendation
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "9000"]
+          ports:
+            - containerPort: 9000
+              name: http
+              protocol: TCP
+          env:
+            - name: CART_SERVICE_URL
+              value: "http://cart-service"
+            - name: AVAILABLE_POINTS
+              value: "4180"
+            - name: DEFAULT_CURRENCY
+              value: "JPY"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/checkout/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/checkout/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-service
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+  namespace: default
+  labels:
+    app: checkout-app
+spec:
+  type: ClusterIP
+  selector:
+    app: checkout-app
+  ports:
+    - port: 80
+      targetPort: 9000
       protocol: TCP
       name: http
 
@@ -361,7 +553,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-fcops-pl-182-6d18bf4-fixed6
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:dev-myprofile
           ports:
             - containerPort: 3000
               name: http
@@ -389,12 +581,16 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 2
+      volumes:
+        - name: nginx-config-volume
+          configMap:
+            name: frontend-nginx-config
 
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: frontend-app
+  name: frontend-service
   annotations:
     cloud.google.com/neg: '{"ingress": true}'
   namespace: default
