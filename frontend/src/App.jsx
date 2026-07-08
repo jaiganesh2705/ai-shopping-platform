@@ -86,7 +86,7 @@ export default function App() {
         product_image_url: product.primary_image_url || product.image_url || product.image || null,
         unit_price: Number(product.price || 0),
         currency: product.currency || 'JPY',
-        quantity: 1,
+        quantity: Math.max(1, Number(product.quantity || 1)),
         seller_name: product.seller_name || product.brand || 'HomeDeco',
         shipping_label: 'FREE delivery Tomorrow 5AM - 1PM',
       })

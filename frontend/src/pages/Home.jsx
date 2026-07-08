@@ -62,7 +62,7 @@ export default function Home({ onAddToCart }) {
   const [recommendedLoading, setRecommendedLoading] = useState(true)
   const [recommendationSource, setRecommendationSource] = useState('')
   const [homeProductsLoading, setHomeProductsLoading] = useState(true)
-  const [currentSlide, setCurrentSlide] = useState(0)
+  const [currentSlide, setCurrentSlide] = useState(1)
   const [featuredOffset, setFeaturedOffset] = useState(0)
   const [recommendedOffset, setRecommendedOffset] = useState(0)
   const [selectedProduct, setSelectedProduct] = useState(null)
@@ -72,16 +72,23 @@ export default function Home({ onAddToCart }) {
   const mountedRef = useRef(true)
   const [carouselTranslate, setCarouselTranslate] = useState(0)
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
+  const isFirstSlide = currentSlide === 0
+  const isLastSlide = currentSlide === heroSlides.length - 1
 
   // Compute pixel offset for the peek carousel — translateX(%) is relative to
   // the element itself, not the parent, so we must use pixel values.
   useEffect(() => {
     const compute = () => {
       if (!carouselRef.current) return
-      const w = carouselRef.current.offsetWidth
-      const slideW = w * 0.8
-      const gap = 16
-      setCarouselTranslate(w * 0.1 - currentSlide * (slideW + gap))
+      const carouselWidth = carouselRef.current.clientWidth
+      const firstSlide = carouselRef.current.querySelector('.hm010-hero-slide')
+      if (!firstSlide) return
+
+      const slideWidth = firstSlide.getBoundingClientRect().width
+      const trackStyles = window.getComputedStyle(carouselRef.current.querySelector('.hm010-carousel-track'))
+      const gap = Number.parseFloat(trackStyles.columnGap || trackStyles.gap) || 0
+      const centeredOffset = (carouselWidth - slideWidth) / 2
+      setCarouselTranslate(centeredOffset - currentSlide * (slideWidth + gap))
     }
     compute()
     window.addEventListener('resize', compute)
@@ -111,14 +118,6 @@ export default function Home({ onAddToCart }) {
       .catch(() => { if (isMounted) setCategoryItems([]) })
     return () => { isMounted = false }
   }, [])
-
-  // Auto-rotate hero
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
-    }, 4000)
-    return () => clearInterval(timer)
-  }, [heroSlides.length])
 
   // Load signed carousel image URLs from product-service
   useEffect(() => {
@@ -305,22 +304,26 @@ export default function Home({ onAddToCart }) {
               ))}
             </div>
 
-            <button
-              type="button"
-              className="hm010-nav-btn hm010-carousel-prev"
-              onClick={() => setCurrentSlide((p) => (p - 1 + heroSlides.length) % heroSlides.length)}
-              aria-label="Previous slide"
-            >
-              &#8249;
-            </button>
-            <button
-              type="button"
-              className="hm010-nav-btn hm010-carousel-next"
-              onClick={() => setCurrentSlide((p) => (p + 1) % heroSlides.length)}
-              aria-label="Next slide"
-            >
-              &#8250;
-            </button>
+            {!isFirstSlide && (
+              <button
+                type="button"
+                className="hm010-nav-btn hm010-carousel-prev"
+                onClick={() => setCurrentSlide((p) => Math.max(p - 1, 0))}
+                aria-label="Previous slide"
+              >
+                &#8249;
+              </button>
+            )}
+            {!isLastSlide && (
+              <button
+                type="button"
+                className="hm010-nav-btn hm010-carousel-next"
+                onClick={() => setCurrentSlide((p) => Math.min(p + 1, heroSlides.length - 1))}
+                aria-label="Next slide"
+              >
+                &#8250;
+              </button>
+            )}
           </div>
 
           <div className="hm010-dots" aria-label="Carousel indicators">
@@ -339,7 +342,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* CATEGORIES — clicking navigates to /category/:slug */}
-        <section className="hm010-section">
+        <section className="hm010-section hm010-section--categories">
           <h2>Category</h2>
           <div className="hm010-category-grid">
             {categories.map((category) => (
@@ -374,7 +377,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* FEATURED ITEMS */}
-        <section className="hm010-section">
+        <section className="hm010-section hm010-section--product-reel">
           <div className="hm010-section-header">
             <h2>Featured Items</h2>
             {featuredProducts.length > reelSize && (
@@ -412,7 +415,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* RECOMMENDED */}
-        <section className="hm010-section">
+        <section className="hm010-section hm010-section--product-reel">
           <div className="hm010-section-header">
             <div className="hm010-reco-headline">
               <h2>Products recommended for you</h2>
