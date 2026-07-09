@@ -1225,10 +1225,20 @@ def get_personalized_recommendations(
             product = product_map.get(candidate_id)
             if not product:
                 continue
-            reason_code = "because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent"
+            behavior_score = component_map[candidate_id].get("behavior", 0.0)
+            semantic_score = component_map[candidate_id].get("semantic", 0.0)
+            cart_score = component_map[candidate_id].get("cart", 0.0)
+            if cart_score > 0 and cart_score >= behavior_score and cart_score >= semantic_score:
+                reason_code = "because_in_your_cart"
+            elif behavior_score >= semantic_score:
+                reason_code = "because_you_clicked"
+            else:
+                reason_code = "similar_to_recent"
             seed_info = behavior_seed_by_candidate.get(candidate_id)
             seed_title = seed_title_by_id.get(seed_info[0]) if seed_info else None
-            if reason_code == "because_you_clicked":
+            if reason_code == "because_in_your_cart":
+                reason_text = "Because it's in your cart"
+            elif reason_code == "because_you_clicked":
                 reason_text = _format_reason_text(seed_title)
             else:
                 reason_text = latest_search_reason_text

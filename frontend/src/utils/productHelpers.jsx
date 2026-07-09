@@ -52,6 +52,7 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
   const reasonLabelMap = {
     because_you_clicked: 'Because you viewed similar items',
     because_you_viewed: 'Because you viewed similar items',
+    because_in_your_cart: 'Because it is in your cart',
     similar_to_recent: 'Similar to your recent activity',
   }
   const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
