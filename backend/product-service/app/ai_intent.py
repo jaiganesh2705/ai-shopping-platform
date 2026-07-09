@@ -328,5 +328,110 @@ def generate_theme_palette(description: str) -> tuple[str, dict[str, str], str, 
 
     except Exception as exc:  # noqa: BLE001
         logger.warning("AI theme generation fallback: %s", exc)
-        # Return minimal classic palette so UI doesn't break
-        return description, {}, "fallback", True
+        # Return classic palette so the frontend still gets a usable response
+        classic = _palette_to_css_vars({
+            "theme_name": description,
+            "primary": "#0058a3", "primary_light": "#00a8ff",
+            "page_bg": "#f5f5f5",
+            "header_bg_start": "#ffffff", "header_bg_end": "#ffffff",
+            "header_text": "#111111",
+            "nav_bg_start": "#0058a3", "nav_bg_end": "#004080",
+            "nav_text": "#ffffff",
+            "section_title": "#111111",
+            "price_color": "#f04400",
+            "reco_badge_bg_start": "#ffe9d9", "reco_badge_bg_end": "#ffd0a8",
+            "reco_badge_text": "#6b2a00",
+            "footer_bg": "#f0f4fa", "footer_text": "#111111",
+            "logo_from": "#496f67", "logo_to": "#31556d",
+        })
+        return description, classic, "fallback", True
+
+
+# ============================================================================
+# AI Mascot Sticker Generation
+# ============================================================================
+
+_MASCOT_FALLBACKS: dict[str, tuple[str, str, str, str]] = {
+    "panda":    ("🐼", "Po the Panda",    "There is no secret ingredient!",  "#2d5a1b"),
+    "ronaldo":  ("⚽", "CR7",              "Your dedication is your destiny!", "#d4af37"),
+    "football": ("⚽", "Football Mascot",  "GOOOAL!",                          "#1a7340"),
+    "soccer":   ("⚽", "Soccer Star",      "Kick it!",                         "#1a7340"),
+    "lion":     ("🦁", "Lion King",        "Remember who you are.",            "#c8860a"),
+    "tiger":    ("🐯", "Tiger",            "Rawr!",                            "#e65c00"),
+    "sofa":     ("🛋️", "Sofa King",        "Sit back, relax, shop!",           "#8b4513"),
+    "bed":      ("🛏️", "Sleep Master",     "Dream big, sleep bigger.",         "#4a90d9"),
+    "chair":    ("🪑", "Chair Champion",   "Take a seat!",                     "#6b4423"),
+    "ninja":    ("🥷", "Shadow Ninja",     "Swift as the wind!",               "#1a1a2e"),
+}
+
+
+def _call_vertex_gemini_mascot(query: str) -> dict[str, Any]:
+    project = os.getenv("VERTEX_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+    location = os.getenv("VERTEX_LOCATION") or os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
+    model_name = os.getenv("VERTEX_INTENT_MODEL", "gemini-1.5-flash")
+
+    if not project:
+        raise RuntimeError("Missing VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT")
+
+    import vertexai
+    from vertexai.generative_models import GenerativeModel
+
+    vertexai.init(project=project, location=location)
+    model = GenerativeModel(model_name)
+
+    prompt = f"""You are a creative SVG sticker artist. Generate a fun mascot sticker for this search: "{query}"
+
+Return ONLY a valid JSON object with these exact fields:
+{{
+  "character_name": "catchy character name max 24 chars",
+  "emoji": "single most fitting emoji",
+  "tagline": "memorable fun phrase max 70 chars",
+  "accent_color": "#hexcolor",
+  "svg_code": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>...elements...</svg>"
+}}
+
+SVG requirements:
+- viewBox MUST be '0 0 200 200' and use ONLY single quotes for all SVG attributes
+- Max 25 SVG elements, simple cute cartoon style inspired by the query
+- Bright vibrant colors, circular or rounded background shape
+- Add simple face if drawing a character (circle eyes, curved smile path)
+- No text elements, no script elements inside SVG
+- Complete valid standalone SVG only
+
+Return ONLY the JSON, no markdown, no explanation."""
+
+    response = model.generate_content(prompt)
+    response_text = getattr(response, "text", "") or ""
+    if not response_text:
+        raise RuntimeError("Empty mascot model response")
+    return _extract_json_object(response_text)
+
+
+def generate_mascot_sticker(query: str) -> tuple[str, str, str, str, str, str, bool]:
+    """
+    Generate a mascot sticker (SVG + personality) for a search query via Vertex Gemini.
+
+    Returns:
+        tuple(character_name, emoji, tagline, accent_color, svg_code, source, fallback_used)
+    """
+    try:
+        raw = _call_vertex_gemini_mascot(query)
+        character_name = str(raw.get("character_name", query)).strip()[:60]
+        emoji         = str(raw.get("emoji", "✨")).strip()[:8]
+        tagline       = str(raw.get("tagline", "")).strip()[:120]
+        accent_color  = str(raw.get("accent_color", "#0058a3")).strip()
+        svg_code      = str(raw.get("svg_code", "")).strip()
+
+        if not _is_valid_hex(accent_color):
+            accent_color = "#0058a3"
+
+        logger.info("mascot_generation source=gemini query=%s character=%s", query[:80], character_name)
+        return character_name, emoji, tagline, accent_color, svg_code, "gemini", False
+
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Mascot generation fallback: %s", exc)
+        q_lower = query.lower()
+        for kw, (emoji, name, tagline, color) in _MASCOT_FALLBACKS.items():
+            if kw in q_lower:
+                return name, emoji, tagline, color, "", "fallback", True
+        return query.title(), "✨", f"Searching for {query}...", "#0058a3", "", "fallback", True

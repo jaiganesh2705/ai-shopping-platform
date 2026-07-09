@@ -10,11 +10,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
-from app.ai_intent import extract_search_intent, generate_theme_palette
+from app.ai_intent import extract_search_intent, generate_theme_palette, generate_mascot_sticker
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
 from app.models import ProductImage
-from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, ProductListItem, ProductListResponse
+from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, GenerateMascotRequest, GenerateMascotResponse, ProductListItem, ProductListResponse
 from app.search import (
     get_available_filters,
     get_search_suggestions,
@@ -330,6 +330,32 @@ def generate_theme_endpoint(payload: GenerateThemeRequest):
     return GenerateThemeResponse(
         theme_name=theme_name or payload.description,
         palette=css_vars,
+        source=source,
+        fallback_used=fallback_used,
+    )
+
+
+@router.post("/generate-mascot", response_model=GenerateMascotResponse)
+def generate_mascot_endpoint(payload: GenerateMascotRequest):
+    """
+    Generate a fun SVG mascot sticker for any search query using Vertex AI Gemini.
+    Returns character name, emoji, tagline, accent color, and a complete SVG drawing.
+    """
+    started = time.perf_counter()
+    character_name, emoji, tagline, accent_color, svg_code, source, fallback_used = generate_mascot_sticker(payload.query)
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    logger.info(
+        "generate_mascot source=%s fallback=%s latency_ms=%.2f query=%s",
+        source, fallback_used, latency_ms, payload.query[:80],
+    )
+
+    return GenerateMascotResponse(
+        character_name=character_name,
+        emoji=emoji,
+        tagline=tagline,
+        accent_color=accent_color,
+        svg_code=svg_code,
         source=source,
         fallback_used=fallback_used,
     )

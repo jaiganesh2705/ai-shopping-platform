@@ -124,6 +124,20 @@ class GenerateThemeResponse(BaseModel):
     fallback_used: bool
 
 
+class GenerateMascotRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=200)
+
+
+class GenerateMascotResponse(BaseModel):
+    character_name: str
+    emoji: str
+    tagline: str
+    accent_color: str
+    svg_code: str
+    source: str
+    fallback_used: bool
+
+
 # ============================================================================
 # Semantic Search Analytics Schemas
 # ============================================================================

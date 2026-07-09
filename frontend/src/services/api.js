@@ -206,4 +206,7 @@ export const getSearchFilters = () =>
 export const generateAITheme = (description) =>
   productApi.post('/search/generate-theme', { description })
 
+export const generateMascot = (query) =>
+  productApi.post('/search/generate-mascot', { query })
+
 export default api
