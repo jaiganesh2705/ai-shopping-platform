@@ -6,6 +6,7 @@ import {
   getCategories,
   getCurrentUserId,
   getPersonalizedRecommendations,
+  getProductRecommendations,
   getProductDetail,
   getProducts,
   getRecentlyViewed,
@@ -228,9 +229,27 @@ export default function Home({ onAddToCart }) {
 
     setRecommendedLoading(true)
     getPersonalizedRecommendations({ userId, sessionId, limit: 24 })
-      .then((res) => {
+      .then(async (res) => {
         if (!mountedRef.current) return
-        const items = res.data?.recommendations || []
+        let items = res.data?.recommendations || []
+        let source = res.data?.source || ''
+
+        // Fallback: if personalized graph is sparse, seed recommendations from most recently viewed product.
+        if (!items.length) {
+          try {
+            const recentRes = await getRecentlyViewed({ userId, sessionId, limit: 5 })
+            const recentItems = recentRes.data?.items || []
+            const seedProductId = recentItems[0]?.product_id
+            if (seedProductId) {
+              const productRecoRes = await getProductRecommendations(seedProductId, 24)
+              items = productRecoRes.data?.recommendations || []
+              source = productRecoRes.data?.source || source
+            }
+          } catch {
+            // Keep personalized result as-is when fallback call fails.
+          }
+        }
+
         const normalized = items.map((item) => ({
           id: item.product_id,
           title: item.title,
@@ -239,10 +258,12 @@ export default function Home({ onAddToCart }) {
           brand: item.brand || null,
           primary_image_url: item.image_url || null,
           reason: item.reason || null,
+          reason_text: item.reason_text || null,
           signals: item.signals || null,
         }))
+
         setRecommendedProducts(normalized)
-        setRecommendationSource(res.data?.source || '')
+        setRecommendationSource(source)
       })
       .catch(() => {
         if (mountedRef.current) {

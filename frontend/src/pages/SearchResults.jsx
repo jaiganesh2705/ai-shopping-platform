@@ -96,18 +96,43 @@ export default function SearchResults({ onAddToCart }) {
             sortBy,
             limit: 100,
             offset: 0,
-          })
+          }).then((res) => ({ res, intent }))
         })
-        .then((res) => {
-          const items = res.data?.items || []
-          const count = res.data?.total_count || 0
+        .then(async ({ res, intent }) => {
+          let items = res.data?.items || []
+          let count = res.data?.total_count || 0
+
+          // Retry with extracted intent keywords when sentence query has zero lexical matches.
+          if (!count && intent?.keywords?.length) {
+            const fallbackQuery = intent.keywords
+              .filter((k) => typeof k === 'string' && k.trim())
+              .slice(0, 4)
+              .join(' ')
+
+            if (fallbackQuery && fallbackQuery.toLowerCase() !== searchQuery.trim().toLowerCase()) {
+              const fallbackRes = await searchProducts({
+                q: fallbackQuery,
+                categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
+                brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
+                minPrice: priceRange[0],
+                maxPrice: priceRange[1],
+                inStock,
+                sortBy,
+                limit: 100,
+                offset: 0,
+              })
+              items = fallbackRes.data?.items || []
+              count = fallbackRes.data?.total_count || 0
+            }
+          }
+
           setResults(items)
           setTotalCount(count)
           setAiAssistedSearch(true)
           // Log search with intent + user identity
           logSearchQuery({
             query_text: searchQuery.trim(),
-            intent: intentData?.intent || null,
+            intent: intent?.intent || null,
             user_id: getCurrentUserId(),
             session_id: getSessionId(),
             result_count: count,
