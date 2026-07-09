@@ -12,6 +12,7 @@ import MyPage from './pages/MyPage'
 import AccountAccess from './pages/AccountAccess'
 import EngagementPopups from './components/EngagementPopups'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
+import { ThemeProvider } from './utils/ThemeContext'
 
 const mapCartItems = (items = []) => items.map((item) => ({
   id: item.cart_item_id,
@@ -118,6 +119,7 @@ export default function App() {
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
+    <ThemeProvider>
     <BrowserRouter>
       <Routes>
         {/* Layout wraps all shopping pages — header and footer stay constant */}
@@ -166,5 +168,6 @@ export default function App() {
         cartItems={cartItems}
       />
     </BrowserRouter>
+    </ThemeProvider>
   )
 }

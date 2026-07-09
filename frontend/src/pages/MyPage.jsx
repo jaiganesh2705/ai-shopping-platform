@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { THEMES, useTheme } from '../utils/ThemeContext'
 
 const accountItems = [
   {
@@ -85,6 +86,7 @@ function AccountIcon({ type }) {
 
 export default function MyPage({ userEmail }) {
   const navigate = useNavigate()
+  const { themeId, setThemeId } = useTheme()
 
   return (
     <main style={{ backgroundColor: '#fff', minHeight: 'calc(100vh - 150px)', padding: '28px 20px 56px' }}>
@@ -93,6 +95,63 @@ export default function MyPage({ userEmail }) {
         {userEmail && (
           <p style={{ margin: '0 0 18px', color: '#565959', fontSize: '14px' }}>{userEmail}</p>
         )}
+
+        {/* THEME PICKER */}
+        <div style={{
+          marginBottom: '28px',
+          padding: '20px 22px',
+          borderRadius: '12px',
+          border: '1px solid #d5d9d9',
+          background: 'linear-gradient(135deg, #f8fbff 0%, #eef5ff 100%)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+            <span style={{ fontSize: '22px' }}>🎨</span>
+            <span style={{ fontSize: '17px', fontWeight: 600, color: '#111' }}>Appearance</span>
+            <span style={{
+              marginLeft: 'auto',
+              fontSize: '12px',
+              fontWeight: 700,
+              padding: '3px 10px',
+              borderRadius: '999px',
+              background: 'linear-gradient(120deg,#e8f0fb,#d5e5ff)',
+              color: '#0058a3',
+              border: '1px solid rgba(0,88,163,0.2)',
+            }}>AI Themes</span>
+          </div>
+          <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#565959', lineHeight: 1.4 }}>
+            Choose a theme to personalize your shopping experience.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            {THEMES.map((theme) => (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={() => setThemeId(theme.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '999px',
+                  border: themeId === theme.id ? '2px solid #0058a3' : '1.5px solid #d5d9d9',
+                  background: themeId === theme.id ? 'linear-gradient(120deg,#e8f0fb,#cfe0ff)' : '#fff',
+                  fontWeight: themeId === theme.id ? 700 : 400,
+                  fontSize: '13px',
+                  color: '#111',
+                  cursor: 'pointer',
+                  boxShadow: themeId === theme.id ? '0 4px 12px rgba(0,88,163,0.18)' : '0 1px 4px rgba(0,0,0,0.06)',
+                  transition: 'all 150ms ease',
+                }}
+              >
+                <span style={{ fontSize: '18px', lineHeight: 1 }}>{theme.emoji}</span>
+                {theme.label}
+                {themeId === theme.id && (
+                  <span style={{ marginLeft: '4px', color: '#0058a3' }}>✓</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div style={{
           display: 'grid',
