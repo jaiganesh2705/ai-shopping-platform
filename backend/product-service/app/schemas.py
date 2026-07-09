@@ -113,6 +113,18 @@ class AiIntentResponse(BaseModel):
     latency_ms: float
 
 
+class GenerateThemeRequest(BaseModel):
+    description: str = Field(..., min_length=2, max_length=200)
+
+
+class GenerateThemeResponse(BaseModel):
+    theme_name: str
+    vars: dict[str, str]
+    source: str
+    fallback_used: bool
+    latency_ms: float
+
+
 # ============================================================================
 # Semantic Search Analytics Schemas
 # ============================================================================

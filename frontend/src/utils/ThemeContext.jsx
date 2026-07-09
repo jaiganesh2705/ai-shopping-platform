@@ -250,11 +250,30 @@ export const THEMES = [
 ]
 
 const STORAGE_KEY = 'hm010_theme'
-const ThemeContext = createContext({ themeId: 'classic', setThemeId: () => {} })
+const AI_VARS_KEY = 'hm010_ai_vars'
+const AI_NAME_KEY = 'hm010_ai_name'
+const ThemeContext = createContext({ themeId: 'classic', setThemeId: () => {}, setCustomTheme: () => {}, aiThemeName: '' })
 
 function applyTheme(themeId) {
-  const theme = THEMES.find((t) => t.id === themeId) || THEMES[0]
   const root = document.documentElement
+
+  if (themeId === 'ai_custom') {
+    try {
+      const stored = localStorage.getItem(AI_VARS_KEY)
+      if (stored) {
+        const vars = JSON.parse(stored)
+        for (const [key, value] of Object.entries(vars)) {
+          root.style.setProperty(key, value)
+        }
+        root.setAttribute('data-theme', 'ai_custom')
+        return
+      }
+    } catch {}
+    applyTheme('classic')
+    return
+  }
+
+  const theme = THEMES.find((t) => t.id === themeId) || THEMES[0]
   for (const [key, value] of Object.entries(theme.vars)) {
     root.style.setProperty(key, value)
   }
@@ -264,6 +283,9 @@ function applyTheme(themeId) {
 export function ThemeProvider({ children }) {
   const [themeId, setThemeIdState] = useState(() => {
     return localStorage.getItem(STORAGE_KEY) || 'classic'
+  })
+  const [aiThemeName, setAiThemeNameState] = useState(() => {
+    return localStorage.getItem(AI_NAME_KEY) || ''
   })
 
   useEffect(() => {
@@ -275,8 +297,23 @@ export function ThemeProvider({ children }) {
     setThemeIdState(id)
   }, [])
 
+  const setCustomTheme = useCallback((vars, name) => {
+    try {
+      localStorage.setItem(AI_VARS_KEY, JSON.stringify(vars))
+      localStorage.setItem(AI_NAME_KEY, name || '')
+      localStorage.setItem(STORAGE_KEY, 'ai_custom')
+      setAiThemeNameState(name || '')
+      setThemeIdState('ai_custom')
+      const root = document.documentElement
+      for (const [key, value] of Object.entries(vars)) {
+        root.style.setProperty(key, value)
+      }
+      root.setAttribute('data-theme', 'ai_custom')
+    } catch {}
+  }, [])
+
   return (
-    <ThemeContext.Provider value={{ themeId, setThemeId }}>
+    <ThemeContext.Provider value={{ themeId, setThemeId, setCustomTheme, aiThemeName }}>
       {children}
     </ThemeContext.Provider>
   )

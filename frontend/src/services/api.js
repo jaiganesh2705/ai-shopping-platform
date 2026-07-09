@@ -203,4 +203,7 @@ export const getSearchSynonyms = (term = '') =>
 export const getSearchFilters = () =>
   productApi.get('/search/filters')
 
+export const generateAITheme = (description) =>
+  productApi.post('/search/generate-theme', { description })
+
 export default api

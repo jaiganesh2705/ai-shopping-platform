@@ -10,11 +10,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
-from app.ai_intent import extract_search_intent
+from app.ai_intent import extract_search_intent, generate_theme_palette
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
 from app.models import ProductImage
-from app.schemas import AiIntentRequest, AiIntentResponse, ProductListItem, ProductListResponse
+from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, ProductListItem, ProductListResponse
 from app.search import (
     get_available_filters,
     get_search_suggestions,
@@ -302,4 +302,34 @@ def extract_search_intent_endpoint(payload: AiIntentRequest):
         source=source,
         fallback_used=fallback_used,
         latency_ms=round(latency_ms, 2),
+    )
+
+
+@router.post("/generate-theme", response_model=GenerateThemeResponse)
+def generate_theme_endpoint(payload: GenerateThemeRequest):
+    """
+    Generate a full UI color palette from any theme description using Vertex AI Gemini.
+
+    The returned `vars` dict maps directly to CSS custom property names used by the
+    frontend theme system and can be applied instantly without a page reload.
+
+    Example input: {"description": "FIFA World Cup"}
+    """
+    started = time.perf_counter()
+    theme_name, css_vars, source, fallback_used = generate_theme_palette(payload.description)
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    logger.info(
+        "generate_theme source=%s fallback=%s latency_ms=%.2f description=%s",
+        source,
+        fallback_used,
+        latency_ms,
+        payload.description[:80],
+    )
+
+    return GenerateThemeResponse(
+        theme_name=theme_name or payload.description,
+        vars=css_vars,
+        source=source,
+        fallback_used=fallback_used,
     )

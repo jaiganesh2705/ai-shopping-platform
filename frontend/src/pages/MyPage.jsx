@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { THEMES, useTheme } from '../utils/ThemeContext'
+import { generateAITheme } from '../services/api'
 
 const accountItems = [
   {
@@ -86,7 +88,29 @@ function AccountIcon({ type }) {
 
 export default function MyPage({ userEmail }) {
   const navigate = useNavigate()
-  const { themeId, setThemeId } = useTheme()
+  const { themeId, setThemeId, setCustomTheme, aiThemeName } = useTheme()
+  const [aiInput, setAiInput] = useState('')
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiStatus, setAiStatus] = useState({ type: '', msg: '' })
+
+  const handleGenerateTheme = async () => {
+    const desc = aiInput.trim()
+    if (!desc || aiLoading) return
+    setAiLoading(true)
+    setAiStatus({ type: '', msg: '' })
+    try {
+      const res = await generateAITheme(desc)
+      const { vars, theme_name, source } = res.data
+      if (!vars || Object.keys(vars).length === 0) throw new Error('Empty palette')
+      setCustomTheme(vars, theme_name)
+      const label = source === 'gemini' ? '✨ Gemini AI' : '🔄 Smart defaults'
+      setAiStatus({ type: 'ok', msg: `"${theme_name}" applied via ${label}` })
+    } catch {
+      setAiStatus({ type: 'err', msg: 'Could not generate theme. Please try again.' })
+    } finally {
+      setAiLoading(false)
+    }
+  }
 
   return (
     <main style={{ backgroundColor: '#fff', minHeight: 'calc(100vh - 150px)', padding: '28px 20px 56px' }}>
@@ -150,6 +174,73 @@ export default function MyPage({ userEmail }) {
                 )}
               </button>
             ))}
+            {themeId === 'ai_custom' && aiThemeName && (
+              <button
+                key="ai_custom"
+                type="button"
+                disabled
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '7px',
+                  padding: '9px 16px', borderRadius: '999px',
+                  border: '2px solid #7c3aed',
+                  background: 'linear-gradient(120deg,#f3e8ff,#ede0ff)',
+                  fontWeight: 700, fontSize: '13px', color: '#4c1d95',
+                  boxShadow: '0 4px 12px rgba(124,58,237,0.2)',
+                }}
+              >
+                <span style={{ fontSize: '18px', lineHeight: 1 }}>✨</span>
+                {aiThemeName}
+                <span style={{ marginLeft: '4px', color: '#7c3aed' }}>✓</span>
+              </button>
+            )}
+          </div>
+
+          {/* AI GENERATOR */}
+          <div style={{ marginTop: '16px', borderTop: '1px solid rgba(0,88,163,0.1)', paddingTop: '16px' }}>
+            <p style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 600, color: '#334' }}>
+              ✨ Generate a custom theme with Gemini AI
+            </p>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleGenerateTheme() }}
+                placeholder='Try "FIFA World Cup", "Diwali", "Sakura Season"...'
+                style={{
+                  flex: 1, minWidth: '180px',
+                  padding: '9px 14px', borderRadius: '999px',
+                  border: '1.5px solid rgba(0,88,163,0.22)',
+                  fontSize: '13px', outline: 'none', background: '#f8fbff',
+                }}
+              />
+              <button
+                type="button"
+                onClick={handleGenerateTheme}
+                disabled={aiLoading || !aiInput.trim()}
+                style={{
+                  padding: '9px 20px', borderRadius: '999px', border: 'none',
+                  background: aiLoading ? '#999' : 'linear-gradient(120deg,#7c3aed,#0058a3)',
+                  color: '#fff', fontWeight: 700, fontSize: '13px',
+                  cursor: aiLoading ? 'wait' : 'pointer', whiteSpace: 'nowrap',
+                  boxShadow: '0 4px 14px rgba(124,58,237,0.3)',
+                  transition: 'opacity 150ms ease',
+                  opacity: (!aiInput.trim() && !aiLoading) ? 0.6 : 1,
+                }}
+              >
+                {aiLoading ? '⏳ Generating...' : '✨ Generate with Gemini'}
+              </button>
+            </div>
+            {aiStatus.msg && (
+              <p style={{
+                margin: '8px 0 0',
+                fontSize: '12px',
+                fontWeight: 600,
+                color: aiStatus.type === 'ok' ? '#1a7340' : '#b71c1c',
+              }}>
+                {aiStatus.msg}
+              </p>
+            )}
           </div>
         </div>
 
