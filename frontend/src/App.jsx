@@ -10,6 +10,7 @@ import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
 import MyPage from './pages/MyPage'
 import AccountAccess from './pages/AccountAccess'
+import EngagementPopups from './components/EngagementPopups'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
 
 const mapCartItems = (items = []) => items.map((item) => ({
@@ -158,6 +159,12 @@ export default function App() {
           {cartMessage}
         </div>
       )}
+
+      <EngagementPopups
+        isLoggedIn={isLoggedIn}
+        userEmail={userEmail}
+        cartItems={cartItems}
+      />
     </BrowserRouter>
   )
 }
