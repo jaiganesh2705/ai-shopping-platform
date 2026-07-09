@@ -11,6 +11,7 @@ import {
   getProducts,
   getRecentlyViewed,
   getSessionId,
+  searchProducts,
 } from '../services/api'
 import {
   fallbackCategories,
@@ -154,12 +155,30 @@ export default function Home({ onAddToCart }) {
   useEffect(() => {
     let isMounted = true
     setHomeProductsLoading(true)
-    
-    // Always load all products for home page (no search)
-    getProducts({ limit: 50, offset: 0 })
-      .then((res) => { if (isMounted) setAllProducts(res.data?.items || []) })
-      .catch(() => { if (isMounted) setAllProducts([]) })
-      .finally(() => { if (isMounted) setHomeProductsLoading(false) })
+
+    const loadHomeProducts = async () => {
+      try {
+        // Keep the primary call lightweight to reduce gateway timeout risk.
+        const res = await getProducts({ limit: 24, offset: 0 })
+        const items = res.data?.items || []
+        if (isMounted) setAllProducts(items)
+        if (items.length) return
+      } catch {
+        // Fall through to search-based fallback.
+      }
+
+      try {
+        // Fallback to search listing when /products intermittently times out.
+        const fallbackRes = await searchProducts({ limit: 24, offset: 0, sortBy: 'relevance' })
+        if (isMounted) setAllProducts(fallbackRes.data?.items || [])
+      } catch {
+        if (isMounted) setAllProducts([])
+      } finally {
+        if (isMounted) setHomeProductsLoading(false)
+      }
+    }
+
+    loadHomeProducts()
     
     return () => { isMounted = false }
   }, [])
@@ -266,10 +285,43 @@ export default function Home({ onAddToCart }) {
         setRecommendationSource(source)
       })
       .catch(() => {
-        if (mountedRef.current) {
-          setRecommendedProducts([])
-          setRecommendationSource('')
-        }
+        if (!mountedRef.current) return
+        // Timeout fallback: derive recommendations from recently viewed seeds.
+        const userId = getCurrentUserId()
+        const sessionId = getSessionId()
+        getRecentlyViewed({ userId, sessionId, limit: 5 })
+          .then(async (recentRes) => {
+            if (!mountedRef.current) return
+            const seedProductId = (recentRes.data?.items || [])[0]?.product_id
+            if (!seedProductId) {
+              setRecommendedProducts([])
+              setRecommendationSource('')
+              return
+            }
+
+            const productRecoRes = await getProductRecommendations(seedProductId, 24)
+            const items = productRecoRes.data?.recommendations || []
+            const normalized = items.map((item) => ({
+              id: item.product_id,
+              title: item.title,
+              price: item.price,
+              currency: item.currency,
+              brand: item.brand || null,
+              primary_image_url: item.image_url || null,
+              reason: item.reason || null,
+              reason_text: item.reason_text || null,
+              signals: item.signals || null,
+            }))
+
+            setRecommendedProducts(normalized)
+            setRecommendationSource(productRecoRes.data?.source || '')
+          })
+          .catch(() => {
+            if (mountedRef.current) {
+              setRecommendedProducts([])
+              setRecommendationSource('')
+            }
+          })
       })
       .finally(() => {
         if (mountedRef.current) setRecommendedLoading(false)

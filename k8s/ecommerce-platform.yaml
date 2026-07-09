@@ -191,7 +191,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: product-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:cart_recomendation
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:cart_recomendation-2
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8080"]
           ports:
@@ -553,7 +553,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:cart_recomendation
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:cart_recomendation-2
           ports:
             - containerPort: 3000
               name: http
