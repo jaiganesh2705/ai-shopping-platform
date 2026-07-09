@@ -122,7 +122,6 @@ class GenerateThemeResponse(BaseModel):
     palette: dict[str, str]
     source: str
     fallback_used: bool
-    latency_ms: float
 
 
 # ============================================================================
