@@ -67,11 +67,7 @@
 .hm010-mascot-avatar {
   width: 100%;
   min-height: 158px;
-  background: linear-gradient(
-    175deg,
-    oklch(from var(--mascot-accent, #0058a3) l c h / 0.12) 0%,
-    #ffffff 100%
-  );
+  background: linear-gradient(175deg, rgba(255,255,255,0.85) 0%, #ffffff 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -102,8 +98,7 @@
 .hm010-mascot-body {
   padding: 8px 14px 14px;
   text-align: center;
-  border-top: 2px solid;
-  border-color: color-mix(in srgb, var(--mascot-accent, #0058a3) 18%, white);
+  border-top: 2px solid rgba(128, 128, 128, 0.18);
 }
 
 .hm010-mascot-name {

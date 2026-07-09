@@ -141,6 +141,11 @@ export default function SearchResults({ onAddToCart }) {
             session_id: getSessionId(),
             result_count: count,
           }).catch(() => {})
+          // Fire-and-forget mascot generation (intent path)
+          setMascotData(null)
+          generateMascot(searchQuery.trim())
+            .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
+            .catch(() => {})
         })
         .catch(() => {
           setResults([])
@@ -179,7 +184,7 @@ export default function SearchResults({ onAddToCart }) {
           if (searchQuery.trim().length >= 3) {
             setMascotData(null)
             generateMascot(searchQuery.trim())
-              .then((res) => { setMascotData(res.data || null) })
+              .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
               .catch(() => {})
           }
         })
