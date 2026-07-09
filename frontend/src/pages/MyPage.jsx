@@ -100,9 +100,9 @@ export default function MyPage({ userEmail }) {
     setAiStatus({ type: '', msg: '' })
     try {
       const res = await generateAITheme(desc)
-      const { vars, theme_name, source } = res.data
-      if (!vars || Object.keys(vars).length === 0) throw new Error('Empty palette')
-      setCustomTheme(vars, theme_name)
+      const { palette, theme_name, source } = res.data
+      if (!palette || Object.keys(palette).length === 0) throw new Error('Empty palette')
+      setCustomTheme(palette, theme_name)
       const label = source === 'gemini' ? '✨ Gemini AI' : '🔄 Smart defaults'
       setAiStatus({ type: 'ok', msg: `"${theme_name}" applied via ${label}` })
     } catch {

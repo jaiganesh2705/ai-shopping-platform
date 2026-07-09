@@ -119,7 +119,7 @@ class GenerateThemeRequest(BaseModel):
 
 class GenerateThemeResponse(BaseModel):
     theme_name: str
-    vars: dict[str, str]
+    palette: dict[str, str]
     source: str
     fallback_used: bool
     latency_ms: float

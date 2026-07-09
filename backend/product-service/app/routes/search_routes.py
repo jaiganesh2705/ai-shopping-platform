@@ -329,7 +329,7 @@ def generate_theme_endpoint(payload: GenerateThemeRequest):
 
     return GenerateThemeResponse(
         theme_name=theme_name or payload.description,
-        vars=css_vars,
+        palette=css_vars,
         source=source,
         fallback_used=fallback_used,
     )
