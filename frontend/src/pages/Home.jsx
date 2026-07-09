@@ -447,20 +447,22 @@ export default function Home({ onAddToCart }) {
             {featuredProducts.length > reelSize && (
               <div className="hm010-reel-controls">
                 <button
+                  className="hm010-reel-arrow-btn"
                   type="button"
                   aria-label="Previous featured products"
                   disabled={featuredOffset === 0}
                   onClick={() => setFeaturedOffset((p) => Math.max(0, p - reelSize))}
                 >
-                  &lt;
+                  <span aria-hidden="true">&#x2039;</span>
                 </button>
                 <button
+                  className="hm010-reel-arrow-btn"
                   type="button"
                   aria-label="Next featured products"
                   disabled={featuredOffset + reelSize >= featuredProducts.length}
                   onClick={() => setFeaturedOffset((p) => p + reelSize)}
                 >
-                  &gt;
+                  <span aria-hidden="true">&#x203A;</span>
                 </button>
               </div>
             )}
@@ -488,20 +490,22 @@ export default function Home({ onAddToCart }) {
             {recommendedPool.length > reelSize && (
               <div className="hm010-reel-controls">
                 <button
+                  className="hm010-reel-arrow-btn"
                   type="button"
                   aria-label="Previous recommendations"
                   disabled={recommendedOffset === 0}
                   onClick={() => setRecommendedOffset((p) => Math.max(0, p - reelSize))}
                 >
-                  &lt;
+                  <span aria-hidden="true">&#x2039;</span>
                 </button>
                 <button
+                  className="hm010-reel-arrow-btn"
                   type="button"
                   aria-label="Next recommendations"
                   disabled={recommendedOffset + reelSize >= recommendedPool.length}
                   onClick={() => setRecommendedOffset((p) => p + reelSize)}
                 >
-                  &gt;
+                  <span aria-hidden="true">&#x203A;</span>
                 </button>
               </div>
             )}
@@ -525,20 +529,22 @@ export default function Home({ onAddToCart }) {
             {recentlyViewedPool.length > reelSize && (
               <div className="hm010-reel-controls">
                 <button
+                  className="hm010-reel-arrow-btn"
                   type="button"
                   aria-label="Previous recently viewed products"
                   disabled={recentlyViewedOffset === 0}
                   onClick={() => setRecentlyViewedOffset((p) => Math.max(0, p - reelSize))}
                 >
-                  &lt;
+                  <span aria-hidden="true">&#x2039;</span>
                 </button>
                 <button
+                  className="hm010-reel-arrow-btn"
                   type="button"
                   aria-label="Next recently viewed products"
                   disabled={recentlyViewedOffset + reelSize >= recentlyViewedPool.length}
                   onClick={() => setRecentlyViewedOffset((p) => p + reelSize)}
                 >
-                  &gt;
+                  <span aria-hidden="true">&#x203A;</span>
                 </button>
               </div>
             )}

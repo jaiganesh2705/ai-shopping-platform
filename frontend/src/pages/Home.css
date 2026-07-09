@@ -255,13 +255,16 @@
 /* ===== PEEK CAROUSEL ===== */
 
 .hm010-section--hero {
-  width: 100%;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
 }
 
 .hm010-carousel-outer {
   position: relative;
   overflow: hidden;
   width: 100%;
+  border-radius: 0;
 }
 
 .hm010-carousel-track {
@@ -483,17 +486,53 @@
 .hm010-reel-controls {
   display: flex;
   gap: 8px;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(236, 244, 252, 0.9));
+  border: 1px solid rgba(0, 88, 163, 0.16);
+  box-shadow: 0 8px 18px rgba(0, 30, 70, 0.1);
 }
 
 .hm010-reel-controls button {
-  border: none;
-  background: transparent;
-  font-size: 28px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(0, 88, 163, 0.18);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff, #ebf4ff 75%);
+  color: #0f3e68;
+  font-size: 34px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  box-shadow: 0 5px 12px rgba(0, 88, 163, 0.14);
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.hm010-reel-controls button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(0, 88, 163, 0.5);
+  color: #0058a3;
+  box-shadow: 0 10px 20px rgba(0, 88, 163, 0.2);
+}
+
+.hm010-reel-controls button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 4px 10px rgba(0, 88, 163, 0.18);
+}
+
+.hm010-reel-controls button span {
+  transform: translateY(-1px);
 }
 
 .hm010-reel-controls button:disabled {
-  opacity: 0.35;
+  opacity: 0.45;
+  color: #8b8b8b;
+  background: linear-gradient(145deg, #f5f5f5, #ededed);
+  box-shadow: none;
+  border-color: rgba(120, 120, 120, 0.25);
   cursor: not-allowed;
 }
 
@@ -1153,6 +1192,12 @@
   .hm010-section-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .hm010-reel-controls button {
+    width: 36px;
+    height: 36px;
+    font-size: 30px;
   }
 
   .hm010-recommended-row,
