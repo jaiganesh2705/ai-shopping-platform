@@ -4,6 +4,7 @@ Logs user searches, tracks intent detection, and provides search insights
 """
 
 import logging
+import math
 import os
 import re
 from typing import Optional, Any
@@ -16,6 +17,7 @@ from app.database import get_db
 from app.events import publish_analytics_event
 from app.gcs_image_urls import resolve_image_url
 from app.models import (
+    CartSignal,
     Product,
     ProductImage,
     ProductCooccurrence,
@@ -25,10 +27,13 @@ from app.models import (
     UserSearchHistory,
 )
 from app.schemas import (
+    CartSignalLogRequest,
     LogClickRequest,
     LogSearchRequest,
     RecommendationItem,
     RecommendationResponse,
+    RecentlyViewedItem,
+    RecentlyViewedResponse,
     SearchHistoryResponse,
     SearchQueryAnalytics,
     TrendingSearchesResponse,
@@ -222,15 +227,111 @@ def _tokenize_text(value: str) -> set[str]:
     return {token for token in tokens if token not in stop_words}
 
 
-def _build_semantic_candidates_for_seed_products(
+def _product_semantic_text(product: Product) -> str:
+    parts = [product.title or "", product.brand or "", product.short_description or ""]
+    if product.category and product.category.name:
+        parts.append(product.category.name)
+    return " ".join(part.strip() for part in parts if part and part.strip())
+
+
+def _cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
+    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
+        return 0.0
+    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+    norm_a = math.sqrt(sum(a * a for a in vec_a))
+    norm_b = math.sqrt(sum(b * b for b in vec_b))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+def _mean_vector(vectors: list[list[float]]) -> list[float]:
+    if not vectors:
+        return []
+    dimensions = len(vectors[0])
+    sums = [0.0] * dimensions
+    for vector in vectors:
+        if len(vector) != dimensions:
+            continue
+        for index, value in enumerate(vector):
+            sums[index] += value
+    count = max(len(vectors), 1)
+    return [value / count for value in sums]
+
+
+def _get_vertex_embeddings(texts: list[str]) -> list[list[float]]:
+    project = os.getenv("VERTEX_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+    location = os.getenv("VERTEX_LOCATION") or os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
+    model_name = os.getenv("VERTEX_EMBEDDING_MODEL", "text-embedding-005")
+    if not project:
+        raise RuntimeError("Missing VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT")
+
+    import vertexai
+    from vertexai.language_models import TextEmbeddingModel
+
+    vertexai.init(project=project, location=location)
+    model = TextEmbeddingModel.from_pretrained(model_name)
+
+    vectors: list[list[float]] = []
+    batch_size = 20
+    for index in range(0, len(texts), batch_size):
+        batch = texts[index : index + batch_size]
+        embeddings = model.get_embeddings(batch)
+        vectors.extend([entry.values for entry in embeddings])
+    return vectors
+
+
+def _build_embedding_candidates_for_seed_products(
     db: Session,
     seed_product_ids: set[int],
     limit: int,
 ) -> dict[int, float]:
-    """
-    Lightweight semantic candidate builder (token overlap) used as hybrid scaffold
-    until embedding-based retrieval is introduced.
-    """
+    if not seed_product_ids:
+        return {}
+
+    seeds = db.query(Product).filter(Product.id.in_(list(seed_product_ids))).all()
+    if not seeds:
+        return {}
+
+    candidates = (
+        db.query(Product)
+        .filter(Product.is_active.is_(True), Product.id.notin_(list(seed_product_ids)))
+        .order_by(Product.updated_at.desc())
+        .limit(max(limit * 20, 200))
+        .all()
+    )
+    if not candidates:
+        return {}
+
+    seed_texts = [_product_semantic_text(product) for product in seeds]
+    candidate_texts = [_product_semantic_text(product) for product in candidates]
+    all_texts = seed_texts + candidate_texts
+    vectors = _get_vertex_embeddings(all_texts)
+    if len(vectors) != len(all_texts):
+        return {}
+
+    seed_vectors = vectors[: len(seed_texts)]
+    candidate_vectors = vectors[len(seed_texts) :]
+    seed_centroid = _mean_vector(seed_vectors)
+    if not seed_centroid:
+        return {}
+
+    scores: dict[int, float] = {}
+    for product, candidate_vector in zip(candidates, candidate_vectors):
+        similarity = _cosine_similarity(seed_centroid, candidate_vector)
+        if similarity > 0:
+            scores[product.id] = similarity
+
+    ordered = sorted(scores, key=lambda pid: scores[pid], reverse=True)[: max(limit * 3, 30)]
+    return {pid: scores[pid] for pid in ordered}
+
+
+def _build_token_overlap_candidates_for_seed_products(
+    db: Session,
+    seed_product_ids: set[int],
+    limit: int,
+) -> dict[int, float]:
+    """Fallback semantic similarity using token overlap."""
     if not seed_product_ids:
         return {}
 
@@ -269,6 +370,59 @@ def _build_semantic_candidates_for_seed_products(
 
     ordered = sorted(scores, key=lambda pid: scores[pid], reverse=True)[: max(limit * 3, 30)]
     return {pid: scores[pid] for pid in ordered}
+
+
+def _build_semantic_candidates_for_seed_products(
+    db: Session,
+    seed_product_ids: set[int],
+    limit: int,
+) -> dict[int, float]:
+    try:
+        return _build_embedding_candidates_for_seed_products(db=db, seed_product_ids=seed_product_ids, limit=limit)
+    except Exception as exc:
+        logger.warning("Embedding similarity fallback activated: %s", str(exc))
+        return _build_token_overlap_candidates_for_seed_products(db=db, seed_product_ids=seed_product_ids, limit=limit)
+
+
+def _build_cart_signal_scores(
+    db: Session,
+    seed_product_ids: set[int],
+    user_id: Optional[int],
+    session_id: Optional[str],
+    limit: int,
+) -> dict[int, float]:
+    if user_id is None and not session_id:
+        return {}
+
+    query = db.query(CartSignal)
+    if user_id is not None:
+        query = query.filter(CartSignal.user_id == user_id)
+    else:
+        query = query.filter(CartSignal.user_id.is_(None), CartSignal.session_id == session_id)
+
+    rows = query.order_by(CartSignal.occurred_at.desc()).limit(200).all()
+    if not rows:
+        return {}
+
+    signal_weights = {
+        "add": 1.5,
+        "update_qty": 1.0,
+        "remove": -0.8,
+        "clear": -1.2,
+    }
+
+    scores: dict[int, float] = {}
+    for row in rows:
+        if row.product_id in seed_product_ids:
+            continue
+        weight = signal_weights.get(row.event_type, 0.5)
+        strength = float(row.signal_strength or 1)
+        quantity = max(int(row.quantity or 1), 1)
+        scores[row.product_id] = scores.get(row.product_id, 0.0) + (weight * strength * quantity)
+
+    positive_scores = {pid: score for pid, score in scores.items() if score > 0}
+    ordered = sorted(positive_scores, key=lambda pid: positive_scores[pid], reverse=True)[: max(limit * 3, 30)]
+    return {pid: positive_scores[pid] for pid in ordered}
 
 
 def _merge_candidate_scores(
@@ -689,6 +843,64 @@ def log_click_event(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/cart-signal-log")
+def log_cart_signal_event(
+    request: CartSignalLogRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Log cart interactions for recommendation personalization."""
+    if request.user_id is None and not request.session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        product = db.query(Product.id).filter(Product.id == request.product_id, Product.is_active.is_(True)).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="Product not found")
+
+        strength_by_event = {
+            "add": 1.2,
+            "update_qty": 1.0,
+            "remove": 0.6,
+            "clear": 0.4,
+        }
+
+        row = CartSignal(
+            user_id=request.user_id,
+            session_id=request.session_id,
+            product_id=request.product_id,
+            event_type=request.event_type,
+            quantity=request.quantity,
+            cart_subtotal=request.cart_subtotal,
+            signal_strength=strength_by_event.get(request.event_type, 1.0),
+            occurred_at=func.now(),
+        )
+        db.add(row)
+        db.commit()
+
+        publish_analytics_event(
+            event_type="cart.signal.logged",
+            payload={
+                "product_id": request.product_id,
+                "event_type": request.event_type,
+                "quantity": request.quantity,
+                "user_id": request.user_id,
+                "session_id": request.session_id,
+                "cart_subtotal": request.cart_subtotal,
+            },
+        )
+        return {
+            "status": "logged",
+            "product_id": request.product_id,
+            "event_type": request.event_type,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error logging cart signal event: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/user-recent-searches")
 def get_user_recent_searches(
     user_id: Optional[int] = None,
@@ -742,6 +954,73 @@ def get_user_recent_clicks(
         }
     except Exception as e:
         logger.error(f"Error fetching user recent clicks: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/recently-viewed", response_model=RecentlyViewedResponse)
+def get_recently_viewed_products(
+    user_id: Optional[int] = None,
+    session_id: Optional[str] = None,
+    limit: int = 10,
+    db: Session = Depends(get_db),
+) -> RecentlyViewedResponse:
+    """Return recently viewed products for Home page strip."""
+    if user_id is None and not session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        recent_query = db.query(UserRecentClick)
+        if user_id is not None:
+            recent_query = recent_query.filter(UserRecentClick.user_id == user_id)
+        else:
+            recent_query = recent_query.filter(UserRecentClick.user_id.is_(None), UserRecentClick.session_id == session_id)
+
+        recent_rows = recent_query.order_by(UserRecentClick.last_clicked_at.desc()).limit(max(limit * 4, 30)).all()
+        if not recent_rows:
+            return RecentlyViewedResponse(items=[], total_count=0, source="user-recent-clicks")
+
+        deduped_rows: list[UserRecentClick] = []
+        seen_product_ids: set[int] = set()
+        for row in recent_rows:
+            if row.product_id in seen_product_ids:
+                continue
+            seen_product_ids.add(row.product_id)
+            deduped_rows.append(row)
+            if len(deduped_rows) >= limit:
+                break
+
+        product_ids = [row.product_id for row in deduped_rows]
+        products = db.query(Product).filter(Product.id.in_(product_ids), Product.is_active.is_(True)).all()
+        product_map = {product.id: product for product in products}
+        image_map = _get_primary_images_by_product(db, product_ids)
+
+        items: list[RecentlyViewedItem] = []
+        for row in deduped_rows:
+            product = product_map.get(row.product_id)
+            if not product:
+                continue
+            items.append(
+                RecentlyViewedItem(
+                    product_id=product.id,
+                    title=product.title,
+                    price=float(product.price),
+                    currency=product.currency,
+                    brand=product.brand,
+                    image_url=image_map.get(product.id),
+                    click_count=row.click_count,
+                    last_viewed_at=row.last_clicked_at,
+                )
+            )
+
+        return RecentlyViewedResponse(
+            items=items,
+            total_count=len(items),
+            source="user-recent-clicks",
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching recently viewed products: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -882,10 +1161,34 @@ def get_personalized_recommendations(
             seed_product_ids=seed_product_ids,
             limit=limit,
         )
+        cart_signal_scores = _build_cart_signal_scores(
+            db=db,
+            seed_product_ids=seed_product_ids,
+            user_id=user_id,
+            session_id=session_id,
+            limit=limit,
+        )
+
         candidate_scores, component_scores = _merge_candidate_scores(
             cooccurrence_scores=cooccurrence_scores,
             semantic_scores=semantic_scores,
         )
+
+        cart_weight = _parse_weight("RECOMMENDER_CART_WEIGHT", 0.2)
+        for candidate_id, cart_score in cart_signal_scores.items():
+            existing_total = candidate_scores.get(candidate_id, 0.0)
+            merged_total = existing_total + (cart_weight * cart_score)
+            if merged_total <= 0:
+                continue
+            candidate_scores[candidate_id] = merged_total
+            if candidate_id not in component_scores:
+                component_scores[candidate_id] = {
+                    "behavior": 0.0,
+                    "semantic": 0.0,
+                    "combined": 0.0,
+                }
+            component_scores[candidate_id]["cart"] = round(cart_score, 4)
+            component_scores[candidate_id]["combined"] = round(merged_total, 4)
 
         ordered_ids = sorted(candidate_scores, key=lambda pid: candidate_scores[pid], reverse=True)[:limit]
         source = "personalized-cooccurrence"
@@ -922,10 +1225,20 @@ def get_personalized_recommendations(
             product = product_map.get(candidate_id)
             if not product:
                 continue
-            reason_code = "because_you_clicked" if component_map[candidate_id]["behavior"] >= component_map[candidate_id]["semantic"] else "similar_to_recent"
+            behavior_score = component_map[candidate_id].get("behavior", 0.0)
+            semantic_score = component_map[candidate_id].get("semantic", 0.0)
+            cart_score = component_map[candidate_id].get("cart", 0.0)
+            if cart_score > 0 and cart_score >= behavior_score and cart_score >= semantic_score:
+                reason_code = "because_in_your_cart"
+            elif behavior_score >= semantic_score:
+                reason_code = "because_you_clicked"
+            else:
+                reason_code = "similar_to_recent"
             seed_info = behavior_seed_by_candidate.get(candidate_id)
             seed_title = seed_title_by_id.get(seed_info[0]) if seed_info else None
-            if reason_code == "because_you_clicked":
+            if reason_code == "because_in_your_cart":
+                reason_text = "Because it's in your cart"
+            elif reason_code == "because_you_clicked":
                 reason_text = _format_reason_text(seed_title)
             else:
                 reason_text = latest_search_reason_text

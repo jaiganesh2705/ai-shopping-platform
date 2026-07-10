@@ -1,6 +1,17 @@
 // Shared product helpers, constants, and UI components used by Home and CategoryPage
 
+import { useEffect, useState } from 'react'
 import { getCurrentUserId, getSessionId, logClickEvent } from '../services/api'
+
+function ProductCartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 4h2.4l2.2 10.6c.1.6.6 1 1.2 1h8.9c.6 0 1.1-.4 1.3-1l1.6-7.2H6.1" />
+      <circle cx="9.2" cy="19.3" r="1.3" />
+      <circle cx="17.4" cy="19.3" r="1.3" />
+    </svg>
+  )
+}
 
 export const fallbackCategories = [
   'Bed', 'Sofa', 'Home Appliances', 'Lighting', 'Curtains', 'Table', 'Mattress',
@@ -41,6 +52,7 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
   const reasonLabelMap = {
     because_you_clicked: 'Because you viewed similar items',
     because_you_viewed: 'Because you viewed similar items',
+    because_in_your_cart: 'Because it is in your cart',
     similar_to_recent: 'Similar to your recent activity',
   }
   const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
@@ -102,7 +114,7 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
             onAddToCart?.(product)
           }}
         >
-          Cart
+          <ProductCartIcon />
         </button>
       </div>
     </article>
@@ -110,6 +122,20 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
 }
 
 export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar, onAddToCart }) {
+  const [quantity, setQuantity] = useState(1)
+
+  useEffect(() => {
+    setQuantity(1)
+  }, [product?.id])
+
+  const decreaseQuantity = () => {
+    setQuantity((current) => Math.max(1, current - 1))
+  }
+
+  const increaseQuantity = () => {
+    setQuantity((current) => Math.min(99, current + 1))
+  }
+
   return (
     <aside className={`hm010-drawer ${product || loading ? 'is-open' : ''}`} aria-hidden={!product && !loading}>
       <div className="hm010-drawer-head">
@@ -133,10 +159,28 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
           />
           <h4>{product.title}</h4>
           <p className="hm010-drawer-price">{currencyFormat(product.price, product.currency)}</p>
+          <div className="hm010-drawer-quantity" aria-label="Quantity">
+            <button
+              type="button"
+              onClick={decreaseQuantity}
+              disabled={quantity <= 1}
+              aria-label="Decrease quantity"
+            >
+              -
+            </button>
+            <span>{quantity}</span>
+            <button
+              type="button"
+              onClick={increaseQuantity}
+              aria-label="Increase quantity"
+            >
+              +
+            </button>
+          </div>
           <button
             type="button"
             className="hm010-drawer-cart-btn"
-            onClick={() => onAddToCart?.(product)}
+            onClick={() => onAddToCart?.({ ...product, quantity })}
           >
             Add to Cart
           </button>

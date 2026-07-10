@@ -41,7 +41,6 @@ class UserOtpLoginRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     identifier: str
-    verification_code: str
     new_password: str
 
     @field_validator("new_password")

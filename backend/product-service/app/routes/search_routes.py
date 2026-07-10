@@ -10,11 +10,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
-from app.ai_intent import extract_search_intent
+from app.ai_intent import extract_search_intent, generate_theme_palette, generate_mascot_sticker
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
 from app.models import ProductImage
-from app.schemas import AiIntentRequest, AiIntentResponse, ProductListItem, ProductListResponse
+from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, GenerateMascotRequest, GenerateMascotResponse, ProductListItem, ProductListResponse
 from app.search import (
     get_available_filters,
     get_search_suggestions,
@@ -302,4 +302,60 @@ def extract_search_intent_endpoint(payload: AiIntentRequest):
         source=source,
         fallback_used=fallback_used,
         latency_ms=round(latency_ms, 2),
+    )
+
+
+@router.post("/generate-theme", response_model=GenerateThemeResponse)
+def generate_theme_endpoint(payload: GenerateThemeRequest):
+    """
+    Generate a full UI color palette from any theme description using Vertex AI Gemini.
+
+    The returned `vars` dict maps directly to CSS custom property names used by the
+    frontend theme system and can be applied instantly without a page reload.
+
+    Example input: {"description": "FIFA World Cup"}
+    """
+    started = time.perf_counter()
+    theme_name, css_vars, source, fallback_used = generate_theme_palette(payload.description)
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    logger.info(
+        "generate_theme source=%s fallback=%s latency_ms=%.2f description=%s",
+        source,
+        fallback_used,
+        latency_ms,
+        payload.description[:80],
+    )
+
+    return GenerateThemeResponse(
+        theme_name=theme_name or payload.description,
+        palette=css_vars,
+        source=source,
+        fallback_used=fallback_used,
+    )
+
+
+@router.post("/generate-mascot", response_model=GenerateMascotResponse)
+def generate_mascot_endpoint(payload: GenerateMascotRequest):
+    """
+    Generate a fun SVG mascot sticker for any search query using Vertex AI Gemini.
+    Returns character name, emoji, tagline, accent color, and a complete SVG drawing.
+    """
+    started = time.perf_counter()
+    character_name, emoji, tagline, accent_color, svg_code, source, fallback_used = generate_mascot_sticker(payload.query)
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    logger.info(
+        "generate_mascot source=%s fallback=%s latency_ms=%.2f query=%s",
+        source, fallback_used, latency_ms, payload.query[:80],
+    )
+
+    return GenerateMascotResponse(
+        character_name=character_name,
+        emoji=emoji,
+        tagline=tagline,
+        accent_color=accent_color,
+        svg_code=svg_code,
+        source=source,
+        fallback_used=fallback_used,
     )

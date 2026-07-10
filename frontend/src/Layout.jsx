@@ -1,12 +1,51 @@
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
 
+function HeartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20.8 4.6c-1.9-1.8-4.9-1.7-6.7.2L12 7l-2.1-2.2C8.1 2.9 5.1 2.8 3.2 4.6 1.1 6.7 1.1 10 3.1 12l8.1 8.1c.4.4 1.1.4 1.5 0l8.1-8.1c2.1-2 2.1-5.3 0-7.4Z" />
+    </svg>
+  )
+}
+
+function CartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 4h2.4l2.2 10.6c.1.6.6 1 1.2 1h8.9c.6 0 1.1-.4 1.3-1l1.6-7.2H6.1" />
+      <circle cx="9.2" cy="19.3" r="1.3" />
+      <circle cx="17.4" cy="19.3" r="1.3" />
+    </svg>
+  )
+}
+
+function GlobeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.2 2.4 3.2 5.3 3.2 8.5s-1 6.1-3.2 8.5M12 3.5C9.8 5.9 8.8 8.8 8.8 12s1 6.1 3.2 8.5" />
+    </svg>
+  )
+}
+
+function UserIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20c1.2-4 4-6 7.5-6s6.3 2 7.5 6" />
+    </svg>
+  )
+}
+
 export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount = 0 }) {
+  const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [headerVisible, setHeaderVisible] = useState(true)
+  const lastScrollYRef = useRef(0)
   const userMenuRef = useRef(null)
 
   // Keep input in sync when URL q param changes (e.g. browser back/forward)
@@ -27,6 +66,40 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
       document.removeEventListener('mousedown', handleOutsideClick)
     }
   }, [])
+
+  useEffect(() => {
+    const onScroll = () => {
+      const currentY = window.scrollY
+      const delta = currentY - lastScrollYRef.current
+
+      if (currentY <= 12) {
+        setHeaderVisible(true)
+        lastScrollYRef.current = currentY
+        return
+      }
+
+      // Ignore tiny movements to avoid flicker while finger/trackpad settles.
+      if (Math.abs(delta) < 8) return
+
+      if (delta > 0 && currentY > 120) {
+        setHeaderVisible(false)
+      } else if (delta < 0) {
+        setHeaderVisible(true)
+      }
+
+      lastScrollYRef.current = currentY
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    setHeaderVisible(true)
+    lastScrollYRef.current = 0
+  }, [location.pathname])
 
   const handleSignOut = () => {
     setShowUserMenu(false)
@@ -49,12 +122,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
 
   return (
     <div className="hm010-page">
-      <header className="hm010-header" role="banner">
-        <div className="hm010-header-strip">
-          <span>Home furnishing for every room</span>
-          <span>Store locator</span>
-        </div>
-
+      <header className={`hm010-header${headerVisible ? '' : ' hm010-header--hidden'}`} role="banner">
         <div className="hm010-header-main">
           <div
             className="hm010-brand-wrap"
@@ -65,8 +133,17 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
             onKeyDown={(e) => { if (e.key === 'Enter') navigate('/') }}
             aria-label="Go to home"
           >
-            <div className="hm010-logo" aria-hidden="true">HD</div>
-            <h1>HOME DECO</h1>
+              <div className="hm010-logo" aria-hidden="true">
+                <svg viewBox="0 0 64 64">
+                  <path d="M12 30 32 14l20 16" />
+                  <path d="M18 29v24h28V29" />
+                  <path d="M29 53V37h9v16" />
+                  <path d="M34 38h8v15" />
+                </svg>
+                <span>Infosys</span>
+                <strong>Home Decor</strong>
+              </div>
+              <h1>HomeDeco</h1>
           </div>
 
           <form className="hm010-search-wrap" onSubmit={handleSearchSubmit} role="search">
@@ -82,41 +159,30 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
           </form>
 
           <div className="hm010-actions">
-            <button type="button">Wish List</button>
-            <button type="button" onClick={() => navigate('/cart')}>
-              Cart{cartItemCount > 0 ? ` (${cartItemCount})` : ''}
-            </button>
-            <button type="button">Global</button>
-            {isLoggedIn ? (
-              <div 
-                ref={userMenuRef}
-                style={{ position: 'relative' }}
-              >
-                <button 
-                  type="button"
-                  style={{ 
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '50%',
-                    backgroundColor: '#0058a3',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'white',
-                    fontSize: '20px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: '0 2px 8px rgba(0, 88, 163, 0.2)',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onClick={() => setShowUserMenu((prev) => !prev)}
-                  title="User profile"
-                  aria-label="User profile"
-                  aria-haspopup="menu"
-                  aria-expanded={showUserMenu}
-                >
-                  👤
-                </button>
+            <div className="hm010-action-icons" aria-label="Quick actions">
+              <button type="button" className="hm010-icon-action" aria-label="Wish List">
+                <HeartIcon />
+              </button>
+              <button type="button" className="hm010-icon-action" onClick={() => navigate('/cart')} aria-label="Cart">
+                <CartIcon />
+                {cartItemCount > 0 && <span className="hm010-cart-count">{cartItemCount}</span>}
+              </button>
+              <button type="button" className="hm010-icon-action" aria-label="Global">
+                <GlobeIcon />
+              </button>
+              {isLoggedIn ? (
+                <div ref={userMenuRef} className="hm010-user-menu-wrap">
+                  <button
+                    type="button"
+                    className="hm010-icon-action"
+                    onClick={() => setShowUserMenu((prev) => !prev)}
+                    title="User profile"
+                    aria-label="User profile"
+                    aria-haspopup="menu"
+                    aria-expanded={showUserMenu}
+                  >
+                    <UserIcon />
+                  </button>
                 {showUserMenu && (
                   <div
                     style={{
@@ -177,10 +243,11 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
                 )}
               </div>
             ) : (
-              <>
-                <button type="button" onClick={() => navigate('/login')}>Sign in/Register</button>
-              </>
+                <button type="button" className="hm010-icon-action" onClick={() => navigate('/login')} aria-label="Sign in or register">
+                  <UserIcon />
+                </button>
             )}
+            </div>
           </div>
         </div>
 

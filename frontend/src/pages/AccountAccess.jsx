@@ -1,56 +1,19 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { resetPassword, sendLoginOtp } from '../services/api'
+import { resetPassword } from '../services/api'
 
 export default function AccountAccess() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [step, setStep] = useState('identifier')
-  const [identifier, setIdentifier] = useState(searchParams.get('identifier') || '')
-  const [verificationCode, setVerificationCode] = useState('')
+  const initialIdentifier = searchParams.get('identifier') || ''
+  const identifier = initialIdentifier
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [isSendingCode, setIsSendingCode] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const trimmedIdentifier = identifier.trim()
-
-  const handleSendCode = async (event) => {
-    event.preventDefault()
-    setError('')
-    setMessage('')
-
-    if (!trimmedIdentifier) {
-      setError('Please enter your email address or phone number')
-      return
-    }
-
-    setIsSendingCode(true)
-    try {
-      await sendLoginOtp(trimmedIdentifier)
-      setMessage('We sent a verification code. Enter the code to continue.')
-      setStep('code')
-    } catch (err) {
-      setError(err.response?.data?.detail || 'Could not send the verification code')
-    } finally {
-      setIsSendingCode(false)
-    }
-  }
-
-  const handleVerifyCode = (event) => {
-    event.preventDefault()
-    setError('')
-    setMessage('')
-
-    if (!verificationCode.trim()) {
-      setError('Please enter the verification code')
-      return
-    }
-
-    setStep('password')
-  }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -71,16 +34,12 @@ export default function AccountAccess() {
     try {
       await resetPassword({
         identifier: trimmedIdentifier,
-        verification_code: verificationCode.trim(),
         new_password: newPassword,
       })
       setMessage('Password reset successfully. You can now sign in.')
       window.setTimeout(() => navigate('/login'), 1200)
     } catch (err) {
       setError(err.response?.data?.detail || 'Password reset failed')
-      if (err.response?.status === 400 || err.response?.status === 401) {
-        setStep('code')
-      }
     } finally {
       setIsSubmitting(false)
     }
@@ -92,7 +51,7 @@ export default function AccountAccess() {
         <div style={styles.sidebarContent}>
           <div style={styles.logoText}>HD</div>
           <h2 style={styles.sidebarTitle}>Reset your HOME DECO password.</h2>
-          <p style={styles.sidebarSubtitle}>Use a verification code to protect your account.</p>
+          <p style={styles.sidebarSubtitle}>Create a new password for your account.</p>
         </div>
       </div>
 
@@ -102,69 +61,10 @@ export default function AccountAccess() {
         </button>
 
         <div style={styles.card}>
-          {step === 'identifier' && (
-            <form onSubmit={handleSendCode} style={styles.form}>
-              <h1 style={styles.title}>Reset password</h1>
-              <p style={styles.description}>Enter the email address or phone number on your account.</p>
-
-              <label style={styles.label}>Email address or phone number</label>
-              <input
-                style={styles.input}
-                value={identifier}
-                onChange={(event) => {
-                  setIdentifier(event.target.value)
-                  setError('')
-                }}
-                autoComplete="username"
-                required
-              />
-
-              {message && <p style={styles.message}>{message}</p>}
-              {error && <p style={styles.error}>{error}</p>}
-
-              <button style={styles.primaryButton} type="submit" disabled={isSendingCode}>
-                {isSendingCode ? 'Sending...' : 'Send code'}
-              </button>
-            </form>
-          )}
-
-          {step === 'code' && (
-            <form onSubmit={handleVerifyCode} style={styles.form}>
-              <h1 style={styles.title}>Enter verification code</h1>
-              <p style={styles.description}>We sent a code to {trimmedIdentifier}.</p>
-
-              <label style={styles.label}>Verification code</label>
-              <input
-                style={styles.input}
-                value={verificationCode}
-                onChange={(event) => {
-                  setVerificationCode(event.target.value)
-                  setError('')
-                }}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-              />
-
-              {message && <p style={styles.message}>{message}</p>}
-              {error && <p style={styles.error}>{error}</p>}
-
-              <button style={styles.primaryButton} type="submit">
-                Continue
-              </button>
-              <button style={styles.secondaryButton} type="button" onClick={handleSendCode} disabled={isSendingCode}>
-                {isSendingCode ? 'Sending...' : 'Send code again'}
-              </button>
-              <button style={styles.textButton} type="button" onClick={() => setStep('identifier')}>
-                Change email or phone number
-              </button>
-            </form>
-          )}
-
-          {step === 'password' && (
+          {trimmedIdentifier ? (
             <form onSubmit={handleSubmit} style={styles.form}>
               <h1 style={styles.title}>Create new password</h1>
-              <p style={styles.description}>Use at least 6 characters for your new password.</p>
+              <p style={styles.description}>Set a new password for {trimmedIdentifier}. Use at least 6 characters.</p>
 
               <label style={styles.label}>New password</label>
               <input
@@ -198,10 +98,15 @@ export default function AccountAccess() {
               <button style={styles.primaryButton} type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Updating...' : 'Update password'}
               </button>
-              <button style={styles.textButton} type="button" onClick={() => setStep('code')}>
-                Back to verification code
-              </button>
             </form>
+          ) : (
+            <div style={styles.form}>
+              <h1 style={styles.title}>Create new password</h1>
+              <p style={styles.description}>Go back to sign in and enter your email address or phone number first.</p>
+              <button style={styles.primaryButton} type="button" onClick={() => navigate('/login')}>
+                Back to sign in
+              </button>
+            </div>
           )}
 
           <button style={styles.signInLink} type="button" onClick={() => navigate('/login')}>

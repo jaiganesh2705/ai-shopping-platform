@@ -10,7 +10,9 @@ import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
 import MyPage from './pages/MyPage'
 import AccountAccess from './pages/AccountAccess'
+import EngagementPopups from './components/EngagementPopups'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
+import { ThemeProvider } from './utils/ThemeContext'
 
 const mapCartItems = (items = []) => items.map((item) => ({
   id: item.cart_item_id,
@@ -86,7 +88,7 @@ export default function App() {
         product_image_url: product.primary_image_url || product.image_url || product.image || null,
         unit_price: Number(product.price || 0),
         currency: product.currency || 'JPY',
-        quantity: 1,
+        quantity: Math.max(1, Number(product.quantity || 1)),
         seller_name: product.seller_name || product.brand || 'HomeDeco',
         shipping_label: 'FREE delivery Tomorrow 5AM - 1PM',
       })
@@ -117,6 +119,7 @@ export default function App() {
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
+    <ThemeProvider>
     <BrowserRouter>
       <Routes>
         {/* Layout wraps all shopping pages — header and footer stay constant */}
@@ -158,6 +161,13 @@ export default function App() {
           {cartMessage}
         </div>
       )}
+
+      <EngagementPopups
+        isLoggedIn={isLoggedIn}
+        userEmail={userEmail}
+        cartItems={cartItems}
+      />
     </BrowserRouter>
+    </ThemeProvider>
   )
 }
