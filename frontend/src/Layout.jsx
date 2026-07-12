@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
+import { getSearchSuggestions } from './services/api'
 
 function HeartIcon() {
   return (
@@ -45,8 +46,19 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [headerVisible, setHeaderVisible] = useState(true)
+  const [showSearchPanel, setShowSearchPanel] = useState(false)
+  const [searchSuggestions, setSearchSuggestions] = useState([])
+  const [searchHintIndex, setSearchHintIndex] = useState(0)
   const lastScrollYRef = useRef(0)
   const userMenuRef = useRef(null)
+  const searchPanelRef = useRef(null)
+
+  const aiSearchHints = [
+    'Try: cozy japandi living room under 60000 jpy',
+    'Try: space-saving bedroom ideas for studio apartment',
+    'Try: warm minimalist decor with premium look',
+    'Try: pet-friendly lounge setup with easy-clean fabrics',
+  ]
 
   // Keep input in sync when URL q param changes (e.g. browser back/forward)
   useEffect(() => {
@@ -101,6 +113,41 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
     lastScrollYRef.current = 0
   }, [location.pathname])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSearchHintIndex((prev) => (prev + 1) % aiSearchHints.length)
+    }, 4200)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const query = searchInput.trim()
+    if (query.length < 2) {
+      setSearchSuggestions([])
+      return undefined
+    }
+
+    const timer = window.setTimeout(() => {
+      getSearchSuggestions(query, 6)
+        .then((res) => setSearchSuggestions(res.data?.suggestions || []))
+        .catch(() => setSearchSuggestions([]))
+    }, 220)
+
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (!searchPanelRef.current) return
+      if (!searchPanelRef.current.contains(event.target)) {
+        setShowSearchPanel(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [])
+
   const handleSignOut = () => {
     setShowUserMenu(false)
     onLogout()
@@ -118,6 +165,12 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
     if (q) {
       navigate(`/search?q=${encodeURIComponent(q)}`)
     }
+  }
+
+  const handleSearchSuggestionPick = (value) => {
+    setSearchInput(value)
+    setShowSearchPanel(false)
+    navigate(`/search?q=${encodeURIComponent(value)}`)
   }
 
   return (
@@ -146,17 +199,56 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
               <h1>HomeDeco</h1>
           </div>
 
-          <form className="hm010-search-wrap" onSubmit={handleSearchSubmit} role="search">
-            <span className="hm010-search-orb" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder="Search products, rooms and ideas"
-              aria-label="Search products"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-            <span className="hm010-search-ai-tag" aria-hidden="true">AI</span>
-          </form>
+          <div className="hm010-search-stack" ref={searchPanelRef}>
+            <form className="hm010-search-wrap" onSubmit={handleSearchSubmit} role="search">
+              <span className="hm010-search-orb" aria-hidden="true" />
+              <input
+                type="text"
+                placeholder={aiSearchHints[searchHintIndex]}
+                aria-label="Search products"
+                value={searchInput}
+                onFocus={() => setShowSearchPanel(true)}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+              <span className="hm010-search-ai-tag" aria-hidden="true">AI</span>
+            </form>
+            {showSearchPanel && (
+              <div className="hm010-search-panel" role="listbox" aria-label="AI search suggestions">
+                <p className="hm010-search-panel-title">AI Search Tips</p>
+                <div className="hm010-search-tip-row">
+                  {aiSearchHints.map((tip) => (
+                    <button
+                      type="button"
+                      key={tip}
+                      className="hm010-search-tip-chip"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => handleSearchSuggestionPick(tip.replace('Try: ', ''))}
+                    >
+                      {tip.replace('Try: ', '')}
+                    </button>
+                  ))}
+                </div>
+                {!!searchSuggestions.length && (
+                  <>
+                    <p className="hm010-search-panel-title">Suggested Queries</p>
+                    <div className="hm010-search-suggestion-list">
+                      {searchSuggestions.map((item) => (
+                        <button
+                          type="button"
+                          key={item}
+                          className="hm010-search-suggestion-item"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => handleSearchSuggestionPick(item)}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="hm010-actions">
             <div className="hm010-action-icons" aria-label="Quick actions">

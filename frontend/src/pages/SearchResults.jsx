@@ -78,9 +78,10 @@ export default function SearchResults({ onAddToCart }) {
 
     setLoading(true)
     
-    // Determine if this is a sentence-style query (4+ words)
+    // Determine if this is a sentence-style query.
     const wordCount = searchQuery.trim().split(/\s+/).length
-    const useSentenceQuery = wordCount >= 4
+    const styleSignal = /style|vibe|setup|premium|cozy|minimal|modern|look/i.test(searchQuery)
+    const useSentenceQuery = wordCount >= 3 || styleSignal
     
     // If sentence query, extract intent first
     if (useSentenceQuery) {

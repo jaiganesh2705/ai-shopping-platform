@@ -215,8 +215,14 @@ def search_products_endpoint(
        GET /api/v1/search/products?q=bed&in_stock=true&sort_by=rating
     """
     
-    # Perform intent-aware retrieval for long natural-language queries.
-    use_intent_aware_search = bool(q and len(q.split()) >= 4 and sort_by == "relevance")
+    # Perform intent-aware retrieval for natural-language queries.
+    style_signal_tokens = {"setup", "style", "look", "vibe", "premium", "cozy", "modern", "minimal"}
+    flat_tokens = set((q or "").lower().strip().split()) if q else set()
+    use_intent_aware_search = bool(
+        q
+        and sort_by == "relevance"
+        and (len((q or "").split()) >= 3 or bool(flat_tokens & style_signal_tokens))
+    )
     if use_intent_aware_search:
         intent_payload, source, fallback_used = extract_search_intent(q)
         logger.info(

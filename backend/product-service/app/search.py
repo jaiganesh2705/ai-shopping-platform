@@ -187,6 +187,7 @@ def build_search_query(
     # Text search with synonym expansion
     if search_term:
         search_terms = get_synonym_variations(db, search_term)
+        search_terms = enhance_search_terms_with_keywords(db, search_terms, max_terms=24)
         
         # Build OR conditions for title, description, and brand
         text_filters = []
@@ -653,6 +654,7 @@ def search_products_with_intent(
     # Intentionally skip: intent_payload.get("categories") - these are semantic labels, not DB category names
 
     search_terms = _clean_terms(raw_terms)
+    search_terms = enhance_search_terms_with_keywords(db, search_terms, max_terms=24)
 
     query = db.query(Product).filter(Product.is_active.is_(True))
 

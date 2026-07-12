@@ -35,8 +35,49 @@ export const fallbackImageBySlug = {
 export const inlineCategoryFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><rect width='100%' height='100%' fill='%23ececec'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23777777' font-size='24' font-family='Arial'>Category</text></svg>"
 export const inlineProductFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><rect width='100%' height='100%' fill='%23f2f2f2'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23808080' font-size='28' font-family='Arial'>No Image</text></svg>"
 
+const curatedCategoryImageByKey = {
+  'care & clean': '/category-images/care-clean.png',
+  'dream space': '/category-images/dream-space.png',
+  'lounge living': '/category-images/lounge-living.png',
+  'sit & relax': '/category-images/sit-relax.png',
+  'work & dine': '/category-images/work-dine.png',
+  'bright living': '/category-images/bright-living.png',
+  'style & decor': '/category-images/style-decor.png',
+  'cook & serve': '/category-images/cook-serve.png',
+  'smart kitchens': '/category-images/smart-kitchens.png',
+  'festive picks': '/category-images/festive-picks.png',
+  'garden & patio': '/category-images/garden-patio.png',
+  'pet essentials': '/category-images/pet-essentials.png',
+  'cozy fabrics': '/category-images/cozy-fabrics.png',
+  'light control': '/category-images/light-control.png',
+  'organize lite': '/category-images/organize-lite.png',
+  'care-clean': '/category-images/care-clean.png',
+  'dream-space': '/category-images/dream-space.png',
+  'lounge-living': '/category-images/lounge-living.png',
+  'sit-relax': '/category-images/sit-relax.png',
+  'work-dine': '/category-images/work-dine.png',
+  'bright-living': '/category-images/bright-living.png',
+  'style-decor': '/category-images/style-decor.png',
+  'cook-serve': '/category-images/cook-serve.png',
+  'smart-kitchens': '/category-images/smart-kitchens.png',
+  'festive-picks': '/category-images/festive-picks.png',
+  'garden-patio': '/category-images/garden-patio.png',
+  'pet-essentials': '/category-images/pet-essentials.png',
+  'cozy-fabrics': '/category-images/cozy-fabrics.png',
+  'light-control': '/category-images/light-control.png',
+  'organize-lite': '/category-images/organize-lite.png',
+}
+
 export function getCategoryThumb(category) {
-  return category.thumbnail_url || fallbackImageBySlug[category.slug] || inlineCategoryFallback
+  const keyByTitle = (category?.title || '').trim().toLowerCase()
+  const keyBySlug = (category?.slug || '').trim().toLowerCase()
+  return (
+    curatedCategoryImageByKey[keyByTitle]
+    || curatedCategoryImageByKey[keyBySlug]
+    || category.thumbnail_url
+    || fallbackImageBySlug[category.slug]
+    || inlineCategoryFallback
+  )
 }
 
 export function currencyFormat(value, currency = 'INR') {
