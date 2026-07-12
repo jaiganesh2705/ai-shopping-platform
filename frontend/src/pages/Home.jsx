@@ -55,6 +55,14 @@ const fallbackHeroSlides = carouselMeta.map((entry) => ({
   fileName: entry.fileName,
 }))
 
+const aiPromptBySlide = {
+  'Designer_1.png': 'curate a modern living room collection with soft textures and practical comfort',
+  'Designer_2.png': 'curate a premium minimalist interior collection with elevated finishes',
+  'Designer_3.png': 'curate a bold contemporary collection with expressive color accents',
+  '3d-rendering-for-interior-design-modern-1536x1536.webp': 'curate a sleek modern interior collection for urban homes',
+  '3d-rendering-for-interior-design-luxury-1536x1536.webp': 'curate a cozy luxury interior collection with warm layered decor',
+}
+
 export default function Home({ onAddToCart }) {
   const navigate = useNavigate()
   // Don't use search params on home page anymore - search goes to /search page
@@ -393,6 +401,17 @@ export default function Home({ onAddToCart }) {
     navigate(`/category/${category.slug}`, { state: { categoryTitle: category.title } })
   }
 
+  const handleHeroCollectionOpen = (slide) => {
+    const prompt = aiPromptBySlide[slide.fileName] || `curate an AI collection inspired by ${slide.title}`
+    const params = new URLSearchParams({
+      prompt,
+      heroTitle: slide.title,
+      heroImageUrl: slide.imageUrl,
+      seed: `${Date.now()}`,
+    })
+    navigate(`/ai-collection?${params.toString()}`)
+  }
+
   return (
     <>
       <main className="hm010-main">
@@ -406,7 +425,16 @@ export default function Home({ onAddToCart }) {
               {heroSlides.map((text, index) => (
                 <div
                   key={text.fileName}
-                  className={`hm010-hero-slide${index === currentSlide ? ' is-active' : ''}`}
+                  className={`hm010-hero-slide hm010-hero-clickable${index === currentSlide ? ' is-active' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHeroCollectionOpen(text)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      handleHeroCollectionOpen(text)
+                    }
+                  }}
                 >
                   <img
                     className="hm010-hero-media"
@@ -416,6 +444,7 @@ export default function Home({ onAddToCart }) {
                   />
                   <div className="hm010-hero-overlay" />
                   <p>{text.title}</p>
+                  <span className="hm010-hero-cta">Open AI Collection</span>
                 </div>
               ))}
             </div>
@@ -453,6 +482,36 @@ export default function Home({ onAddToCart }) {
                 onClick={() => setCurrentSlide(index)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setCurrentSlide(index) }}
               />
+            ))}
+          </div>
+        </section>
+
+        <section className="hm010-section hm010-section--ai-picks">
+          <div className="hm010-ai-headline">
+            <h2>AI Collection Picks</h2>
+            <p>Tap a mood to open a dynamic AI-curated collection with explainable recommendations.</p>
+          </div>
+          <div className="hm010-ai-pick-grid">
+            {heroSlides.map((slide) => (
+              <article
+                key={`ai-${slide.fileName}`}
+                className="hm010-ai-pick-card"
+                role="button"
+                tabIndex={0}
+                onClick={() => handleHeroCollectionOpen(slide)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleHeroCollectionOpen(slide)
+                  }
+                }}
+              >
+                <img src={slide.imageUrl} alt={slide.title} loading="lazy" />
+                <div>
+                  <p>{slide.title}</p>
+                  <span>AI Curated • Clickable Journey</span>
+                </div>
+              </article>
             ))}
           </div>
         </section>

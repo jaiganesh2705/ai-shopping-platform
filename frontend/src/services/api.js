@@ -209,4 +209,43 @@ export const generateAITheme = (description) =>
 export const generateMascot = (query) =>
   productApi.post('/search/generate-mascot', { query })
 
+export const getAiCollection = ({
+  prompt,
+  heroTitle,
+  heroImageUrl,
+  seed,
+  limit = 20,
+} = {}) =>
+  productApi.get('/search/ai-collection', {
+    params: {
+      prompt,
+      hero_title: heroTitle || undefined,
+      hero_image_url: heroImageUrl || undefined,
+      seed: seed || 'default',
+      limit,
+    },
+  })
+
+export const getAiCollectionById = (collectionId) =>
+  productApi.get(`/search/ai-collection/${encodeURIComponent(collectionId)}`)
+
+export const logAiCollectionEvent = ({
+  collectionId,
+  productId,
+  eventType,
+  collectionItemId,
+  userId,
+  sessionId,
+  contextQuery,
+} = {}) =>
+  productApi.post('/analytics/ai-collection-event', {
+    collection_id: collectionId,
+    product_id: productId,
+    event_type: eventType,
+    collection_item_id: collectionItemId,
+    user_id: userId,
+    session_id: sessionId,
+    context_query: contextQuery,
+  })
+
 export default api

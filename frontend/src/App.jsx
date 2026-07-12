@@ -4,6 +4,7 @@ import Layout from './Layout'
 import Home from './pages/Home'
 import CategoryPage from './pages/CategoryPage'
 import SearchResults from './pages/SearchResults'
+import AiCollectionPage from './pages/AiCollectionPage'
 import Login from './components/Login'
 import Register from './components/Register'
 import CartPage from './pages/CartPage'
@@ -127,6 +128,7 @@ export default function App() {
           <Route index element={<Home onAddToCart={handleAddToCart} />} />
           <Route path="/category/:slug" element={<CategoryPage onAddToCart={handleAddToCart} />} />
           <Route path="/search" element={<SearchResults onAddToCart={handleAddToCart} />} />
+          <Route path="/ai-collection" element={<AiCollectionPage onAddToCart={handleAddToCart} />} />
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
           <Route
             path="/cart"

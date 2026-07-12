@@ -277,3 +277,96 @@ class CartSignal(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     product = relationship("Product")
+
+
+class AiCollection(Base):
+    """Persisted AI collection journey to enable reproducible shared URLs."""
+
+    __tablename__ = "ai_collections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    collection_id = Column(String(64), unique=True, nullable=False, index=True)
+    prompt = Column(Text, nullable=False)
+    seed = Column(String(120), nullable=False, index=True)
+    hero_title = Column(String(255), nullable=True)
+    hero_image_url = Column(String(1024), nullable=True)
+    intent = Column(String(80), nullable=False, default="general_search")
+    categories_json = Column(Text, nullable=False, default="[]")
+    keywords_json = Column(Text, nullable=False, default="[]")
+    price_hint = Column(String(30), nullable=False, default="unspecified")
+    source = Column(String(40), nullable=False, default="fallback")
+    fallback_used = Column(Boolean, nullable=False, default=False)
+    section_title = Column(String(255), nullable=False, default="AI Curated Collection")
+    section_subtitle = Column(String(600), nullable=False, default="Personalized for your prompt")
+    story_intro = Column(Text, nullable=True)
+    badges_json = Column(Text, nullable=False, default="[]")
+    ranking_weights_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class AiCollectionItem(Base):
+    """Snapshot of product ranking and AI explanations for a collection."""
+
+    __tablename__ = "ai_collection_items"
+    __table_args__ = (
+        UniqueConstraint("collection_id", "rank_position", name="uq_ai_collection_item_rank"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    collection_id = Column(Integer, ForeignKey("ai_collections.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    rank_position = Column(Integer, nullable=False)
+    ai_score = Column(Numeric(10, 6), nullable=False, default=0)
+    ai_reason = Column(Text, nullable=False)
+    ai_reason_short = Column(String(255), nullable=False)
+    ai_signals_json = Column(Text, nullable=False, default="{}")
+    intent_keywords_json = Column(Text, nullable=False, default="[]")
+    ai_copy_snippet = Column(String(400), nullable=True)
+    snapshot_title = Column(String(255), nullable=False)
+    snapshot_brand = Column(String(120), nullable=True)
+    snapshot_currency = Column(String(10), nullable=False, default="INR")
+    snapshot_price = Column(Numeric(12, 2), nullable=False)
+    snapshot_category_name = Column(String(150), nullable=True)
+    snapshot_category_slug = Column(String(150), nullable=True)
+    snapshot_image_url = Column(String(1024), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    product = relationship("Product")
+
+
+class AiCollectionEvent(Base):
+    """Behavior feedback from AI collections (view/click/add-to-cart)."""
+
+    __tablename__ = "ai_collection_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    collection_id = Column(Integer, ForeignKey("ai_collections.id", ondelete="CASCADE"), nullable=False, index=True)
+    collection_item_id = Column(Integer, ForeignKey("ai_collection_items.id", ondelete="SET NULL"), nullable=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(30), nullable=False, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    session_id = Column(String(100), nullable=True, index=True)
+    signal_weight = Column(Numeric(8, 4), nullable=False, default=1)
+    context_query = Column(String(500), nullable=True)
+    occurred_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AiRankingWeight(Base):
+    """Adaptive blend weights for AI collection ranking signals."""
+
+    __tablename__ = "ai_ranking_weights"
+
+    id = Column(Integer, primary_key=True, index=True)
+    profile_name = Column(String(50), unique=True, nullable=False, default="default")
+    intent_weight = Column(Numeric(8, 4), nullable=False, default=0.42)
+    lexical_weight = Column(Numeric(8, 4), nullable=False, default=0.24)
+    embedding_weight = Column(Numeric(8, 4), nullable=False, default=0.22)
+    price_weight = Column(Numeric(8, 4), nullable=False, default=0.12)
+    learning_rate = Column(Numeric(8, 4), nullable=False, default=0.03)
+    click_events = Column(Integer, nullable=False, default=0)
+    add_to_cart_events = Column(Integer, nullable=False, default=0)
+    updated_from_feedback = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

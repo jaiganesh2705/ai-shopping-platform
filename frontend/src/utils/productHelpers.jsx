@@ -56,6 +56,10 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
     similar_to_recent: 'Similar to your recent activity',
   }
   const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
+  const whyText = (product.ai_reason || recommendationLabel || '').trim()
+  const intentKeywordText = Array.isArray(product.intent_keywords) && product.intent_keywords.length
+    ? ` Keywords: ${product.intent_keywords.slice(0, 5).join(', ')}`
+    : ''
 
   const handleSelect = () => {
     const userId = getCurrentUserId()
@@ -102,6 +106,17 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
       <p className="hm010-product-name">{product.title}</p>
       {recommendationLabel && (
         <p className="hm010-reco-badge" title={recommendationLabel}>{recommendationLabel}</p>
+      )}
+      {whyText && (
+        <p className="hm010-why-wrap">
+          <span
+            className="hm010-why-pill"
+            title={`${whyText}.${intentKeywordText}`}
+            aria-label="Why this product"
+          >
+            Why this product
+          </span>
+        </p>
       )}
       <div className="hm010-product-row">
         <strong>{currencyFormat(product.price, product.currency)}</strong>

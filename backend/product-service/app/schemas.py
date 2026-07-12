@@ -291,3 +291,53 @@ class InventoryResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AiCollectionJourney(BaseModel):
+    prompt: str
+    seed: str
+    source: Literal["gemini", "fallback"]
+    fallback_used: bool
+    intent: str
+    categories: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    price_hint: Literal["budget", "mid", "premium", "unspecified"] = "unspecified"
+    hero_title: str | None = None
+    hero_image_url: str | None = None
+
+
+class AiCollectionCopy(BaseModel):
+    title: str
+    subtitle: str
+    story_intro: str | None = None
+    badges: list[str] = Field(default_factory=list)
+
+
+class AiCollectionProductItem(ProductListItem):
+    collection_item_id: int | None = None
+    ai_score: float
+    ai_reason: str
+    ai_reason_short: str
+    ai_copy_snippet: str | None = None
+    ai_signals: dict[str, float]
+    intent_keywords: list[str] = Field(default_factory=list)
+
+
+class AiCollectionResponse(BaseModel):
+    version: str = "v1"
+    collection_id: str
+    journey: AiCollectionJourney
+    copy: AiCollectionCopy
+    items: list[AiCollectionProductItem]
+    total_count: int
+    limit: int
+
+
+class AiCollectionEventRequest(BaseModel):
+    collection_id: str = Field(..., min_length=3, max_length=64)
+    product_id: int = Field(..., gt=0)
+    event_type: Literal["view", "click", "add_to_cart"]
+    collection_item_id: int | None = None
+    user_id: int | None = None
+    session_id: str | None = None
+    context_query: str | None = Field(default=None, max_length=500)
