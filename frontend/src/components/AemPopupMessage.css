@@ -1,0 +1,98 @@
+.aem-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 21, 40, 0.56);
+  backdrop-filter: blur(2px);
+}
+
+.aem-popup-card {
+  width: fit-content;
+  max-width: 95vw;
+  border-radius: 28px;
+  padding: 32px;
+  background: linear-gradient(180deg, #fff6c5 0%, #ffe58d 100%);
+  border: 3px solid #0a4f96;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.aem-popup-title {
+  margin: 0 0 12px;
+  color: #0a4f96;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  line-height: 1.1;
+  font-weight: 900;
+}
+
+.aem-popup-message {
+  margin: 0 0 18px;
+  color: #1f2f45;
+  font-size: clamp(1rem, 2.2vw, 1.35rem);
+  line-height: 1.5;
+  font-weight: 700;
+}
+
+.aem-popup-email {
+  margin-bottom: 16px;
+}
+
+.aem-popup-email input {
+  width: min(100%, 520px);
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px solid #0a4f96;
+  background: #fffef2;
+  color: #24344d;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.aem-popup-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.aem-popup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 12px;
+  padding: 10px 16px;
+  width: 130px;
+  height: 44px;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  font-family: inherit;
+  text-decoration: none;
+  border: 2px solid #0a4f96;
+  cursor: pointer;
+}
+
+.aem-popup-btn-primary {
+  background: #0a4f96;
+  color: #fff;
+}
+
+.aem-popup-btn-secondary {
+  background: #fff;
+  color: #0a4f96;
+}
+
+@media (max-width: 640px) {
+  .aem-popup-card {
+    border-radius: 20px;
+    padding: 20px;
+  }
+
+  .aem-popup-btn {
+    min-width: 110px;
+  }
+}
