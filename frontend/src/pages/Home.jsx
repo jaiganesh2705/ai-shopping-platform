@@ -5,6 +5,7 @@ import {
   getCarouselImages,
   getCategories,
   getCurrentUserId,
+  getHomeAnnouncements,
   getPersonalizedRecommendations,
   getProductRecommendations,
   getProductDetail,
@@ -86,6 +87,7 @@ export default function Home({ onAddToCart }) {
   const mountedRef = useRef(true)
   const [carouselTranslate, setCarouselTranslate] = useState(0)
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
+  const [remoteAnnouncements, setRemoteAnnouncements] = useState([])
   const isFirstSlide = currentSlide === 0
   const isLastSlide = currentSlide === heroSlides.length - 1
 
@@ -191,6 +193,26 @@ export default function Home({ onAddToCart }) {
     return () => { isMounted = false }
   }, [])
 
+  useEffect(() => {
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+    let alive = true
+
+    getHomeAnnouncements({ userId, sessionId, limit: 3, includeImages: true })
+      .then((res) => {
+        if (!alive) return
+        const items = Array.isArray(res.data?.announcements) ? res.data.announcements : []
+        setRemoteAnnouncements(items)
+      })
+      .catch(() => {
+        if (alive) setRemoteAnnouncements([])
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const categories = useMemo(() => {
     if (!categoryItems.length) {
       return fallbackCategories.map((name) => ({
@@ -231,6 +253,61 @@ export default function Home({ onAddToCart }) {
   const fallbackRecommendedProducts = nonFeaturedFallback.length > 0 ? nonFeaturedFallback : filteredProducts
   const recommendedPool = recommendedProducts.length > 0 ? recommendedProducts : fallbackRecommendedProducts
   const recentlyViewedPool = recentlyViewedProducts
+  const announcementCards = useMemo(() => {
+    if (remoteAnnouncements.length) {
+      return remoteAnnouncements.map((item, idx) => ({
+        id: item.id || `remote-card-${idx + 1}`,
+        tone: item.banner_slot || 'teal',
+        title: item.title,
+        body: item.body,
+        query: item.search_query || 'home decor',
+        imageUrl: item.banner_image_url || null,
+      }))
+    }
+
+    const leadRecommended = recommendedPool[0] || featuredProducts[0] || allProducts[0]
+    const leadCategory = categories[0]
+    const secondaryCategory = categories[1] || leadCategory
+    const featuredCount = featuredProducts.length
+
+    const moneyText = leadRecommended?.price
+      ? `from ${Number(leadRecommended.price).toLocaleString('en-US')} ${leadRecommended.currency || 'JPY'}`
+      : 'fresh picks this week'
+
+    return [
+      {
+        id: 'local-shipping',
+        tone: 'teal',
+        title: 'Locally Shipped Trendy Items',
+        body: leadCategory
+          ? `AI found top ${leadCategory.title} looks ${moneyText}.`
+          : `AI found top home looks ${moneyText}.`,
+        query: leadCategory ? `${leadCategory.title} locally shipped` : 'locally shipped home decor',
+        imageUrl: leadRecommended?.primary_image_url || leadRecommended?.image_url || null,
+      },
+      {
+        id: 'coupon-window',
+        tone: 'coral',
+        title: 'Free Shipping Coupon',
+        body: secondaryCategory
+          ? `Bundle from ${secondaryCategory.title} to unlock delivery offers.`
+          : 'Bundle 2 or more pieces to unlock delivery offers.',
+        query: secondaryCategory ? `${secondaryCategory.title} bundle offer` : 'bundle offer home decor',
+        imageUrl: recommendedPool[1]?.primary_image_url || recommendedPool[1]?.image_url || null,
+      },
+      {
+        id: 'seasonal-offer',
+        tone: 'sand',
+        title: 'Up To 80% Off',
+        body: featuredCount
+          ? `${featuredCount} featured items boosted by AI relevance signals.`
+          : 'Explore AI-ranked picks tuned to your browsing mood.',
+        query: 'home decor sale trending',
+        imageUrl: featuredProducts[0]?.primary_image_url || featuredProducts[0]?.image_url || null,
+      },
+    ]
+  }, [allProducts, categories, featuredProducts, recommendedPool, remoteAnnouncements])
+
   // reelSize is now dynamically calculated based on screen width
   const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
   const recommendedVisible = recommendedPool.slice(recommendedOffset, recommendedOffset + reelSize)
@@ -512,6 +589,32 @@ export default function Home({ onAddToCart }) {
                   <span>AI Curated • Clickable Journey</span>
                 </div>
               </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="hm010-section hm010-section--announcements" aria-label="AI generated announcements">
+          <div className="hm010-announcement-headline">
+            <h2>Today at HomeDeco</h2>
+            <p>AI-generated announcements based on live catalog and recommendation data.</p>
+          </div>
+          <div className="hm010-announcement-grid">
+            {announcementCards.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                className={`hm010-announcement-card hm010-announcement-card--${card.tone}`}
+                onClick={() => navigate(`/search?q=${encodeURIComponent(card.query)}`)}
+                aria-label={`${card.title}: ${card.body}`}
+                style={card.imageUrl ? {
+                  backgroundImage: `linear-gradient(125deg, rgba(14, 23, 40, 0.72), rgba(14, 23, 40, 0.26)), url(${card.imageUrl})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                } : undefined}
+              >
+                <strong>{card.title}</strong>
+                <span>{card.body}</span>
+              </button>
             ))}
           </div>
         </section>

@@ -229,6 +229,21 @@ export const getAiCollection = ({
 export const getAiCollectionById = (collectionId) =>
   productApi.get(`/search/ai-collection/${encodeURIComponent(collectionId)}`)
 
+export const getHomeAnnouncements = ({
+  userId,
+  sessionId,
+  limit = 3,
+  includeImages = true,
+} = {}) =>
+  productApi.get('/ads/home-announcements', {
+    params: {
+      user_id: userId ?? undefined,
+      session_id: sessionId ?? undefined,
+      limit,
+      include_images: includeImages,
+    },
+  })
+
 export const logAiCollectionEvent = ({
   collectionId,
   productId,

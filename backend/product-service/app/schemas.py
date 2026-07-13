@@ -341,3 +341,22 @@ class AiCollectionEventRequest(BaseModel):
     user_id: int | None = None
     session_id: str | None = None
     context_query: str | None = Field(default=None, max_length=500)
+
+
+class HomeAnnouncementItem(BaseModel):
+    id: str
+    title: str
+    body: str
+    search_query: str
+    cta_label: str = "Explore"
+    banner_slot: Literal["teal", "coral", "sand", "indigo", "mint", "amber"] = "teal"
+    banner_image_url: str | None = None
+
+
+class HomeAdsResponse(BaseModel):
+    version: str = "v1"
+    source: Literal["gemini", "fallback"]
+    fallback_used: bool = False
+    cache_hit: bool = False
+    generated_at: int
+    announcements: list[HomeAnnouncementItem] = Field(default_factory=list)

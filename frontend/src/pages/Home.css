@@ -38,8 +38,8 @@
 
 .hm010-header-main {
   display: grid;
-  grid-template-columns: 240px minmax(420px, 1fr) auto;
-  gap: 28px;
+  grid-template-columns: minmax(230px, max-content) minmax(320px, 1fr) auto;
+  gap: clamp(14px, 2vw, 28px);
   align-items: center;
   padding: 12px 20px;
 }
@@ -53,7 +53,7 @@
 
 .hm010-brand-wrap h1 {
   margin: 0;
-  font-size: clamp(30px, 2.8vw, 56px);
+  font-size: clamp(26px, 2.05vw, 42px);
   line-height: 1;
   font-family: 'Cormorant Garamond', serif;
   font-weight: 700;
@@ -150,6 +150,7 @@
 
 .hm010-search-wrap input {
   width: 100%;
+  min-width: 0;
   border: none;
   padding: 12px 14px 12px 10px;
   font-size: 20px;
@@ -261,9 +262,9 @@
 }
 
 .hm010-main {
-  max-width: 1260px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 18px 20px 30px;
+  padding: 18px clamp(12px, 2vw, 26px) 30px;
 }
 
 /* ===== PEEK CAROUSEL ===== */
@@ -421,13 +422,128 @@
 }
 
 .hm010-section--categories {
-  max-width: 1120px;
-  margin: 0 auto 28px;
+  max-width: none;
+  margin: 0 0 28px;
 }
 
 .hm010-section--ai-picks {
-  max-width: 1120px;
-  margin: 0 auto 28px;
+  max-width: none;
+  margin: 0 0 28px;
+}
+
+.hm010-section--announcements {
+  max-width: none;
+  margin: 0 0 24px;
+}
+
+.hm010-announcement-headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.hm010-announcement-headline p {
+  margin: 0;
+  color: #40515f;
+  font-size: 14px;
+}
+
+.hm010-announcement-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hm010-announcement-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 96px;
+  border: none;
+  border-radius: 12px;
+  padding: 18px 18px 16px;
+  color: #f6f9ff;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(20, 38, 68, 0.22);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+  background-size: cover;
+  background-position: center;
+}
+
+.hm010-announcement-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(20, 38, 68, 0.26);
+}
+
+.hm010-announcement-card strong {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-bottom: 6px;
+  font-size: 17px;
+  letter-spacing: 0.1px;
+}
+
+.hm010-announcement-card span {
+  position: relative;
+  z-index: 1;
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  opacity: 0.94;
+}
+
+.hm010-announcement-card::after {
+  content: "";
+  position: absolute;
+  inset: auto -40px -40px auto;
+  width: 140px;
+  height: 140px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  filter: blur(0.5px);
+}
+
+.hm010-announcement-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(8, 14, 30, 0.22));
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hm010-announcement-card--teal {
+  background: linear-gradient(130deg, #004a66 0%, #127fa4 55%, #3db4dd 100%);
+}
+
+.hm010-announcement-card--coral {
+  background: linear-gradient(130deg, #7c1520 0%, #d1404d 48%, #ef7f7f 100%);
+}
+
+.hm010-announcement-card--sand {
+  color: #2b1b08;
+  background: linear-gradient(130deg, #efe6cf 0%, #dfd4b4 48%, #f2ead7 100%);
+  box-shadow: 0 10px 28px rgba(98, 78, 34, 0.2);
+}
+
+.hm010-announcement-card--indigo {
+  background: linear-gradient(130deg, #17265d 0%, #394ea8 52%, #7888d4 100%);
+}
+
+.hm010-announcement-card--mint {
+  color: #0e2e26;
+  background: linear-gradient(130deg, #d8f7ef 0%, #b8ecd8 50%, #e8fff6 100%);
+  box-shadow: 0 10px 28px rgba(26, 97, 80, 0.2);
+}
+
+.hm010-announcement-card--amber {
+  color: #2b1600;
+  background: linear-gradient(130deg, #ffe3ad 0%, #ffcc70 50%, #ffe7bb 100%);
+  box-shadow: 0 10px 28px rgba(118, 73, 15, 0.2);
 }
 
 .hm010-ai-headline {
@@ -494,8 +610,8 @@
 }
 
 .hm010-section--product-reel {
-  max-width: 1120px;
-  margin: 0 auto 34px;
+  max-width: none;
+  margin: 0 0 34px;
 }
 
 .hm010-section--product-reel h2 {
@@ -1287,25 +1403,26 @@
 
 @media (max-width: 1200px) {
   .hm010-brand-wrap h1 {
-    font-size: 34px;
+    font-size: 30px;
   }
 
   .hm010-logo {
-    width: 72px;
-    height: 72px;
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
   }
 
   .hm010-logo svg {
-    width: 30px;
-    height: 30px;
+    width: 22px;
+    height: 22px;
   }
 
   .hm010-logo span {
-    font-size: 11px;
+    font-size: 7px;
   }
 
   .hm010-logo strong {
-    font-size: 12px;
+    font-size: 8px;
   }
 
   .hm010-hero-slide p {
@@ -1322,8 +1439,16 @@
 }
 
 @media (max-width: 900px) {
+  .hm010-header-main {
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr) auto;
+  }
+
   .hm010-actions {
     flex-wrap: wrap;
+  }
+
+  .hm010-announcement-grid {
+    grid-template-columns: 1fr;
   }
 
   .hm010-header-strip {
