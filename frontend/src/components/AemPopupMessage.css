@@ -11,19 +11,33 @@
 }
 
 .aem-popup-card {
-  width: fit-content;
-  max-width: 95vw;
+  position: relative;
+  width: min(920px, 95vw);
   border-radius: 28px;
   padding: 32px;
-  background: linear-gradient(180deg, #fff6c5 0%, #ffe58d 100%);
-  border: 3px solid #0a4f96;
+  background: #ffffff;
+  border: 3px solid #000000;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
+.aem-popup-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #000000;
+  font-size: 1.6rem;
+  line-height: 1;
+  font-weight: 300;
+  cursor: pointer;
+}
+
 .aem-popup-title {
   margin: 0 0 12px;
-  color: #0a4f96;
+  color: #000000;
   font-size: clamp(1.8rem, 4vw, 3rem);
   line-height: 1.1;
   font-weight: 900;
@@ -70,20 +84,25 @@
   font-size: 1rem;
   font-weight: 800;
   line-height: 1;
+  white-space: nowrap;
   font-family: inherit;
   text-decoration: none;
-  border: 2px solid #0a4f96;
+  border: 2px solid #000000;
   cursor: pointer;
 }
 
 .aem-popup-btn-primary {
-  background: #0a4f96;
+  background: #000000;
   color: #fff;
 }
 
 .aem-popup-btn-secondary {
-  background: #fff;
-  color: #0a4f96;
+  background: #ffffff;
+  color: #000000;
+}
+
+.aem-popup-btn-secondary:hover {
+  background: #f0f0f0;
 }
 
 @media (max-width: 640px) {
