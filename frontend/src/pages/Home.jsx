@@ -52,6 +52,26 @@ const fallbackHeroSlides = carouselMeta.map((entry) => ({
   fileName: entry.fileName,
 }))
 
+// Promotional landing banners shown between Category and Featured Items.
+const landingBanners = [
+  'Home Page 1.png',
+  'Home page 2.png',
+  'Home page 3.png',
+  'Home page 4.png',
+  'Home page 5.png',
+  'Home page 6.png',
+  'Home page 7.png',
+  'Home Page 8.png',
+  'Home Page 9.png',
+  'Home Page 10.png',
+  'Home Page 11.png',
+  'Home Page 12.png',
+].map((fileName, index) => ({
+  fileName,
+  imageUrl: `/landing-banners/${encodeURIComponent(fileName)}`,
+  alt: `Promotion banner ${index + 1}`,
+}))
+
 export default function Home({ onAddToCart }) {
   const navigate = useNavigate()
   // Don't use search params on home page anymore - search goes to /search page
@@ -453,6 +473,22 @@ export default function Home({ onAddToCart }) {
           ) : (
             <p className="hm010-loading">No recommended products right now.</p>
           )}
+        </section>
+
+        {/* PROMO BANNERS — stacked one by one below recommendations */}
+        <section className="hm010-section hm010-section--banners" aria-label="Promotions">
+          <div className="hm010-banner-list">
+            {landingBanners.map((banner) => (
+              <div key={banner.fileName} className="hm010-banner-stage">
+                <img
+                  className="hm010-banner-image"
+                  src={banner.imageUrl}
+                  alt={banner.alt}
+                  loading="lazy"
+                />
+              </div>
+            ))}
+          </div>
         </section>
       </main>
 
