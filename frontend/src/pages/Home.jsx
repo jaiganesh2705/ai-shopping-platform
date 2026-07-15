@@ -55,6 +55,26 @@ const fallbackHeroSlides = carouselMeta.map((entry) => ({
   fileName: entry.fileName,
 }))
 
+// Promotional landing banners shown between Category and Featured Items.
+const landingBanners = [
+  'Home Page 1.png',
+  'Home page 2.png',
+  'Home page 3.png',
+  'Home page 4.png',
+  'Home page 5.png',
+  'Home page 6.png',
+  'Home page 7.png',
+  'Home Page 8.png',
+  'Home Page 9.png',
+  'Home Page 10.png',
+  'Home Page 11.png',
+  'Home Page 12.png',
+].map((fileName, index) => ({
+  fileName,
+  imageUrl: `/landing-banners/${encodeURIComponent(fileName)}`,
+  alt: `Promotion banner ${index + 1}`,
+}))
+
 export default function Home({ onAddToCart }) {
   const navigate = useNavigate()
   // Don't use search params on home page anymore - search goes to /search page
@@ -575,44 +595,86 @@ export default function Home({ onAddToCart }) {
           )}
         </section>
 
-        <section className="hm010-section hm010-section--product-reel">
-          <div className="hm010-section-header">
-            <h2>Recently viewed</h2>
-            {recentlyViewedPool.length > reelSize && (
-              <div className="hm010-reel-controls">
-                <button
-                  className="hm010-reel-arrow-btn"
-                  type="button"
-                  aria-label="Previous recently viewed products"
-                  disabled={recentlyViewedOffset === 0}
-                  onClick={() => setRecentlyViewedOffset((p) => Math.max(0, p - reelSize))}
-                >
-                  <span aria-hidden="true">&#x2039;</span>
-                </button>
-                <button
-                  className="hm010-reel-arrow-btn"
-                  type="button"
-                  aria-label="Next recently viewed products"
-                  disabled={recentlyViewedOffset + reelSize >= recentlyViewedPool.length}
-                  onClick={() => setRecentlyViewedOffset((p) => p + reelSize)}
-                >
-                  <span aria-hidden="true">&#x203A;</span>
-                </button>
-              </div>
-            )}
-          </div>
-          {recentlyViewedVisible.length > 0 ? (
-            <div className="hm010-recommended-row">
-              {recentlyViewedVisible.map((p) => (
-                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} onAddToCart={onAddToCart} trackingContext="home-recently-viewed" />
-              ))}
-            </div>
-          ) : recentlyViewedLoading ? (
-            <p className="hm010-loading">Loading recently viewed products...</p>
-          ) : (
-            <p className="hm010-loading">No recently viewed products yet.</p>
-          )}
-        </section>
+{/* RECENTLY VIEWED */}
+<section className="hm010-section hm010-section--product-reel">
+  <div className="hm010-section-header">
+    <h2>Recently viewed</h2>
+
+    {recentlyViewedPool.length > reelSize && (
+      <div className="hm010-reel-controls">
+        <button
+          className="hm010-reel-arrow-btn"
+          type="button"
+          aria-label="Previous recently viewed products"
+          disabled={recentlyViewedOffset === 0}
+          onClick={() =>
+            setRecentlyViewedOffset((p) => Math.max(0, p - reelSize))
+          }
+        >
+          <span aria-hidden="true">&#x2039;</span>
+        </button>
+
+        <button
+          className="hm010-reel-arrow-btn"
+          type="button"
+          aria-label="Next recently viewed products"
+          disabled={
+            recentlyViewedOffset + reelSize >= recentlyViewedPool.length
+          }
+          onClick={() =>
+            setRecentlyViewedOffset((p) => p + reelSize)
+          }
+        >
+          <span aria-hidden="true">&#x203A;</span>
+        </button>
+      </div>
+    )}
+  </div>
+
+  {recentlyViewedVisible.length > 0 ? (
+    <div className="hm010-recommended-row">
+      {recentlyViewedVisible.map((p) => (
+        <ProductCard
+          key={p.id}
+          product={p}
+          onSelect={handleSelectProduct}
+          onAddToCart={onAddToCart}
+          trackingContext="home-recently-viewed"
+        />
+      ))}
+    </div>
+  ) : recentlyViewedLoading ? (
+    <p className="hm010-loading">
+      Loading recently viewed products...
+    </p>
+  ) : (
+    <p className="hm010-loading">
+      No recently viewed products yet.
+    </p>
+  )}
+</section>
+
+{/* PROMO BANNERS — stacked one by one below recommendations */}
+<section
+  className="hm010-section hm010-section--banners"
+  aria-label="Promotions"
+>
+  <div className="hm010-banner-list">
+    {landingBanners.map((banner) => (
+      <div
+        key={banner.fileName}
+        className="hm010-banner-stage"
+      >
+        <img
+          src={banner.imageUrl}
+          alt={banner.alt}
+          className="hm010-banner-image"
+          loading="lazy"
+        />
+      </div>
+    ))}
+  </div>
+</section>
       </main>
 
       {/* Product detail drawer — slides in from the right */}
