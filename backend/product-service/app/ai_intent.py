@@ -193,3 +193,245 @@ def extract_search_intent(query_text: str) -> tuple[dict[str, Any], str, bool]:
     except Exception as exc:  # noqa: BLE001
         logger.warning("AI intent extraction fallback activated: %s", exc)
         return fallback_payload, "fallback", True
+
+
+# ============================================================================
+# AI Theme Palette Generation
+# ============================================================================
+
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _is_valid_hex(value: str) -> bool:
+    return bool(_HEX_RE.match(str(value).strip()))
+
+
+def _palette_to_css_vars(p: dict[str, str]) -> dict[str, str]:
+    """Map Gemini raw palette keys to frontend CSS custom property names."""
+    primary = p.get("primary", "#0058a3")
+    primary_light = p.get("primary_light", "#00a8ff")
+    page_bg = p.get("page_bg", "#f5f5f5")
+    header_start = p.get("header_bg_start", "#ffffff")
+    header_end = p.get("header_bg_end", "#ffffff")
+    nav_start = p.get("nav_bg_start", "#0058a3")
+    nav_end = p.get("nav_bg_end", "#004080")
+    header_text = p.get("header_text", "#111111")
+    badge_start = p.get("reco_badge_bg_start", "#ffe9d9")
+    badge_end = p.get("reco_badge_bg_end", "#ffd0a8")
+
+    return {
+        "--tm-primary":              primary,
+        "--tm-primary-light":        primary_light,
+        "--tm-page-bg":              page_bg,
+        "--tm-header-bg":            f"linear-gradient(180deg,{header_start} 0%,{header_end} 100%)",
+        "--tm-header-shadow":        f"0 4px 20px {primary}44",
+        "--tm-header-text":          header_text,
+        "--tm-header-icon-color":    primary_light,
+        "--tm-nav-bar-bg":           f"linear-gradient(180deg,{nav_start} 0%,{nav_end} 100%)",
+        "--tm-nav-btn-color":        p.get("nav_text", "#ffffff"),
+        "--tm-nav-stripe":           primary,
+        "--tm-btn-text":             "#ffffff",
+        "--tm-logo-from":            p.get("logo_from", "#496f67"),
+        "--tm-logo-to":              p.get("logo_to", "#31556d"),
+        "--tm-search-bg":            "rgba(255,255,255,0.2)",
+        "--tm-search-border":        f"{primary}55",
+        "--tm-search-text":          header_text,
+        "--tm-search-placeholder":   f"{header_text}88",
+        "--tm-search-glow-focus":    f"0 0 0 4px {primary_light}44,0 10px 24px {primary}44",
+        "--tm-section-title":        p.get("section_title", "#111111"),
+        "--tm-category-text":        p.get("section_title", "#111111"),
+        "--tm-category-subtext":     primary,
+        "--tm-secondary-text":       p.get("section_title", "#464646"),
+        "--tm-reel-container-bg":    f"linear-gradient(145deg,rgba(255,255,255,0.95),{page_bg})",
+        "--tm-reel-container-border": f"{primary}28",
+        "--tm-reel-btn-bg":          f"radial-gradient(circle at 30% 30%,#ffffff,{page_bg} 75%)",
+        "--tm-reel-btn-border":      f"{primary}22",
+        "--tm-reel-btn-color":       p.get("section_title", "#0f3e68"),
+        "--tm-reel-hover-border":    f"{primary}60",
+        "--tm-reel-hover-color":     primary_light,
+        "--tm-price-color":          p.get("price_color", "#f04400"),
+        "--tm-reco-badge-bg":        f"linear-gradient(120deg,{badge_start},{badge_end})",
+        "--tm-reco-badge-fg":        p.get("reco_badge_text", "#6b2a00"),
+        "--tm-footer-bg":            p.get("footer_bg", "#f0f4fa"),
+        "--tm-footer-text":          p.get("footer_text", "#111111"),
+    }
+
+
+def _call_vertex_gemini_theme(description: str) -> dict[str, str]:
+    project = os.getenv("VERTEX_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+    location = os.getenv("VERTEX_LOCATION") or os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
+    model_name = os.getenv("VERTEX_INTENT_MODEL", "gemini-1.5-flash")
+
+    if not project:
+        raise RuntimeError("Missing VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT")
+
+    import vertexai
+    from vertexai.generative_models import GenerativeModel
+
+    vertexai.init(project=project, location=location)
+    model = GenerativeModel(model_name)
+
+    prompt = f"""You are a professional UI/UX color palette designer.
+Generate a vibrant, cohesive color palette for the e-commerce theme: "{description}"
+
+Return ONLY valid JSON with exactly these keys (all values must be valid 6-digit hex codes like #1a7340):
+{{
+  "theme_name": "Short display name max 30 chars",
+  "primary": "#hexcode",
+  "primary_light": "#hexcode",
+  "page_bg": "#hexcode",
+  "header_bg_start": "#hexcode",
+  "header_bg_end": "#hexcode",
+  "header_text": "#hexcode",
+  "nav_bg_start": "#hexcode",
+  "nav_bg_end": "#hexcode",
+  "nav_text": "#hexcode",
+  "section_title": "#hexcode",
+  "price_color": "#hexcode",
+  "reco_badge_bg_start": "#hexcode",
+  "reco_badge_bg_end": "#hexcode",
+  "reco_badge_text": "#hexcode",
+  "footer_bg": "#hexcode",
+  "footer_text": "#hexcode",
+  "logo_from": "#hexcode",
+  "logo_to": "#hexcode"
+}}
+
+Rules: header_text must contrast strongly with header_bg_start. page_bg must be very light. nav_text must be readable on nav_bg_start. Return ONLY the JSON object, no markdown, no explanation."""
+
+    response = model.generate_content(prompt)
+    response_text = getattr(response, "text", "") or ""
+    if not response_text:
+        raise RuntimeError("Empty model response")
+    return _extract_json_object(response_text)
+
+
+def generate_theme_palette(description: str) -> tuple[str, dict[str, str], str, bool]:
+    """
+    Generate a UI color palette from a theme description using Vertex Gemini.
+
+    Returns:
+        tuple(theme_name, css_vars_dict, source, fallback_used)
+    """
+    try:
+        raw = _call_vertex_gemini_theme(description)
+
+        required = ("primary", "primary_light", "page_bg", "header_bg_start", "header_bg_end", "header_text")
+        for key in required:
+            if not _is_valid_hex(raw.get(key, "")):
+                raise ValueError(f"Invalid hex for {key}: {raw.get(key)!r}")
+
+        theme_name = str(raw.get("theme_name", description)).strip()[:60]
+        css_vars = _palette_to_css_vars(raw)
+        logger.info("theme_generation source=gemini description=%s theme_name=%s", description[:80], theme_name)
+        return theme_name, css_vars, "gemini", False
+
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("AI theme generation fallback: %s", exc)
+        # Return classic palette so the frontend still gets a usable response
+        classic = _palette_to_css_vars({
+            "theme_name": description,
+            "primary": "#0058a3", "primary_light": "#00a8ff",
+            "page_bg": "#f5f5f5",
+            "header_bg_start": "#ffffff", "header_bg_end": "#ffffff",
+            "header_text": "#111111",
+            "nav_bg_start": "#0058a3", "nav_bg_end": "#004080",
+            "nav_text": "#ffffff",
+            "section_title": "#111111",
+            "price_color": "#f04400",
+            "reco_badge_bg_start": "#ffe9d9", "reco_badge_bg_end": "#ffd0a8",
+            "reco_badge_text": "#6b2a00",
+            "footer_bg": "#f0f4fa", "footer_text": "#111111",
+            "logo_from": "#496f67", "logo_to": "#31556d",
+        })
+        return description, classic, "fallback", True
+
+
+# ============================================================================
+# AI Mascot Sticker Generation
+# ============================================================================
+
+_MASCOT_FALLBACKS: dict[str, tuple[str, str, str, str]] = {
+    "panda":    ("🐼", "Po the Panda",    "There is no secret ingredient!",  "#2d5a1b"),
+    "ronaldo":  ("⚽", "CR7",              "Your dedication is your destiny!", "#d4af37"),
+    "football": ("⚽", "Football Mascot",  "GOOOAL!",                          "#1a7340"),
+    "soccer":   ("⚽", "Soccer Star",      "Kick it!",                         "#1a7340"),
+    "lion":     ("🦁", "Lion King",        "Remember who you are.",            "#c8860a"),
+    "tiger":    ("🐯", "Tiger",            "Rawr!",                            "#e65c00"),
+    "sofa":     ("🛋️", "Sofa King",        "Sit back, relax, shop!",           "#8b4513"),
+    "bed":      ("🛏️", "Sleep Master",     "Dream big, sleep bigger.",         "#4a90d9"),
+    "chair":    ("🪑", "Chair Champion",   "Take a seat!",                     "#6b4423"),
+    "ninja":    ("🥷", "Shadow Ninja",     "Swift as the wind!",               "#1a1a2e"),
+}
+
+
+def _call_vertex_gemini_mascot(query: str) -> dict[str, Any]:
+    project = os.getenv("VERTEX_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+    location = os.getenv("VERTEX_LOCATION") or os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
+    model_name = os.getenv("VERTEX_INTENT_MODEL", "gemini-1.5-flash")
+
+    if not project:
+        raise RuntimeError("Missing VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT")
+
+    import vertexai
+    from vertexai.generative_models import GenerativeModel
+
+    vertexai.init(project=project, location=location)
+    model = GenerativeModel(model_name)
+
+    prompt = f"""You are a creative SVG sticker artist. Generate a fun mascot sticker for this search: "{query}"
+
+Return ONLY a valid JSON object with these exact fields:
+{{
+  "character_name": "catchy character name max 24 chars",
+  "emoji": "single most fitting emoji",
+  "tagline": "memorable fun phrase max 70 chars",
+  "accent_color": "#hexcolor",
+  "svg_code": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>...elements...</svg>"
+}}
+
+SVG requirements:
+- viewBox MUST be '0 0 200 200' and use ONLY single quotes for all SVG attributes
+- Max 25 SVG elements, simple cute cartoon style inspired by the query
+- Bright vibrant colors, circular or rounded background shape
+- Add simple face if drawing a character (circle eyes, curved smile path)
+- No text elements, no script elements inside SVG
+- Complete valid standalone SVG only
+
+Return ONLY the JSON, no markdown, no explanation."""
+
+    response = model.generate_content(prompt)
+    response_text = getattr(response, "text", "") or ""
+    if not response_text:
+        raise RuntimeError("Empty mascot model response")
+    return _extract_json_object(response_text)
+
+
+def generate_mascot_sticker(query: str) -> tuple[str, str, str, str, str, str, bool]:
+    """
+    Generate a mascot sticker (SVG + personality) for a search query via Vertex Gemini.
+
+    Returns:
+        tuple(character_name, emoji, tagline, accent_color, svg_code, source, fallback_used)
+    """
+    try:
+        raw = _call_vertex_gemini_mascot(query)
+        character_name = str(raw.get("character_name", query)).strip()[:60]
+        emoji         = str(raw.get("emoji", "✨")).strip()[:8]
+        tagline       = str(raw.get("tagline", "")).strip()[:120]
+        accent_color  = str(raw.get("accent_color", "#0058a3")).strip()
+        svg_code      = str(raw.get("svg_code", "")).strip()
+
+        if not _is_valid_hex(accent_color):
+            accent_color = "#0058a3"
+
+        logger.info("mascot_generation source=gemini query=%s character=%s", query[:80], character_name)
+        return character_name, emoji, tagline, accent_color, svg_code, "gemini", False
+
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Mascot generation fallback: %s", exc)
+        q_lower = query.lower()
+        for kw, (emoji, name, tagline, color) in _MASCOT_FALLBACKS.items():
+            if kw in q_lower:
+                return name, emoji, tagline, color, "", "fallback", True
+        return query.title(), "✨", f"Searching for {query}...", "#0058a3", "", "fallback", True

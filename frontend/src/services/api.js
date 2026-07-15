@@ -173,6 +173,20 @@ export const getPersonalizedRecommendations = ({ userId, sessionId, limit = 10 }
     },
   })
 
+export const getProductRecommendations = (productId, limit = 10) =>
+  productApi.get(`/analytics/recommendations/${productId}`, {
+    params: { limit },
+  })
+
+export const getRecentlyViewed = ({ userId, sessionId, limit = 10 } = {}) =>
+  productApi.get('/analytics/recently-viewed', {
+    params: {
+      user_id: userId ?? undefined,
+      session_id: sessionId ?? undefined,
+      limit,
+    },
+  })
+
 export const getTrendingSearches = (limit = 10) =>
   productApi.get('/analytics/trending-searches', { params: { limit } })
 
@@ -188,5 +202,11 @@ export const getSearchSynonyms = (term = '') =>
 
 export const getSearchFilters = () =>
   productApi.get('/search/filters')
+
+export const generateAITheme = (description) =>
+  productApi.post('/search/generate-theme', { description })
+
+export const generateMascot = (query) =>
+  productApi.post('/search/generate-mascot', { query })
 
 export default api

@@ -113,6 +113,31 @@ class AiIntentResponse(BaseModel):
     latency_ms: float
 
 
+class GenerateThemeRequest(BaseModel):
+    description: str = Field(..., min_length=2, max_length=200)
+
+
+class GenerateThemeResponse(BaseModel):
+    theme_name: str
+    palette: dict[str, str]
+    source: str
+    fallback_used: bool
+
+
+class GenerateMascotRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=200)
+
+
+class GenerateMascotResponse(BaseModel):
+    character_name: str
+    emoji: str
+    tagline: str
+    accent_color: str
+    svg_code: str
+    source: str
+    fallback_used: bool
+
+
 # ============================================================================
 # Semantic Search Analytics Schemas
 # ============================================================================
@@ -208,6 +233,34 @@ class RecommendationItem(BaseModel):
 
 class RecommendationResponse(BaseModel):
     recommendations: list[RecommendationItem]
+    total_count: int
+    source: str
+
+
+class CartSignalLogRequest(BaseModel):
+    """Cart interaction event used for recommendation personalization."""
+
+    product_id: int = Field(..., gt=0)
+    event_type: Literal["add", "remove", "update_qty", "clear"]
+    quantity: int = Field(default=1, ge=0)
+    user_id: int | None = None
+    session_id: str | None = None
+    cart_subtotal: float | None = None
+
+
+class RecentlyViewedItem(BaseModel):
+    product_id: int
+    title: str
+    price: float
+    currency: str
+    brand: str | None = None
+    image_url: str | None = None
+    click_count: int
+    last_viewed_at: datetime
+
+
+class RecentlyViewedResponse(BaseModel):
+    items: list[RecentlyViewedItem]
     total_count: int
     source: str
 

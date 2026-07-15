@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, useNavigate, useSearchParams } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
 
 function HeartIcon() {
@@ -39,10 +39,13 @@ function UserIcon() {
 }
 
 export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount = 0 }) {
+  const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [headerVisible, setHeaderVisible] = useState(true)
+  const lastScrollYRef = useRef(0)
   const userMenuRef = useRef(null)
 
   // Keep input in sync when URL q param changes (e.g. browser back/forward)
@@ -63,6 +66,40 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
       document.removeEventListener('mousedown', handleOutsideClick)
     }
   }, [])
+
+  useEffect(() => {
+    const onScroll = () => {
+      const currentY = window.scrollY
+      const delta = currentY - lastScrollYRef.current
+
+      if (currentY <= 12) {
+        setHeaderVisible(true)
+        lastScrollYRef.current = currentY
+        return
+      }
+
+      // Ignore tiny movements to avoid flicker while finger/trackpad settles.
+      if (Math.abs(delta) < 8) return
+
+      if (delta > 0 && currentY > 120) {
+        setHeaderVisible(false)
+      } else if (delta < 0) {
+        setHeaderVisible(true)
+      }
+
+      lastScrollYRef.current = currentY
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    setHeaderVisible(true)
+    lastScrollYRef.current = 0
+  }, [location.pathname])
 
   const handleSignOut = () => {
     setShowUserMenu(false)
@@ -85,7 +122,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
 
   return (
     <div className="hm010-page">
-      <header className="hm010-header" role="banner">
+      <header className={`hm010-header${headerVisible ? '' : ' hm010-header--hidden'}`} role="banner">
         <div className="hm010-header-main">
           <div
             className="hm010-brand-wrap"
