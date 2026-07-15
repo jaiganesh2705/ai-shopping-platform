@@ -14,7 +14,7 @@ import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services
 import AemPopupMessage from './components/AemPopupMessage'
 import './components/AemPopupMessage.css'
 
-const LOGGED_IN_POPUP_XF_PATH = '/content/experience-fragments/wknd/logged-in-popup/master'
+const LOGGED_IN_POPUP_XF_PATH = '/content/experience-fragments/wknd/popup-offer/master'
 const GUEST_POPUP_XF_PATH = '/content/experience-fragments/wknd/popup-guest-signup/master'
 
 const hasValidAuthToken = (token) => {

@@ -12,13 +12,13 @@
 
 .aem-popup-card {
   position: relative;
-  width: min(920px, 95vw);
+  width: min(760px, 95vw);
   border-radius: 28px;
-  padding: 32px;
+  padding: 28px;
   background: #ffffff;
-  border: 3px solid #000000;
+  border: 3px solid #132b4d;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: 'Trebuchet MS', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 .aem-popup-close {
@@ -36,39 +36,141 @@
 }
 
 .aem-popup-title {
-  margin: 0 0 12px;
+  margin: 0 0 20px;
   color: #000000;
-  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-size: clamp(1.6rem, 3.8vw, 2.4rem);
   line-height: 1.1;
   font-weight: 900;
+  text-align: center;
+  -webkit-text-stroke: 0.6px #ffffff;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 5px rgba(0, 0, 0, 0.25);
 }
 
 .aem-popup-message {
   margin: 0 0 18px;
-  color: #1f2f45;
-  font-size: clamp(1rem, 2.2vw, 1.35rem);
+  color: #1f3a58;
+  font-size: clamp(0.95rem, 2vw, 1.15rem);
   line-height: 1.5;
+  font-weight: 700;
+  text-align: center;
+}
+
+.aem-wheel-stage {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 18px;
+}
+
+.aem-wheel-wrap {
+  position: relative;
+  width: min(360px, 80vw);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+}
+
+.aem-wheel {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 8px solid #122645;
+  box-shadow: 0 10px 26px rgba(12, 29, 53, 0.28);
+  transition: transform 4.1s cubic-bezier(0.12, 0.82, 0.21, 1);
+  background: conic-gradient(
+    #f25f5c 0deg 60deg,
+    #f7b267 60deg 120deg,
+    #70c1b3 120deg 180deg,
+    #247ba0 180deg 240deg,
+    #b388eb 240deg 300deg,
+    #ffe066 300deg 360deg
+  );
+}
+
+.aem-wheel-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  text-align: right;
+  transform-origin: 0 0;
+  transform: rotate(var(--wheel-label-angle)) translateY(-6px);
+  font-size: clamp(0.68rem, 1.7vw, 0.88rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 1.1px #000000;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85), 0 2px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.aem-wheel-pointer {
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 16px solid transparent;
+  border-right: 16px solid transparent;
+  border-top: 30px solid #122645;
+  z-index: 2;
+}
+
+.aem-wheel-center-btn {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 3;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 5px solid #122645;
+  background: radial-gradient(circle at 30% 30%, #ffffff, #e8f0ff);
+  color: #122645;
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+}
+
+.aem-wheel-center-btn:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.aem-popup-spin-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  margin-bottom: 18px;
+}
+
+.aem-popup-win {
+  margin: 0;
+  text-align: center;
+  color: #0f3d24;
+  background: #d8f5e1;
+  border: 1px solid #61be8b;
+  border-radius: 10px;
+  padding: 8px 12px;
   font-weight: 700;
 }
 
-.aem-popup-email {
-  margin-bottom: 16px;
-}
-
-.aem-popup-email input {
-  width: min(100%, 520px);
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 2px solid #0a4f96;
-  background: #fffef2;
-  color: #24344d;
-  font-size: 1rem;
-  font-family: inherit;
+.aem-popup-post-spin-status {
+  margin: 0;
+  text-align: center;
+  color: #143867;
+  font-size: 0.92rem;
+  font-weight: 700;
 }
 
 .aem-popup-actions {
   display: flex;
   gap: 12px;
+  justify-content: center;
   flex-wrap: wrap;
 }
 
@@ -92,23 +194,39 @@
 }
 
 .aem-popup-btn-primary {
-  background: #000000;
+  background: #132b4d;
   color: #fff;
+  border-color: #132b4d;
 }
 
 .aem-popup-btn-secondary {
   background: #ffffff;
-  color: #000000;
+  color: #132b4d;
+  border-color: #132b4d;
 }
 
 .aem-popup-btn-secondary:hover {
-  background: #f0f0f0;
+  background: #e9f2ff;
 }
 
 @media (max-width: 640px) {
   .aem-popup-card {
     border-radius: 20px;
     padding: 20px;
+  }
+
+  .aem-wheel-wrap {
+    width: min(290px, 82vw);
+  }
+
+  .aem-wheel-center-btn {
+    width: 82px;
+    height: 82px;
+    font-size: 0.9rem;
+  }
+
+  .aem-wheel-label {
+    font-size: 0.66rem;
   }
 
   .aem-popup-btn {
