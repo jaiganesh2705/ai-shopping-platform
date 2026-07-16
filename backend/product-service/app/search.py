@@ -5,7 +5,7 @@ Handles advanced product search with synonym expansion, filters, and relevance s
 
 import re
 import hashlib
-from typing import Optional
+from typing import Any, Optional
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
