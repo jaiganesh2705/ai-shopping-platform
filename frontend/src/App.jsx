@@ -107,7 +107,7 @@ export default function App() {
       const res = await addCartItem({
         product_id: product.id,
         product_name: product.title || product.name || 'HomeDeco Product',
-        product_image_url: product.primary_image_url || product.image_url || product.image || null,
+        product_image_url: product.primary_image_url || product.image_url || product.image || product.images?.[0]?.image_url || null,
         unit_price: Number(product.price || 0),
         currency: product.currency || 'JPY',
         quantity: 1,

@@ -75,6 +75,13 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   return (
     <main className="checkout-page">
       <div className="checkout-container">
+        <button
+          type="button"
+          className="checkout-back-button"
+          onClick={() => navigate(-1)}
+        >
+          <span aria-hidden="true">&larr;</span> Back
+        </button>
         <div className="checkout-layout">
           <div className="checkout-main-column">
             <section className="checkout-card checkout-address-card">
@@ -113,7 +120,14 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
                     <article className="checkout-review-item" key={item.id}>
                       <div className="checkout-review-product">
                         <div className="checkout-review-image">
-                          <img src={item.image || inlineProductFallback} alt={item.name} />
+                          <img
+                            src={item.image || inlineProductFallback}
+                            alt={item.name}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null
+                              e.currentTarget.src = inlineProductFallback
+                            }}
+                          />
                         </div>
 
                         <div className="checkout-review-info">
