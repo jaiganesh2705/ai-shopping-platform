@@ -470,6 +470,106 @@ export default function SearchResults({ onAddToCart }) {
           ))}
         </div>
 
+        {/* ROOM TYPE FILTER */}
+        {roomTypes.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Room Type</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {roomTypes.slice(0, 8).map((room) => (
+                <label key={room} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedRoomTypes.includes(room)}
+                    onChange={(e) => {
+                      setSelectedRoomTypes(e.target.checked 
+                        ? [...selectedRoomTypes, room]
+                        : selectedRoomTypes.filter(r => r !== room)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {room}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* STYLE FILTER */}
+        {styles.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Style</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {styles.slice(0, 8).map((style) => (
+                <label key={style} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedStyles.includes(style)}
+                    onChange={(e) => {
+                      setSelectedStyles(e.target.checked 
+                        ? [...selectedStyles, style]
+                        : selectedStyles.filter(s => s !== style)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {style}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MATERIAL FILTER */}
+        {materials.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Material</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {materials.slice(0, 8).map((material) => (
+                <label key={material} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedMaterials.includes(material)}
+                    onChange={(e) => {
+                      setSelectedMaterials(e.target.checked 
+                        ? [...selectedMaterials, material]
+                        : selectedMaterials.filter(m => m !== material)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {material}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MOOD FILTER */}
+        {moods.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Mood</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {moods.slice(0, 8).map((mood) => (
+                <label key={mood} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedMoods.includes(mood)}
+                    onChange={(e) => {
+                      setSelectedMoods(e.target.checked 
+                        ? [...selectedMoods, mood]
+                        : selectedMoods.filter(m => m !== mood)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {mood}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* CLEAR FILTERS */}
         <button
           onClick={() => {
@@ -479,6 +579,10 @@ export default function SearchResults({ onAddToCart }) {
             setInStock(false)
             setSelectedCategory('')
             setMinRating(0)
+            setSelectedRoomTypes([])
+            setSelectedStyles([])
+            setSelectedMaterials([])
+            setSelectedMoods([])
           }}
           style={{
             width: '100%',
