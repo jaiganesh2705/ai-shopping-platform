@@ -70,11 +70,12 @@ export default function SearchResults({ onAddToCart }) {
           setMaxPrice(filterRes.data.price_range.max)
           setPriceRange([filterRes.data.price_range.min, filterRes.data.price_range.max])
         }
-        // Load AI-based facets
-        if (filterRes.data?.color_tones) setColorTones(filterRes.data.color_tones)
-        if (filterRes.data?.styles) setStyles(filterRes.data.styles)
-        if (filterRes.data?.materials) setMaterials(filterRes.data.materials)
-        if (filterRes.data?.moods) setMoods(filterRes.data.moods)
+        // Load AI-based facets — normalize to plain strings (backend may return {label,count} or strings)
+        const toStrings = (arr) => (arr || []).map((f) => (typeof f === 'object' ? f.label || String(f) : f)).filter(Boolean)
+        if (filterRes.data?.color_tones) setColorTones(toStrings(filterRes.data.color_tones))
+        if (filterRes.data?.styles) setStyles(toStrings(filterRes.data.styles))
+        if (filterRes.data?.materials) setMaterials(toStrings(filterRes.data.materials))
+        if (filterRes.data?.moods) setMoods(toStrings(filterRes.data.moods))
         if (filterRes.data?.stock_status) setStockStatus(filterRes.data.stock_status)
         if (catRes.data?.items) setCategories(catRes.data.items)
       })
@@ -487,7 +488,7 @@ export default function SearchResults({ onAddToCart }) {
                     }}
                     style={{ marginRight: '8px', cursor: 'pointer' }}
                   />
-                  {tone.charAt(0).toUpperCase() + tone.slice(1)}
+                  {(() => { const s = String(tone || ''); return s.charAt(0).toUpperCase() + s.slice(1) })()}
                 </label>
               ))}
             </div>

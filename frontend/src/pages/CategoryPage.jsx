@@ -93,10 +93,12 @@ export default function CategoryPage({ onAddToCart }) {
           setPriceRange([res.data.price_range.min, res.data.price_range.max])
         }
         // Load AI-based facets
-        if (res.data?.color_tones) setColorTones(res.data.color_tones)
-        if (res.data?.styles) setStyles(res.data.styles)
-        if (res.data?.materials) setMaterials(res.data.materials)
-        if (res.data?.moods) setMoods(res.data.moods)
+        // Normalize facets to plain strings (backend may return {label,count} objects or strings)
+        const toStrings = (arr) => (arr || []).map((f) => (typeof f === 'object' ? f.label || String(f) : f)).filter(Boolean)
+        if (res.data?.color_tones) setColorTones(toStrings(res.data.color_tones))
+        if (res.data?.styles) setStyles(toStrings(res.data.styles))
+        if (res.data?.materials) setMaterials(toStrings(res.data.materials))
+        if (res.data?.moods) setMoods(toStrings(res.data.moods))
       })
       .catch(() => {})
   }, [])
@@ -438,7 +440,7 @@ export default function CategoryPage({ onAddToCart }) {
                         }}
                         style={{ marginRight: '8px', cursor: 'pointer' }}
                       />
-                      {tone.charAt(0).toUpperCase() + tone.slice(1)}
+                      {(() => { const s = String(tone || ''); return s.charAt(0).toUpperCase() + s.slice(1) })()}
                     </label>
                   ))}
                 </div>

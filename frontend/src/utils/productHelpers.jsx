@@ -19,7 +19,8 @@ let signedUrlCache = {}
 // Function to fetch signed URLs from backend
 export async function fetchCategoryImageSignedUrls(filenames) {
   try {
-    const response = await fetch('/api/v1/categories/images/signed-urls', {
+    // Must use /product-api/ prefix — nginx routes /api to user-service, not product-service
+    const response = await fetch('/product-api/api/v1/categories/images/signed-urls', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ filenames })

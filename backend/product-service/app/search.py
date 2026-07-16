@@ -935,8 +935,13 @@ def _extract_ai_facets(db: Session, query: Any, facet_type: str) -> list[dict]:
             {"label": facet, "count": count}
             for facet, count in sorted(facet_counts.items(), key=lambda x: x[1], reverse=True)
             if count > 0
-        ]
-        return result[:10]  # Return top 10 facets per category
+        # Return plain label strings sorted by count (frontend expects strings, not dicts)
+        result = sorted(
+            [facet for facet, count in facet_counts.items() if count > 0],
+            key=lambda f: facet_counts[f],
+            reverse=True,
+        )
+        return result[:10]
     except Exception:
         # Return empty list on error for graceful degradation
         return []
