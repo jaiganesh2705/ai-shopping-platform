@@ -83,10 +83,19 @@ export default function App() {
   const handleAddToCart = async (product) => {
     setCartMessage(`${product.title || product.name || 'Item'} added to cart.`)
     try {
+      const detailImageUrl = Array.isArray(product.images) && product.images.length
+        ? (product.images.find((img) => img.is_primary) || product.images[0]).image_url
+        : null
+      const resolvedImageUrl = detailImageUrl
+        || product.primary_image_url
+        || product.image_url
+        || product.image
+        || null
+
       const res = await addCartItem({
         product_id: product.id,
         product_name: product.title || product.name || 'HomeDeco Product',
-        product_image_url: product.primary_image_url || product.image_url || product.image || null,
+        product_image_url: resolvedImageUrl,
         unit_price: Number(product.price || 0),
         currency: product.currency || 'JPY',
         quantity: Math.max(1, Number(product.quantity || 1)),

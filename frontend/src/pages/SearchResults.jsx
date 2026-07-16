@@ -77,74 +77,78 @@ export default function SearchResults({ onAddToCart }) {
     }
 
     setLoading(true)
-    
-    // Determine if this is a sentence-style query.
-    const wordCount = searchQuery.trim().split(/\s+/).length
-    const styleSignal = /style|vibe|setup|premium|cozy|minimal|modern|look/i.test(searchQuery)
+
+    const trimmedQuery = searchQuery.trim()
+    const wordCount = trimmedQuery.split(/\s+/).length
+    const styleSignal = /style|vibe|setup|premium|cozy|minimal|modern|look/i.test(trimmedQuery)
     const useSentenceQuery = wordCount >= 3 || styleSignal
-    
-    // If sentence query, extract intent first
+
+    const commonFilters = {
+      categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
+      brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
+      minPrice: priceRange[0],
+      maxPrice: priceRange[1],
+      inStock,
+      sortBy,
+      limit: 100,
+      offset: 0,
+    }
+
+    const applyClientFilters = (items) => {
+      if (!Array.isArray(items)) return []
+      let filtered = items
+      if (minRating > 0) {
+        filtered = filtered.filter((p) => Number(p.rating_avg || 0) >= minRating)
+      }
+      if (selectedBrands.length > 1) {
+        const allowedBrands = new Set(selectedBrands.map((b) => (b || '').toLowerCase()))
+        filtered = filtered.filter((p) => allowedBrands.has(String(p.brand || '').toLowerCase()))
+      }
+      return filtered
+    }
+
     if (useSentenceQuery) {
-      extractSearchIntent(searchQuery.trim())
+      extractSearchIntent(trimmedQuery)
         .then((intentRes) => {
           const intent = intentRes.data?.payload
           setIntentData(intent)
-          
-          // Use intent path for retrieval (backend auto-detects sentence queries)
-          return searchProducts({
-            q: searchQuery.trim(),
-            categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-            brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-            minPrice: priceRange[0],
-            maxPrice: priceRange[1],
-            inStock,
-            sortBy,
-            limit: 100,
-            offset: 0,
-          }).then((res) => ({ res, intent }))
+          return searchProducts({ q: trimmedQuery, ...commonFilters }).then((res) => ({ res, intent }))
         })
         .then(async ({ res, intent }) => {
           let items = res.data?.items || []
           let count = res.data?.total_count || 0
 
-          // Retry with extracted intent keywords when sentence query has zero lexical matches.
           if (!count && intent?.keywords?.length) {
             const fallbackQuery = intent.keywords
               .filter((k) => typeof k === 'string' && k.trim())
               .slice(0, 4)
               .join(' ')
-
-            if (fallbackQuery && fallbackQuery.toLowerCase() !== searchQuery.trim().toLowerCase()) {
-              const fallbackRes = await searchProducts({
-                q: fallbackQuery,
-                categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-                brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-                minPrice: priceRange[0],
-                maxPrice: priceRange[1],
-                inStock,
-                sortBy,
-                limit: 100,
-                offset: 0,
-              })
+            if (fallbackQuery && fallbackQuery.toLowerCase() !== trimmedQuery.toLowerCase()) {
+              const fallbackRes = await searchProducts({ q: fallbackQuery, ...commonFilters })
               items = fallbackRes.data?.items || []
               count = fallbackRes.data?.total_count || 0
             }
           }
 
-          setResults(items)
-          setTotalCount(count)
+          if (!count && sortBy !== 'relevance') {
+            const retryRes = await searchProducts({ q: trimmedQuery, ...commonFilters, sortBy: 'relevance' })
+            items = retryRes.data?.items || []
+            count = retryRes.data?.total_count || 0
+          }
+
+          const filtered = applyClientFilters(items)
+          setResults(filtered)
+          setTotalCount(filtered.length)
           setAiAssistedSearch(true)
-          // Log search with intent + user identity
           logSearchQuery({
-            query_text: searchQuery.trim(),
+            query_text: trimmedQuery,
             intent: intent?.intent || null,
             user_id: getCurrentUserId(),
             session_id: getSessionId(),
-            result_count: count,
+            result_count: filtered.length,
           }).catch(() => {})
-          // Fire-and-forget mascot generation (intent path)
           setMascotData(null)
-          generateMascot(searchQuery.trim())
+          generateMascot(trimmedQuery)
             .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
             .catch(() => {})
         })
@@ -155,36 +159,31 @@ export default function SearchResults({ onAddToCart }) {
         })
         .finally(() => setLoading(false))
     } else {
-      // Short keyword queries use regular lexical search
-      searchProducts({
-        q: searchQuery.trim(),
-        categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-        brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-        minPrice: priceRange[0],
-        maxPrice: priceRange[1],
-        inStock,
-        sortBy,
-        limit: 100,
-        offset: 0,
-      })
-        .then((res) => {
-          const items = res.data?.items || []
-          const count = res.data?.total_count || 0
-          setResults(items)
-          setTotalCount(count)
+      searchProducts({ q: trimmedQuery, ...commonFilters })
+        .then(async (res) => {
+          let items = res.data?.items || []
+          let count = res.data?.total_count || 0
+
+          if (!count && sortBy !== 'relevance') {
+            const retryRes = await searchProducts({ q: trimmedQuery, ...commonFilters, sortBy: 'relevance' })
+            items = retryRes.data?.items || []
+            count = retryRes.data?.total_count || 0
+          }
+
+          const filtered = applyClientFilters(items)
+          setResults(filtered)
+          setTotalCount(filtered.length)
           setAiAssistedSearch(false)
-          // Log search (no intent for keyword queries)
           logSearchQuery({
-            query_text: searchQuery.trim(),
+            query_text: trimmedQuery,
             intent: null,
             user_id: getCurrentUserId(),
             session_id: getSessionId(),
-            result_count: count,
+            result_count: filtered.length,
           }).catch(() => {})
-          // Fire-and-forget mascot generation
-          if (searchQuery.trim().length >= 3) {
+          if (trimmedQuery.length >= 3) {
             setMascotData(null)
-            generateMascot(searchQuery.trim())
+            generateMascot(trimmedQuery)
               .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
               .catch(() => {})
           }
@@ -195,7 +194,7 @@ export default function SearchResults({ onAddToCart }) {
         })
         .finally(() => setLoading(false))
     }
-  }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory])
+  }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory, minRating])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)

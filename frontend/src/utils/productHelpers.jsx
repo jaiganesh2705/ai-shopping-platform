@@ -80,11 +80,20 @@ export function getCategoryThumb(category) {
   )
 }
 
-export function currencyFormat(value, currency = 'INR') {
+export function currencyFormat(value, currency = 'JPY') {
   const numeric = Number(value || 0)
-  return new Intl.NumberFormat('en-IN', {
+  const normalizedCurrency = (currency || 'JPY').toUpperCase()
+  const localeByCurrency = {
+    JPY: 'ja-JP',
+    INR: 'en-IN',
+    USD: 'en-US',
+    EUR: 'de-DE',
+    GBP: 'en-GB',
+  }
+  const locale = localeByCurrency[normalizedCurrency] || 'en-US'
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
-    currency,
+    currency: normalizedCurrency,
     maximumFractionDigits: 0,
   }).format(numeric)
 }

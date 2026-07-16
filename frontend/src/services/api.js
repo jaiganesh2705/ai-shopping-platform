@@ -244,6 +244,39 @@ export const getHomeAnnouncements = ({
     },
   })
 
+export const startBudgetGame = ({
+  userId,
+  sessionId,
+  roomType = 'living-room',
+  targetBudget = 40000,
+  rounds = 3,
+  optionsPerRound = 3,
+} = {}) =>
+  productApi.post('/ads/games/budget/start', {
+    user_id: userId ?? undefined,
+    session_id: sessionId ?? undefined,
+    room_type: roomType,
+    target_budget: targetBudget,
+    rounds,
+    options_per_round: optionsPerRound,
+  })
+
+export const submitBudgetGameRound = ({
+  gameSessionId,
+  roundNumber,
+  selectedProductId,
+} = {}) =>
+  productApi.post('/ads/games/budget/submit', {
+    game_session_id: gameSessionId,
+    round_number: roundNumber,
+    selected_product_id: selectedProductId,
+  })
+
+export const completeBudgetGame = ({ gameSessionId } = {}) =>
+  productApi.post('/ads/games/budget/complete', {
+    game_session_id: gameSessionId,
+  })
+
 export const logAiCollectionEvent = ({
   collectionId,
   productId,

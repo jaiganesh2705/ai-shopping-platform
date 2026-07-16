@@ -6,12 +6,15 @@ import {
   getCategories,
   getCurrentUserId,
   getHomeAnnouncements,
+  completeBudgetGame,
   getPersonalizedRecommendations,
   getProductRecommendations,
   getProductDetail,
   getProducts,
   getRecentlyViewed,
   getSessionId,
+  startBudgetGame,
+  submitBudgetGameRound,
   searchProducts,
 } from '../services/api'
 import {
@@ -88,6 +91,10 @@ export default function Home({ onAddToCart }) {
   const [carouselTranslate, setCarouselTranslate] = useState(0)
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
   const [remoteAnnouncements, setRemoteAnnouncements] = useState([])
+  const [budgetGameState, setBudgetGameState] = useState(null)
+  const [budgetGameLoading, setBudgetGameLoading] = useState(false)
+  const [budgetGameSubmitting, setBudgetGameSubmitting] = useState(false)
+  const [budgetGameResult, setBudgetGameResult] = useState(null)
   const isFirstSlide = currentSlide === 0
   const isLastSlide = currentSlide === heroSlides.length - 1
 
@@ -282,7 +289,7 @@ export default function Home({ onAddToCart }) {
         body: leadCategory
           ? `AI found top ${leadCategory.title} looks ${moneyText}.`
           : `AI found top home looks ${moneyText}.`,
-        query: leadCategory ? `${leadCategory.title} locally shipped` : 'locally shipped home decor',
+        query: leadCategory?.title || leadRecommended?.title || 'trending home',
         imageUrl: leadRecommended?.primary_image_url || leadRecommended?.image_url || null,
       },
       {
@@ -292,7 +299,7 @@ export default function Home({ onAddToCart }) {
         body: secondaryCategory
           ? `Bundle from ${secondaryCategory.title} to unlock delivery offers.`
           : 'Bundle 2 or more pieces to unlock delivery offers.',
-        query: secondaryCategory ? `${secondaryCategory.title} bundle offer` : 'bundle offer home decor',
+        query: secondaryCategory?.title || recommendedPool[1]?.title || 'home essentials',
         imageUrl: recommendedPool[1]?.primary_image_url || recommendedPool[1]?.image_url || null,
       },
       {
@@ -302,7 +309,7 @@ export default function Home({ onAddToCart }) {
         body: featuredCount
           ? `${featuredCount} featured items boosted by AI relevance signals.`
           : 'Explore AI-ranked picks tuned to your browsing mood.',
-        query: 'home decor sale trending',
+        query: featuredProducts[0]?.title || leadCategory?.title || 'home decor',
         imageUrl: featuredProducts[0]?.primary_image_url || featuredProducts[0]?.image_url || null,
       },
     ]
@@ -489,6 +496,89 @@ export default function Home({ onAddToCart }) {
     navigate(`/ai-collection?${params.toString()}`)
   }
 
+  const handleStartBudgetChallenge = useCallback(() => {
+    if (budgetGameLoading) return
+    setBudgetGameLoading(true)
+    setBudgetGameResult(null)
+
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+    const preferredRoom = categories[0]?.title ? `${categories[0].title.toLowerCase()} room` : 'living-room'
+
+    startBudgetGame({
+      userId,
+      sessionId,
+      roomType: preferredRoom,
+      targetBudget: 40000,
+      rounds: 3,
+      optionsPerRound: 3,
+    })
+      .then((res) => {
+        const payload = res.data || {}
+        setBudgetGameState({
+          gameSessionId: payload.game_session_id,
+          roomType: payload.room_type,
+          targetBudget: payload.target_budget,
+          currency: payload.currency || 'JPY',
+          rounds: payload.rounds || [],
+          roundsTotal: payload.rounds_total || 0,
+          currentRound: 1,
+          runningTotal: 0,
+          remainingBudget: payload.target_budget || 0,
+          selections: {},
+        })
+      })
+      .catch(() => {
+        setBudgetGameState(null)
+      })
+      .finally(() => {
+        setBudgetGameLoading(false)
+      })
+  }, [budgetGameLoading, categories])
+
+  const handleBudgetOptionSelect = useCallback((option) => {
+    if (!budgetGameState || budgetGameSubmitting) return
+    const roundNumber = budgetGameState.currentRound
+    setBudgetGameSubmitting(true)
+
+    submitBudgetGameRound({
+      gameSessionId: budgetGameState.gameSessionId,
+      roundNumber,
+      selectedProductId: option.product_id,
+    })
+      .then(async (res) => {
+        const payload = res.data || {}
+        const nextSelections = {
+          ...budgetGameState.selections,
+          [String(roundNumber)]: option,
+        }
+
+        if (payload.is_complete) {
+          const completeRes = await completeBudgetGame({ gameSessionId: budgetGameState.gameSessionId })
+          setBudgetGameResult(completeRes.data || null)
+        }
+
+        setBudgetGameState((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            selections: nextSelections,
+            runningTotal: payload.running_total ?? prev.runningTotal,
+            remainingBudget: payload.remaining_budget ?? prev.remainingBudget,
+            currentRound: payload.is_complete ? prev.currentRound : Math.min(prev.currentRound + 1, prev.roundsTotal),
+          }
+        })
+      })
+      .catch(() => {})
+      .finally(() => {
+        setBudgetGameSubmitting(false)
+      })
+  }, [budgetGameState, budgetGameSubmitting])
+
+  const activeBudgetRound = budgetGameState
+    ? budgetGameState.rounds.find((round) => round.round_number === budgetGameState.currentRound)
+    : null
+
   return (
     <>
       <main className="hm010-main">
@@ -617,6 +707,65 @@ export default function Home({ onAddToCart }) {
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="hm010-section hm010-section--budget-game" aria-label="Room Budget Challenge">
+          <div className="hm010-budget-headline">
+            <h2>Room Budget Challenge</h2>
+            <p>Pick one item each round and finish the setup under JPY 40,000 to unlock up to 20% offer.</p>
+          </div>
+
+          {!budgetGameState && (
+            <div className="hm010-budget-start-wrap">
+              <button type="button" className="hm010-budget-start-btn" onClick={handleStartBudgetChallenge} disabled={budgetGameLoading}>
+                {budgetGameLoading ? 'Preparing challenge...' : 'Start Challenge'}
+              </button>
+            </div>
+          )}
+
+          {budgetGameState && !budgetGameResult && (
+            <div className="hm010-budget-game-board">
+              <div className="hm010-budget-game-meta">
+                <span>Round {budgetGameState.currentRound} / {budgetGameState.roundsTotal}</span>
+                <span>Spent: JPY {Number(budgetGameState.runningTotal || 0).toLocaleString('en-US')}</span>
+                <span>Left: JPY {Number(Math.max(0, budgetGameState.remainingBudget || 0)).toLocaleString('en-US')}</span>
+              </div>
+
+              <div className="hm010-budget-option-grid">
+                {(activeBudgetRound?.options || []).map((option) => (
+                  <button
+                    key={option.product_id}
+                    type="button"
+                    className="hm010-budget-option-card"
+                    disabled={budgetGameSubmitting}
+                    onClick={() => handleBudgetOptionSelect(option)}
+                  >
+                    <img src={option.image_url || inlineCategoryFallback} alt={option.title} loading="lazy" />
+                    <strong>{option.title}</strong>
+                    <span>JPY {Number(option.price || 0).toLocaleString('en-US')}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {budgetGameResult && (
+            <div className="hm010-budget-result-card">
+              <strong>Challenge Complete</strong>
+              <p>
+                Total: JPY {Number(budgetGameResult.final_total || 0).toLocaleString('en-US')} / Target: JPY {Number(budgetGameResult.target_budget || 0).toLocaleString('en-US')}
+              </p>
+              <p>Score: {budgetGameResult.score}</p>
+              {budgetGameResult.reward?.coupon_code ? (
+                <p className="hm010-budget-reward">Offer unlocked: {budgetGameResult.reward.coupon_code}</p>
+              ) : (
+                <p className="hm010-budget-reward">Play again tomorrow for the next offer challenge.</p>
+              )}
+              <button type="button" className="hm010-budget-start-btn" onClick={handleStartBudgetChallenge}>
+                Play Again
+              </button>
+            </div>
+          )}
         </section>
 
         {/* CATEGORIES — clicking navigates to /category/:slug */}

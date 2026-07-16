@@ -360,3 +360,77 @@ class HomeAdsResponse(BaseModel):
     cache_hit: bool = False
     generated_at: int
     announcements: list[HomeAnnouncementItem] = Field(default_factory=list)
+
+
+class BudgetGameStartRequest(BaseModel):
+    user_id: int | None = None
+    session_id: str | None = Field(default=None, max_length=100)
+    room_type: str = Field(default="living-room", min_length=2, max_length=80)
+    target_budget: float = Field(default=40000, ge=1000, le=500000)
+    rounds: int = Field(default=3, ge=1, le=5)
+    options_per_round: int = Field(default=3, ge=2, le=4)
+
+
+class BudgetGameOption(BaseModel):
+    product_id: int
+    title: str
+    price: float
+    currency: str
+    image_url: str | None = None
+    category_name: str | None = None
+
+
+class BudgetGameRound(BaseModel):
+    round_number: int
+    options: list[BudgetGameOption] = Field(default_factory=list)
+
+
+class BudgetGameStartResponse(BaseModel):
+    game_session_id: str
+    room_type: str
+    target_budget: float
+    currency: str
+    rounds_total: int
+    options_per_round: int
+    rounds: list[BudgetGameRound] = Field(default_factory=list)
+    expires_in_sec: int
+
+
+class BudgetGameSubmitRequest(BaseModel):
+    game_session_id: str = Field(..., min_length=8, max_length=120)
+    round_number: int = Field(..., ge=1, le=5)
+    selected_product_id: int = Field(..., gt=0)
+
+
+class BudgetGameSubmitResponse(BaseModel):
+    game_session_id: str
+    round_number: int
+    selected_product_id: int
+    selected_price: float
+    running_total: float
+    remaining_budget: float
+    rounds_completed: int
+    rounds_total: int
+    is_complete: bool
+    is_within_budget: bool
+
+
+class BudgetGameCompleteRequest(BaseModel):
+    game_session_id: str = Field(..., min_length=8, max_length=120)
+
+
+class BudgetGameReward(BaseModel):
+    reward_type: str = "coupon"
+    reward_value: str
+    coupon_code: str | None = None
+    expires_in_hours: int = 24
+
+
+class BudgetGameCompleteResponse(BaseModel):
+    game_session_id: str
+    is_complete: bool
+    final_total: float
+    target_budget: float
+    is_within_budget: bool
+    score: int
+    reward: BudgetGameReward | None = None
