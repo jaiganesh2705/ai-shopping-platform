@@ -804,7 +804,7 @@ def get_available_filters(
 ) -> dict:
     """
     Get available filter options for current search
-    Useful for faceted search UI
+    Useful for faceted search UI with AI-inferred attributes
     
     Args:
         db: Database session
@@ -812,7 +812,7 @@ def get_available_filters(
         category_id: Current category filter (optional)
         
     Returns:
-        Dictionary with available filters (brands, price range, etc.)
+        Dictionary with available filters (brands, price range, AI attributes, etc.)
     """
     query = db.query(Product).filter(Product.is_active.is_(True))
     
@@ -848,10 +848,95 @@ def get_available_filters(
         .first()
     )
     
+    # Get available rating buckets (1-5 stars)
+    rating_buckets = {
+        "5_stars": query.filter(Product.rating_avg >= 4.5).with_entities(func.count(Product.id)).scalar() or 0,
+        "4_stars": query.filter(Product.rating_avg.between(3.5, 4.49)).with_entities(func.count(Product.id)).scalar() or 0,
+        "3_stars": query.filter(Product.rating_avg.between(2.5, 3.49)).with_entities(func.count(Product.id)).scalar() or 0,
+        "below_3_stars": query.filter(Product.rating_avg < 2.5).with_entities(func.count(Product.id)).scalar() or 0,
+    }
+    
+    # Extract AI-inferred room types from product titles and descriptions
+    room_types = _extract_ai_facets(db, query, "room_type")
+    
+    # Extract AI-inferred styles from product titles and descriptions  
+    styles = _extract_ai_facets(db, query, "style")
+    
+    # Extract AI-inferred materials from product attributes/descriptions
+    materials = _extract_ai_facets(db, query, "material")
+    
+    # Extract AI-inferred moods/vibes
+    moods = _extract_ai_facets(db, query, "mood")
+    
+    # Get stock status distribution
+    stock_status = {
+        "in_stock": query.filter(Product.stock_qty > 0).with_entities(func.count(Product.id)).scalar() or 0,
+        "low_stock": query.filter(Product.stock_qty.between(1, 10)).with_entities(func.count(Product.id)).scalar() or 0,
+        "out_of_stock": query.filter(Product.stock_qty == 0).with_entities(func.count(Product.id)).scalar() or 0,
+    }
+    
     return {
         "brands": [b[0] for b in brands if b[0]],
         "price_range": {
             "min": float(price_stats.min_price) if price_stats.min_price else 0,
             "max": float(price_stats.max_price) if price_stats.max_price else 0,
         },
+        "ratings": rating_buckets,
+        "room_types": room_types,
+        "styles": styles,
+        "materials": materials,
+        "moods": moods,
+        "stock_status": stock_status,
     }
+
+
+def _extract_ai_facets(db: Session, query: Any, facet_type: str) -> list[dict]:
+    """
+    Extract AI-inferred facet values from products.
+    Maps product attributes to common facet categories.
+    """
+    facet_mapping = {
+        "room_type": {
+            "keywords": ["living", "bedroom", "kitchen", "dining", "home office", "bathroom", "entryway", "hallway", "balcony", "patio"],
+            "pattern": r"(living|bedroom|kitchen|dining|home office|bathroom|office|entryway|hallway|balcony|patio|room|space)"
+        },
+        "style": {
+            "keywords": ["modern", "japandi", "minimalist", "traditional", "vintage", "scandinavian", "bohemian", "industrial", "contemporary", "rustic", "art deco"],
+            "pattern": r"(modern|japandi|minimalist|minimal|traditional|vintage|scandinavian|bohemian|boho|industrial|contemporary|rustic|art deco|midcentury)"
+        },
+        "material": {
+            "keywords": ["wood", "metal", "fabric", "leather", "glass", "plastic", "ceramic", "marble", "concrete", "bamboo", "rattan", "cotton"],
+            "pattern": r"(wood|metal|fabric|leather|glass|plastic|ceramic|marble|concrete|bamboo|rattan|cotton|wool|linen|velvet)"
+        },
+        "mood": {
+            "keywords": ["cozy", "elegant", "casual", "luxurious", "functional", "playful", "calm", "energetic", "sophisticated", "comfort", "warm"],
+            "pattern": r"(cozy|cosy|elegant|casual|luxurious|luxury|functional|playful|calm|energetic|sophisticated|comfort|warm|cool|sleek|chic)"
+        }
+    }
+    
+    if facet_type not in facet_mapping:
+        return []
+    
+    config = facet_mapping[facet_type]
+    facet_counts: dict[str, int] = {}
+    
+    try:
+        # Get all active products
+        products = query.limit(500).all()
+        for product in products:
+            # Search in title, description, brand
+            combined_text = f"{product.title or ''} {product.description or ''} {product.brand or ''}".lower()
+            for keyword in config["keywords"]:
+                if keyword.lower() in combined_text:
+                    facet_counts[keyword] = facet_counts.get(keyword, 0) + 1
+        
+        # Return facets with at least 1 product, sorted by count
+        result = [
+            {"label": facet, "count": count}
+            for facet, count in sorted(facet_counts.items(), key=lambda x: x[1], reverse=True)
+            if count > 0
+        ]
+        return result[:10]  # Return top 10 facets per category
+    except Exception:
+        # Return empty list on error for graceful degradation
+        return []

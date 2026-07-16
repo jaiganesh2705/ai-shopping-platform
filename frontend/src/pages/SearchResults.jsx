@@ -46,6 +46,16 @@ export default function SearchResults({ onAddToCart }) {
   const [categories, setCategories] = useState([])
   const [selectedCategory, setSelectedCategory] = useState('')
   const [minRating, setMinRating] = useState(0)
+  // AI-based filter facets
+  const [roomTypes, setRoomTypes] = useState([])
+  const [selectedRoomTypes, setSelectedRoomTypes] = useState([])
+  const [styles, setStyles] = useState([])
+  const [selectedStyles, setSelectedStyles] = useState([])
+  const [materials, setMaterials] = useState([])
+  const [selectedMaterials, setSelectedMaterials] = useState([])
+  const [moods, setMoods] = useState([])
+  const [selectedMoods, setSelectedMoods] = useState([])
+  const [stockStatus, setStockStatus] = useState({})
 
   // Load filter options
   useEffect(() => {
@@ -60,6 +70,12 @@ export default function SearchResults({ onAddToCart }) {
           setMaxPrice(filterRes.data.price_range.max)
           setPriceRange([filterRes.data.price_range.min, filterRes.data.price_range.max])
         }
+        // Load AI-based facets
+        if (filterRes.data?.room_types) setRoomTypes(filterRes.data.room_types)
+        if (filterRes.data?.styles) setStyles(filterRes.data.styles)
+        if (filterRes.data?.materials) setMaterials(filterRes.data.materials)
+        if (filterRes.data?.moods) setMoods(filterRes.data.moods)
+        if (filterRes.data?.stock_status) setStockStatus(filterRes.data.stock_status)
         if (catRes.data?.items) setCategories(catRes.data.items)
       })
       .catch(() => {})
@@ -103,6 +119,35 @@ export default function SearchResults({ onAddToCart }) {
       if (selectedBrands.length > 1) {
         const allowedBrands = new Set(selectedBrands.map((b) => (b || '').toLowerCase()))
         filtered = filtered.filter((p) => allowedBrands.has(String(p.brand || '').toLowerCase()))
+      }
+      // Apply AI-based facet filters
+      if (selectedRoomTypes.length > 0) {
+        const allowedRooms = new Set(selectedRoomTypes.map((r) => r.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.category_name || ''}`.toLowerCase()
+          return selectedRoomTypes.some((room) => combined.includes(room.toLowerCase()))
+        })
+      }
+      if (selectedStyles.length > 0) {
+        const allowedStyles = new Set(selectedStyles.map((s) => s.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+          return selectedStyles.some((style) => combined.includes(style.toLowerCase()))
+        })
+      }
+      if (selectedMaterials.length > 0) {
+        const allowedMaterials = new Set(selectedMaterials.map((m) => m.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+          return selectedMaterials.some((mat) => combined.includes(mat.toLowerCase()))
+        })
+      }
+      if (selectedMoods.length > 0) {
+        const allowedMoods = new Set(selectedMoods.map((m) => m.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+          return selectedMoods.some((mood) => combined.includes(mood.toLowerCase()))
+        })
       }
       return filtered
     }
@@ -194,7 +239,7 @@ export default function SearchResults({ onAddToCart }) {
         })
         .finally(() => setLoading(false))
     }
-  }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory, minRating])
+  }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory, minRating, selectedRoomTypes, selectedStyles, selectedMaterials, selectedMoods])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)

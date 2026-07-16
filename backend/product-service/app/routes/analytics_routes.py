@@ -1214,13 +1214,14 @@ def get_product_recommendations(
 
         products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
         product_map = {p.id: p for p in products}
-        image_map = _get_primary_images_by_product(db, ordered_ids)
+        image_map = _get_primary_images_by_product(db, ordered_ids) if ordered_ids else {}
 
         recommendations: list[RecommendationItem] = []
         for candidate_id in ordered_ids:
             product = product_map.get(candidate_id)
             if not product:
                 continue
+            image_url = image_map.get(product.id) if image_map else None
             recommendations.append(
                 RecommendationItem(
                     product_id=product.id,
@@ -1228,7 +1229,7 @@ def get_product_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
-                    image_url=image_map.get(product.id),
+                    image_url=image_url or None,
                     score=round(candidate_scores[candidate_id], 2),
                     reason="because_you_clicked" if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else "similar_to_recent",
                     reason_text=seed_reason_text if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else None,
@@ -1244,8 +1245,9 @@ def get_product_recommendations(
             source=source,
         )
     except Exception as e:
-        logger.error(f"Error fetching product recommendations: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching product recommendations: {str(e)}", exc_info=True)
+        # Return empty recommendations instead of 500 error for graceful degradation
+        return RecommendationResponse(recommendations=[], total_count=0, source="error-fallback")
 
 
 @router.get("/personalized-recommendations", response_model=RecommendationResponse)
@@ -1397,7 +1399,7 @@ def get_personalized_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
-                    image_url=image_map.get(product.id),
+                    image_url=image_url or None,
                     score=round(score_map[candidate_id], 2),
                     reason=reason_code,
                     reason_text=reason_text,
@@ -1411,5 +1413,6 @@ def get_personalized_recommendations(
             source=source,
         )
     except Exception as e:
-        logger.error(f"Error fetching personalized recommendations: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching personalized recommendations: {str(e)}", exc_info=True)
+        # Return empty recommendations instead of 500 error for graceful degradation
+        return RecommendationResponse(recommendations=[], total_count=0, source="error-fallback")

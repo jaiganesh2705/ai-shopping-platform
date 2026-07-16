@@ -173,6 +173,15 @@ export const getPersonalizedRecommendations = ({ userId, sessionId, limit = 10 }
     },
   })
 
+export const getRecentlyViewedProducts = ({ userId, sessionId, limit = 10 } = {}) =>
+  productApi.get('/analytics/recently-viewed', {
+    params: {
+      user_id: userId ?? undefined,
+      session_id: sessionId ?? undefined,
+      limit,
+    },
+  })
+
 export const getProductRecommendations = (productId, limit = 10) =>
   productApi.get(`/analytics/recommendations/${productId}`, {
     params: { limit },
