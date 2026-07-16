@@ -382,8 +382,14 @@ def get_available_search_filters(
     filters = get_available_filters(db, search_term=q, category_id=category_id)
     
     return {
-        "brands": filters["brands"],
-        "price_range": filters["price_range"],
+        "brands": filters.get("brands", []),
+        "price_range": filters.get("price_range", {"min": 0, "max": 100000}),
+        "room_types": filters.get("room_types", []),
+        "styles": filters.get("styles", []),
+        "materials": filters.get("materials", []),
+        "moods": filters.get("moods", []),
+        "stock_status": filters.get("stock_status", {}),
+        "ratings": filters.get("ratings", {}),
         "query_context": {
             "search_term": q,
             "category_id": category_id,

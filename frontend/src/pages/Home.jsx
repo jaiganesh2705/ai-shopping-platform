@@ -144,19 +144,16 @@ export default function Home({ onAddToCart }) {
           const items = res.data?.items || []
           setCategoryItems(items)
           
-          // Fetch signed URLs for all category images
-          const filenames = []
+          // Fetch signed URLs for all category images and trigger re-render
           const curatedFilenames = [
             'care-clean.png', 'dream-space.png', 'lounge-living.png', 'sit-relax.png', 'work-dine.png',
             'bright-living.png', 'style-decor.png', 'cook-serve.png', 'smart-kitchens.png',
             'festive-picks.png', 'garden-patio.png', 'pet-essentials.png', 'cozy-fabrics.png',
             'light-control.png', 'organize-lite.png'
           ]
-          filenames.push(...curatedFilenames)
-          
-          if (filenames.length > 0) {
-            await fetchCategoryImageSignedUrls(filenames)
-          }
+          await fetchCategoryImageSignedUrls(curatedFilenames)
+          // Force re-render so getCategoryThumb() picks up newly cached signed URLs
+          if (isMounted) setCategoryItems((prev) => [...prev])
         }
       } catch (error) {
         if (isMounted) {
