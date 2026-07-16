@@ -4,8 +4,8 @@ FROM infyartifactory.jfrog.io/rai-jp/base_python:24
 ARG http_proxy
 ARG https_proxy
 ARG no_proxy
-ARG EMAIL_ID
-ARG JFROG_TOKEN
+ARG EMAIL_ID_ENCODED
+ARG JFROG_TOKEN_ENCODED
 
 ENV http_proxy=http://blrproxy.ad.infosys.com:80 \
     https_proxy=http://blrproxy.ad.infosys.com:443 \
@@ -17,7 +17,7 @@ COPY requirements.txt .
 RUN pip install \
     --no-cache-dir \
     --proxy "http://blrproxy.ad.infosys.com:80" \
-    --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
+    --index-url "https://${EMAIL_ID_ENCODED}:${JFROG_TOKEN_ENCODED}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
     --trusted-host infyartifactory.jfrog.io \
     -r requirements.txt
 

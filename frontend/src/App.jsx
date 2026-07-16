@@ -9,10 +9,21 @@ import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
 import MyPage from './pages/MyPage'
+import PersonalInformation from './pages/PersonalInformation'
+import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
-import EngagementPopups from './components/EngagementPopups'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
-import { ThemeProvider } from './utils/ThemeContext'
+import AemPopupMessage from './components/AemPopupMessage'
+import './components/AemPopupMessage.css'
+
+const LOGGED_IN_POPUP_XF_PATH = '/content/experience-fragments/wknd/popup-offer/master'
+const GUEST_POPUP_XF_PATH = '/content/experience-fragments/wknd/popup-guest-signup/master'
+
+const hasValidAuthToken = (token) => {
+  if (!token) return false
+  const normalized = String(token).trim().toLowerCase()
+  return normalized !== 'null' && normalized !== 'undefined'
+}
 
 const mapCartItems = (items = []) => items.map((item) => ({
   id: item.cart_item_id,
@@ -29,6 +40,7 @@ const mapCartItems = (items = []) => items.map((item) => ({
 export default function App() {
   const [userEmail, setUserEmail] = useState(null)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const [isAuthReady, setIsAuthReady] = useState(false)
   const [cartItems, setCartItems] = useState([])
   const [cartMessage, setCartMessage] = useState('')
 
@@ -44,11 +56,21 @@ export default function App() {
 
   // Check login state on app load from localStorage
   useEffect(() => {
-    const email = localStorage.getItem('userEmail')
-    const token = localStorage.getItem('access_token')
-    if (email && token) {
-      setUserEmail(email)
-      setIsLoggedIn(true)
+    const syncAuthFromStorage = () => {
+      const email = localStorage.getItem('userEmail')
+      const token = localStorage.getItem('access_token')
+      setUserEmail(email || null)
+      setIsLoggedIn(hasValidAuthToken(token))
+      setIsAuthReady(true)
+    }
+
+    syncAuthFromStorage()
+    window.addEventListener('storage', syncAuthFromStorage)
+    window.addEventListener('focus', syncAuthFromStorage)
+
+    return () => {
+      window.removeEventListener('storage', syncAuthFromStorage)
+      window.removeEventListener('focus', syncAuthFromStorage)
     }
   }, [])
 
@@ -85,10 +107,10 @@ export default function App() {
       const res = await addCartItem({
         product_id: product.id,
         product_name: product.title || product.name || 'HomeDeco Product',
-        product_image_url: product.primary_image_url || product.image_url || product.image || null,
+        product_image_url: product.primary_image_url || product.image_url || product.image || product.images?.[0]?.image_url || null,
         unit_price: Number(product.price || 0),
         currency: product.currency || 'JPY',
-        quantity: Math.max(1, Number(product.quantity || 1)),
+        quantity: 1,
         seller_name: product.seller_name || product.brand || 'HomeDeco',
         shipping_label: 'FREE delivery Tomorrow 5AM - 1PM',
       })
@@ -119,8 +141,13 @@ export default function App() {
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
-    <ThemeProvider>
     <BrowserRouter>
+      {isAuthReady && (
+        <AemPopupMessage
+          guestPopupFragmentPath={GUEST_POPUP_XF_PATH}
+          loggedInPopupFragmentPath={LOGGED_IN_POPUP_XF_PATH}
+        />
+      )}
       <Routes>
         {/* Layout wraps all shopping pages — header and footer stay constant */}
         <Route element={<Layout userEmail={userEmail} isLoggedIn={isLoggedIn} onLogout={handleLogout} cartItemCount={cartItemCount} />}>
@@ -128,6 +155,8 @@ export default function App() {
           <Route path="/category/:slug" element={<CategoryPage onAddToCart={handleAddToCart} />} />
           <Route path="/search" element={<SearchResults onAddToCart={handleAddToCart} />} />
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
+          <Route path="/mypage/personal-information" element={<PersonalInformation />} />
+          <Route path="/mypage/personal-information/:section" element={<PersonalInfoDetail />} />
           <Route
             path="/cart"
             element={(
@@ -161,13 +190,6 @@ export default function App() {
           {cartMessage}
         </div>
       )}
-
-      <EngagementPopups
-        isLoggedIn={isLoggedIn}
-        userEmail={userEmail}
-        cartItems={cartItems}
-      />
     </BrowserRouter>
-    </ThemeProvider>
   )
 }
