@@ -41,8 +41,8 @@ export default function CategoryPage({ onAddToCart }) {
   const [inStock, setInStock] = useState(false)
   const [minRating, setMinRating] = useState(0)
   // AI-based filter facets
-  const [roomTypes, setRoomTypes] = useState([])
-  const [selectedRoomTypes, setSelectedRoomTypes] = useState([])
+  const [colorTones, setColorTones] = useState([])
+  const [selectedColorTones, setSelectedColorTones] = useState([])
   const [styles, setStyles] = useState([])
   const [selectedStyles, setSelectedStyles] = useState([])
   const [materials, setMaterials] = useState([])
@@ -93,7 +93,7 @@ export default function CategoryPage({ onAddToCart }) {
           setPriceRange([res.data.price_range.min, res.data.price_range.max])
         }
         // Load AI-based facets
-        if (res.data?.room_types) setRoomTypes(res.data.room_types)
+        if (res.data?.color_tones) setColorTones(res.data.color_tones)
         if (res.data?.styles) setStyles(res.data.styles)
         if (res.data?.materials) setMaterials(res.data.materials)
         if (res.data?.moods) setMoods(res.data.moods)
@@ -137,10 +137,10 @@ export default function CategoryPage({ onAddToCart }) {
           }
           
           // Apply AI-based facet filters
-          if (selectedRoomTypes.length > 0) {
+          if (selectedColorTones.length > 0) {
             items = items.filter((p) => {
-              const combined = `${p.title || ''} ${p.category_name || ''}`.toLowerCase()
-              return selectedRoomTypes.some((room) => combined.includes(room.toLowerCase()))
+              const combined = `${p.title || ''} ${p.short_description || ''} ${p.brand || ''}`.toLowerCase()
+              return selectedColorTones.some((tone) => combined.includes(tone.toLowerCase()))
             })
           }
           if (selectedStyles.length > 0) {
@@ -178,7 +178,7 @@ export default function CategoryPage({ onAddToCart }) {
       .catch(() => { if (isMounted) { setProducts([]); setTotalCount(0) } })
       .finally(() => { if (isMounted) setProductsLoading(false) })
     return () => { isMounted = false }
-  }, [slug, offset, sortBy, selectedBrands, priceRange, inStock, minRating, selectedRoomTypes, selectedStyles, selectedMaterials, selectedMoods])
+  }, [slug, offset, sortBy, selectedBrands, priceRange, inStock, minRating, selectedColorTones, selectedStyles, selectedMaterials, selectedMoods])
 
   const categories = useMemo(() => {
     if (!categoryItems.length) {
@@ -242,7 +242,7 @@ export default function CategoryPage({ onAddToCart }) {
     setPriceRange([minPrice, maxPrice])
     setInStock(false)
     setMinRating(0)
-    setSelectedRoomTypes([])
+    setSelectedColorTones([])
     setSelectedStyles([])
     setSelectedMaterials([])
     setSelectedMoods([])
@@ -420,25 +420,25 @@ export default function CategoryPage({ onAddToCart }) {
               ))}
             </div>
 
-            {/* ROOM TYPE FILTER */}
-            {roomTypes.length > 0 && (
+            {/* COLOR TONE FILTER */}
+            {colorTones.length > 0 && (
               <div style={{ marginBottom: '25px' }}>
-                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Room Type</label>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>🎨 Color Tone</label>
                 <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
-                  {roomTypes.slice(0, 8).map((room) => (
-                    <label key={room} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  {colorTones.slice(0, 8).map((tone) => (
+                    <label key={tone} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
-                        checked={selectedRoomTypes.includes(room)}
+                        checked={selectedColorTones.includes(tone)}
                         onChange={(e) => {
-                          setSelectedRoomTypes(e.target.checked 
-                            ? [...selectedRoomTypes, room]
-                            : selectedRoomTypes.filter(r => r !== room)
+                          setSelectedColorTones(e.target.checked 
+                            ? [...selectedColorTones, tone]
+                            : selectedColorTones.filter(t => t !== tone)
                           )
                         }}
                         style={{ marginRight: '8px', cursor: 'pointer' }}
                       />
-                      {room}
+                      {tone.charAt(0).toUpperCase() + tone.slice(1)}
                     </label>
                   ))}
                 </div>

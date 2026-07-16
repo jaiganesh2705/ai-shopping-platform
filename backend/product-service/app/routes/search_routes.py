@@ -384,7 +384,7 @@ def get_available_search_filters(
     return {
         "brands": filters.get("brands", []),
         "price_range": filters.get("price_range", {"min": 0, "max": 100000}),
-        "room_types": filters.get("room_types", []),
+        "color_tones": filters.get("color_tones", []),
         "styles": filters.get("styles", []),
         "materials": filters.get("materials", []),
         "moods": filters.get("moods", []),

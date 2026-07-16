@@ -856,8 +856,8 @@ def get_available_filters(
         "below_3_stars": query.filter(Product.rating_avg < 2.5).with_entities(func.count(Product.id)).scalar() or 0,
     }
     
-    # Extract AI-inferred room types from product titles and descriptions
-    room_types = _extract_ai_facets(db, query, "room_type")
+    # Extract AI-inferred color tones from product titles and descriptions
+    color_tones = _extract_ai_facets(db, query, "color_tone")
     
     # Extract AI-inferred styles from product titles and descriptions  
     styles = _extract_ai_facets(db, query, "style")
@@ -882,7 +882,7 @@ def get_available_filters(
             "max": float(price_stats.max_price) if price_stats.max_price else 0,
         },
         "ratings": rating_buckets,
-        "room_types": room_types,
+        "color_tones": color_tones,
         "styles": styles,
         "materials": materials,
         "moods": moods,
@@ -896,9 +896,9 @@ def _extract_ai_facets(db: Session, query: Any, facet_type: str) -> list[dict]:
     Maps product attributes to common facet categories.
     """
     facet_mapping = {
-        "room_type": {
-            "keywords": ["living", "bedroom", "kitchen", "dining", "home office", "bathroom", "entryway", "hallway", "balcony", "patio"],
-            "pattern": r"(living|bedroom|kitchen|dining|home office|bathroom|office|entryway|hallway|balcony|patio|room|space)"
+        "color_tone": {
+            "keywords": ["white", "black", "grey", "brown", "natural", "beige", "dark", "light", "wood", "oak", "birch", "walnut", "bamboo", "rattan", "warm", "cool", "neutral"],
+            "pattern": r"(white|black|grey|gray|brown|natural|beige|dark|light|wood|oak|birch|walnut|bamboo|rattan|warm|cool|neutral|silver|gold|copper|cream|ivory)"
         },
         "style": {
             "keywords": ["modern", "japandi", "minimalist", "traditional", "vintage", "scandinavian", "bohemian", "industrial", "contemporary", "rustic", "art deco"],
