@@ -21,6 +21,7 @@ import {
   fallbackCategories,
   inlineCategoryFallback,
   getCategoryThumb,
+  fetchCategoryImageSignedUrls,
   ProductCard,
   ProductDetailDrawer,
 } from '../utils/productHelpers'
@@ -136,9 +137,35 @@ export default function Home({ onAddToCart }) {
   // Load categories
   useEffect(() => {
     let isMounted = true
-    getCategories()
-      .then((res) => { if (isMounted) setCategoryItems(res.data?.items || []) })
-      .catch(() => { if (isMounted) setCategoryItems([]) })
+    const loadCategories = async () => {
+      try {
+        const res = await getCategories()
+        if (isMounted) {
+          const items = res.data?.items || []
+          setCategoryItems(items)
+          
+          // Fetch signed URLs for all category images
+          const filenames = []
+          const curatedFilenames = [
+            'care-clean.png', 'dream-space.png', 'lounge-living.png', 'sit-relax.png', 'work-dine.png',
+            'bright-living.png', 'style-decor.png', 'cook-serve.png', 'smart-kitchens.png',
+            'festive-picks.png', 'garden-patio.png', 'pet-essentials.png', 'cozy-fabrics.png',
+            'light-control.png', 'organize-lite.png'
+          ]
+          filenames.push(...curatedFilenames)
+          
+          if (filenames.length > 0) {
+            await fetchCategoryImageSignedUrls(filenames)
+          }
+        }
+      } catch (error) {
+        if (isMounted) {
+          console.error('Error loading categories:', error)
+          setCategoryItems([])
+        }
+      }
+    }
+    loadCategories()
     return () => { isMounted = false }
   }, [])
 

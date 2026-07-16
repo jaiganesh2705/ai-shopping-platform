@@ -13,6 +13,28 @@ function ProductCartIcon() {
   )
 }
 
+// Cache for signed URLs to avoid repeated API calls
+let signedUrlCache = {}
+
+// Function to fetch signed URLs from backend
+export async function fetchCategoryImageSignedUrls(filenames) {
+  try {
+    const response = await fetch('/api/v1/categories/images/signed-urls', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filenames })
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const data = await response.json()
+    // Cache the results
+    signedUrlCache = { ...signedUrlCache, ...data.signed_urls }
+    return data.signed_urls
+  } catch (error) {
+    console.error('Failed to fetch signed category image URLs:', error)
+    return {}
+  }
+}
+
 export const fallbackCategories = [
   'Bed', 'Sofa', 'Home Appliances', 'Lighting', 'Curtains', 'Table', 'Mattress',
   'Chair', 'Cushions and Covers', 'Kitchen Tools and Cookware', 'Carpets and Rugs',
@@ -35,49 +57,58 @@ export const fallbackImageBySlug = {
 export const inlineCategoryFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><rect width='100%' height='100%' fill='%23ececec'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23777777' font-size='24' font-family='Arial'>Category</text></svg>"
 export const inlineProductFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><rect width='100%' height='100%' fill='%23f2f2f2'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23808080' font-size='28' font-family='Arial'>No Image</text></svg>"
 
-// GCS bucket path for category images
-const GCS_CATEGORY_IMAGES_BASE = 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/CategoryImages'
-
+// Map of category keys to image filenames for backend signing
 const curatedCategoryImageByKey = {
-  'care & clean': `${GCS_CATEGORY_IMAGES_BASE}/care-clean.png`,
-  'dream space': `${GCS_CATEGORY_IMAGES_BASE}/dream-space.png`,
-  'lounge living': `${GCS_CATEGORY_IMAGES_BASE}/lounge-living.png`,
-  'sit & relax': `${GCS_CATEGORY_IMAGES_BASE}/sit-relax.png`,
-  'work & dine': `${GCS_CATEGORY_IMAGES_BASE}/work-dine.png`,
-  'bright living': `${GCS_CATEGORY_IMAGES_BASE}/bright-living.png`,
-  'style & decor': `${GCS_CATEGORY_IMAGES_BASE}/style-decor.png`,
-  'cook & serve': `${GCS_CATEGORY_IMAGES_BASE}/cook-serve.png`,
-  'smart kitchens': `${GCS_CATEGORY_IMAGES_BASE}/smart-kitchens.png`,
-  'festive picks': `${GCS_CATEGORY_IMAGES_BASE}/festive-picks.png`,
-  'garden & patio': `${GCS_CATEGORY_IMAGES_BASE}/garden-patio.png`,
-  'pet essentials': `${GCS_CATEGORY_IMAGES_BASE}/pet-essentials.png`,
-  'cozy fabrics': `${GCS_CATEGORY_IMAGES_BASE}/cozy-fabrics.png`,
-  'light control': `${GCS_CATEGORY_IMAGES_BASE}/light-control.png`,
-  'organize lite': `${GCS_CATEGORY_IMAGES_BASE}/organize-lite.png`,
-  'care-clean': `${GCS_CATEGORY_IMAGES_BASE}/care-clean.png`,
-  'dream-space': `${GCS_CATEGORY_IMAGES_BASE}/dream-space.png`,
-  'lounge-living': `${GCS_CATEGORY_IMAGES_BASE}/lounge-living.png`,
-  'sit-relax': `${GCS_CATEGORY_IMAGES_BASE}/sit-relax.png`,
-  'work-dine': `${GCS_CATEGORY_IMAGES_BASE}/work-dine.png`,
-  'bright-living': `${GCS_CATEGORY_IMAGES_BASE}/bright-living.png`,
-  'style-decor': `${GCS_CATEGORY_IMAGES_BASE}/style-decor.png`,
-  'cook-serve': `${GCS_CATEGORY_IMAGES_BASE}/cook-serve.png`,
-  'smart-kitchens': `${GCS_CATEGORY_IMAGES_BASE}/smart-kitchens.png`,
-  'festive-picks': `${GCS_CATEGORY_IMAGES_BASE}/festive-picks.png`,
-  'garden-patio': `${GCS_CATEGORY_IMAGES_BASE}/garden-patio.png`,
-  'pet-essentials': `${GCS_CATEGORY_IMAGES_BASE}/pet-essentials.png`,
-  'cozy-fabrics': `${GCS_CATEGORY_IMAGES_BASE}/cozy-fabrics.png`,
-  'light-control': `${GCS_CATEGORY_IMAGES_BASE}/light-control.png`,
-  'organize-lite': `${GCS_CATEGORY_IMAGES_BASE}/organize-lite.png`,
+  'care & clean': 'care-clean.png',
+  'dream space': 'dream-space.png',
+  'lounge living': 'lounge-living.png',
+  'sit & relax': 'sit-relax.png',
+  'work & dine': 'work-dine.png',
+  'bright living': 'bright-living.png',
+  'style & decor': 'style-decor.png',
+  'cook & serve': 'cook-serve.png',
+  'smart kitchens': 'smart-kitchens.png',
+  'festive picks': 'festive-picks.png',
+  'garden & patio': 'garden-patio.png',
+  'pet essentials': 'pet-essentials.png',
+  'cozy fabrics': 'cozy-fabrics.png',
+  'light control': 'light-control.png',
+  'organize lite': 'organize-lite.png',
+  'care-clean': 'care-clean.png',
+  'dream-space': 'dream-space.png',
+  'lounge-living': 'lounge-living.png',
+  'sit-relax': 'sit-relax.png',
+  'work-dine': 'work-dine.png',
+  'bright-living': 'bright-living.png',
+  'style-decor': 'style-decor.png',
+  'cook-serve': 'cook-serve.png',
+  'smart-kitchens': 'smart-kitchens.png',
+  'festive-picks': 'festive-picks.png',
+  'garden-patio': 'garden-patio.png',
+  'pet-essentials': 'pet-essentials.png',
+  'cozy-fabrics': 'cozy-fabrics.png',
+  'light-control': 'light-control.png',
+  'organize-lite': 'organize-lite.png',
 }
 
 export function getCategoryThumb(category) {
   const keyByTitle = (category?.title || '').trim().toLowerCase()
   const keyBySlug = (category?.slug || '').trim().toLowerCase()
+  
+  // First, check if we have a signed URL in cache
+  const filenameByTitle = curatedCategoryImageByKey[keyByTitle]
+  const filenameBySlug = curatedCategoryImageByKey[keyBySlug]
+  
+  if (filenameByTitle && signedUrlCache[filenameByTitle]) {
+    return signedUrlCache[filenameByTitle]
+  }
+  if (filenameBySlug && signedUrlCache[filenameBySlug]) {
+    return signedUrlCache[filenameBySlug]
+  }
+  
+  // Fallback to database thumbnail or SVG placeholders
   return (
-    curatedCategoryImageByKey[keyByTitle]
-    || curatedCategoryImageByKey[keyBySlug]
-    || category.thumbnail_url
+    category.thumbnail_url
     || fallbackImageBySlug[category.slug]
     || inlineCategoryFallback
   )

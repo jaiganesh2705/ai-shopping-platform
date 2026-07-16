@@ -11,6 +11,7 @@ import {
   fallbackCategories,
   inlineCategoryFallback,
   getCategoryThumb,
+  fetchCategoryImageSignedUrls,
   ProductCard,
   ProductDetailDrawer,
 } from '../utils/productHelpers'
@@ -39,13 +40,45 @@ export default function CategoryPage({ onAddToCart }) {
   const [priceRange, setPriceRange] = useState([0, 100000])
   const [inStock, setInStock] = useState(false)
   const [minRating, setMinRating] = useState(0)
+  // AI-based filter facets
+  const [roomTypes, setRoomTypes] = useState([])
+  const [selectedRoomTypes, setSelectedRoomTypes] = useState([])
+  const [styles, setStyles] = useState([])
+  const [selectedStyles, setSelectedStyles] = useState([])
+  const [materials, setMaterials] = useState([])
+  const [selectedMaterials, setSelectedMaterials] = useState([])
+  const [moods, setMoods] = useState([])
+  const [selectedMoods, setSelectedMoods] = useState([])
 
   // Load categories for the sub-category navigation row
   useEffect(() => {
     let isMounted = true
-    getCategories()
-      .then((res) => { if (isMounted) setCategoryItems(res.data?.items || []) })
-      .catch(() => { if (isMounted) setCategoryItems([]) })
+    const loadCategories = async () => {
+      try {
+        const res = await getCategories()
+        if (isMounted) {
+          const items = res.data?.items || []
+          setCategoryItems(items)
+          
+          // Fetch signed URLs for all category images
+          const filenames = [
+            'care-clean.png', 'dream-space.png', 'lounge-living.png', 'sit-relax.png', 'work-dine.png',
+            'bright-living.png', 'style-decor.png', 'cook-serve.png', 'smart-kitchens.png',
+            'festive-picks.png', 'garden-patio.png', 'pet-essentials.png', 'cozy-fabrics.png',
+            'light-control.png', 'organize-lite.png'
+          ]
+          if (filenames.length > 0) {
+            await fetchCategoryImageSignedUrls(filenames)
+          }
+        }
+      } catch (error) {
+        if (isMounted) {
+          console.error('Error loading categories:', error)
+          setCategoryItems([])
+        }
+      }
+    }
+    loadCategories()
     return () => { isMounted = false }
   }, [])
 
@@ -59,6 +92,11 @@ export default function CategoryPage({ onAddToCart }) {
           setMaxPrice(res.data.price_range.max)
           setPriceRange([res.data.price_range.min, res.data.price_range.max])
         }
+        // Load AI-based facets
+        if (res.data?.room_types) setRoomTypes(res.data.room_types)
+        if (res.data?.styles) setStyles(res.data.styles)
+        if (res.data?.materials) setMaterials(res.data.materials)
+        if (res.data?.moods) setMoods(res.data.moods)
       })
       .catch(() => {})
   }, [])
@@ -88,9 +126,40 @@ export default function CategoryPage({ onAddToCart }) {
             items = items.filter((p) => selectedBrands.includes(p.brand))
           }
           
+          // Client-side filtering by rating
+          if (minRating > 0) {
+            items = items.filter((p) => Number(p.rating_avg || 0) >= minRating)
+          }
+          
           // Client-side filtering by in-stock
           if (inStock) {
             items = items.filter((p) => p.in_stock)
+          }
+          
+          // Apply AI-based facet filters
+          if (selectedRoomTypes.length > 0) {
+            items = items.filter((p) => {
+              const combined = `${p.title || ''} ${p.category_name || ''}`.toLowerCase()
+              return selectedRoomTypes.some((room) => combined.includes(room.toLowerCase()))
+            })
+          }
+          if (selectedStyles.length > 0) {
+            items = items.filter((p) => {
+              const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+              return selectedStyles.some((style) => combined.includes(style.toLowerCase()))
+            })
+          }
+          if (selectedMaterials.length > 0) {
+            items = items.filter((p) => {
+              const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+              return selectedMaterials.some((mat) => combined.includes(mat.toLowerCase()))
+            })
+          }
+          if (selectedMoods.length > 0) {
+            items = items.filter((p) => {
+              const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+              return selectedMoods.some((mood) => combined.includes(mood.toLowerCase()))
+            })
           }
           
           // Client-side sorting
@@ -109,7 +178,7 @@ export default function CategoryPage({ onAddToCart }) {
       .catch(() => { if (isMounted) { setProducts([]); setTotalCount(0) } })
       .finally(() => { if (isMounted) setProductsLoading(false) })
     return () => { isMounted = false }
-  }, [slug, offset, sortBy, selectedBrands, priceRange, inStock])
+  }, [slug, offset, sortBy, selectedBrands, priceRange, inStock, minRating, selectedRoomTypes, selectedStyles, selectedMaterials, selectedMoods])
 
   const categories = useMemo(() => {
     if (!categoryItems.length) {
@@ -173,6 +242,10 @@ export default function CategoryPage({ onAddToCart }) {
     setPriceRange([minPrice, maxPrice])
     setInStock(false)
     setMinRating(0)
+    setSelectedRoomTypes([])
+    setSelectedStyles([])
+    setSelectedMaterials([])
+    setSelectedMoods([])
   }
 
   const hasPrev = offset > 0
@@ -346,6 +419,106 @@ export default function CategoryPage({ onAddToCart }) {
                 </label>
               ))}
             </div>
+
+            {/* ROOM TYPE FILTER */}
+            {roomTypes.length > 0 && (
+              <div style={{ marginBottom: '25px' }}>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Room Type</label>
+                <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                  {roomTypes.slice(0, 8).map((room) => (
+                    <label key={room} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedRoomTypes.includes(room)}
+                        onChange={(e) => {
+                          setSelectedRoomTypes(e.target.checked 
+                            ? [...selectedRoomTypes, room]
+                            : selectedRoomTypes.filter(r => r !== room)
+                          )
+                        }}
+                        style={{ marginRight: '8px', cursor: 'pointer' }}
+                      />
+                      {room}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STYLE FILTER */}
+            {styles.length > 0 && (
+              <div style={{ marginBottom: '25px' }}>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Style</label>
+                <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                  {styles.slice(0, 8).map((style) => (
+                    <label key={style} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedStyles.includes(style)}
+                        onChange={(e) => {
+                          setSelectedStyles(e.target.checked 
+                            ? [...selectedStyles, style]
+                            : selectedStyles.filter(s => s !== style)
+                          )
+                        }}
+                        style={{ marginRight: '8px', cursor: 'pointer' }}
+                      />
+                      {style}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* MATERIAL FILTER */}
+            {materials.length > 0 && (
+              <div style={{ marginBottom: '25px' }}>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Material</label>
+                <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                  {materials.slice(0, 8).map((material) => (
+                    <label key={material} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedMaterials.includes(material)}
+                        onChange={(e) => {
+                          setSelectedMaterials(e.target.checked 
+                            ? [...selectedMaterials, material]
+                            : selectedMaterials.filter(m => m !== material)
+                          )
+                        }}
+                        style={{ marginRight: '8px', cursor: 'pointer' }}
+                      />
+                      {material}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* MOOD FILTER */}
+            {moods.length > 0 && (
+              <div style={{ marginBottom: '25px' }}>
+                <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Mood</label>
+                <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                  {moods.slice(0, 8).map((mood) => (
+                    <label key={mood} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedMoods.includes(mood)}
+                        onChange={(e) => {
+                          setSelectedMoods(e.target.checked 
+                            ? [...selectedMoods, mood]
+                            : selectedMoods.filter(m => m !== mood)
+                          )
+                        }}
+                        style={{ marginRight: '8px', cursor: 'pointer' }}
+                      />
+                      {mood}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* CLEAR FILTERS */}
             <button
