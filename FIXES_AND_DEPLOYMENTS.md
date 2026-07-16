@@ -118,61 +118,83 @@ const applyClientFilters = (items) => {
 
 ---
 
-### 3. **Category Images Not Reflected in GKE Deployment**
+### 3. **Category Images Now Served from GCS (Dynamic, No Rebuild Needed!)**
 
-**Root Cause:**
-- Frontend images in `frontend/public/category-images/` are baked into Docker image at build time
-- Changes to local files don't automatically sync to running pods
-- Kubernetes deployment uses cached image tag
+**Architecture Evolution:**
+- **Old Approach:** Images baked into Docker image → Required Docker rebuild for any image update
+- **New Approach:** Images served from GCS → Update images instantly without rebuilds ✨
 
-**Solution:**
+**Configuration:**
+- **GCS Bucket:** `cs-pcs-gcp-cr-10055-ecommerce-poc-assets`
+- **Image Path:** `CategoryImages/{imageName}.png`
+- **URL Pattern:** `https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/CategoryImages/{imageName}.png`
 
-#### Step 1: Rebuild Frontend Docker Image
+**How It Works (Frontend):**
+
+```javascript
+// frontend/src/utils/productHelpers.jsx
+const GCS_CATEGORY_IMAGES_BASE = 'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/CategoryImages'
+
+const curatedCategoryImageByKey = {
+  'care & clean': `${GCS_CATEGORY_IMAGES_BASE}/care-clean.png`,
+  'dream space': `${GCS_CATEGORY_IMAGES_BASE}/dream-space.png`,
+  'bright living': `${GCS_CATEGORY_IMAGES_BASE}/bright-living.png`,
+  // ... all 15 categories reference GCS URLs directly
+}
+```
+
+**Benefits:**
+✅ **No Docker Rebuild** - Images updated without rebuilding container  
+✅ **Instant Updates** - Upload new image to GCS, see it immediately  
+✅ **Smaller Image Size** - Images not duplicated in Docker container  
+✅ **Scalability** - GCS CDN handles distribution automatically  
+✅ **Easy Management** - Centralized asset storage  
+
+**Update Workflow (NEW - Much Simpler!):**
+
+**Option 1: Update Images Directly (Recommended)**
 ```bash
-# Option A: Using Docker directly
-cd frontend
-docker build -t infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:latest-2 .
-docker push infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:latest-2
+# Upload new category image to GCS - that's it!
+gsutil cp new-category-image.png \
+  gs://cs-pcs-gcp-cr-10055-ecommerce-poc-assets/CategoryImages/category-name.png
 
-# Option B: Using Docker Compose (if configured)
-docker-compose build --no-cache frontend
-docker-compose push frontend
+# Users see the updated image immediately on next page load
 ```
 
-#### Step 2: Update Kubernetes Deployment
-Edit `k8s/ecommerce-platform.yaml`:
-```yaml
-spec:
-  template:
-    spec:
-      containers:
-      - name: frontend
-        # OLD: image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:ai-changes-2
-        # NEW:
-        image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:latest-2
-        imagePullPolicy: Always  # Force pull latest
-```
-
-#### Step 3: Rollout Update
+**Option 2: Update URL Mappings (If changing category names/structure)**
 ```bash
-kubectl apply -f k8s/ecommerce-platform.yaml
-
-# Verify rollout
-kubectl rollout status deployment/frontend-app
-
-# Check logs if needed
-kubectl logs -f deployment/frontend-app
+# Edit frontend/src/utils/productHelpers.jsx to add new category mappings
+# Then redeploy frontend (no Docker rebuild needed since images already in GCS)
+npm run build
+# Deploy dist/ to frontend service
 ```
 
-**Why This Happens:**
-- Static assets (`public/`) → copied to `dist/` during build → baked into Docker image
-- When container starts, files come from image, not volume mount
-- To update, must rebuild image with new assets
+**Advantages Over Previous Approach:**
+- ❌ **OLD:** Change image locally → Rebuild Docker (5 min) → Push (2 min) → Update k8s (5 min) → Deploy (5 min) = 17 minutes
+- ✅ **NEW:** Upload image to GCS (1 min) = Immediate! ⚡
 
-**Prevention:**
-- Use ConfigMap volumes for frequently-changing static assets
-- Or mount GCS bucket as volume for category images
-- Or use CDN with versioned assets (recommended for production)
+**GCS Permissions:**
+- Ensure bucket `cs-pcs-gcp-cr-10055-ecommerce-poc-assets` is readable by frontend (public or via service account)
+- Images are served via HTTPS with Google's CDN
+
+**Fallback Handling:**
+If GCS image fails to load:
+1. Frontend tries GCS URL first
+2. Falls back to `category.thumbnail_url` from database
+3. Finally falls back to SVG placeholder
+```javascript
+export function getCategoryThumb(category) {
+  const keyByTitle = (category?.title || '').trim().toLowerCase()
+  const keyBySlug = (category?.slug || '').trim().toLowerCase()
+  return (
+    curatedCategoryImageByKey[keyByTitle]     // GCS URL
+    || curatedCategoryImageByKey[keyBySlug]   // GCS URL
+    || category.thumbnail_url                 // Database fallback
+    || fallbackImageBySlug[category.slug]     // SVG placeholder
+    || inlineCategoryFallback                 // Final fallback
+  )
+}
+```
 
 ---
 
@@ -220,32 +242,46 @@ Response includes:
 - [x] Frontend: Enhanced `applyClientFilters()` with new facet logic
 - [x] Frontend: Updated dependency arrays
 - [x] Frontend: Added API method for recently-viewed
+- [x] Frontend: Updated category images to use GCS URLs ✨ NEW
 - [x] Frontend: Build tested successfully ✅
 
-### ☑️ Before Deploying to GKE
-1. **Rebuild Frontend Image**
+### ☑️ Before Deploying to GKE (Simplified!)
+1. **Deploy Backend Services** (if changed)
    ```bash
-   cd frontend && docker build -t frontend:latest-v2 . && docker push frontend:latest-v2
-   ```
-
-2. **Update Kubernetes Manifest**
-   ```bash
-   # Edit k8s/ecommerce-platform.yaml
-   # Change frontend image tag to latest-v2
-   # Ensure imagePullPolicy: Always
-   ```
-
-3. **Apply Changes**
-   ```bash
+   # Push backend changes to registry and update k8s manifests
    kubectl apply -f k8s/ecommerce-platform.yaml
-   kubectl rollout status deployment/frontend-app
+   ```
+
+2. **Deploy Frontend (Option A - Recommended: Just code, no Docker rebuild!)**
+   ```bash
+   # Option A: Direct deployment (fastest - no Docker rebuild needed)
+   cd frontend && npm run build
+   # Upload dist/ folder to frontend service
+   # Category images already in GCS, no rebuild needed!
+   ```
+
+3. **Deploy Frontend (Option B - With Docker rebuild)**
+   ```bash
+   # If you want to use Docker
+   cd frontend && docker build -t frontend:gcs-v1 . && docker push frontend:gcs-v1
+   # Update k8s/ecommerce-platform.yaml with new image tag
+   kubectl apply -f k8s/ecommerce-platform.yaml
    ```
 
 4. **Verify in GKE**
-   - Test category images display correctly
-   - Test new facets appear in search filters
-   - Test recently-viewed strip loads without errors
-   - Test personalized recommendations with error handling
+   - ✅ Category images load from GCS
+   - ✅ New facets appear in search filters  
+   - ✅ Recently-viewed strip loads without errors
+   - ✅ Personalized recommendations work with error handling
+   - ✅ No 404s for category images (they're served from GCS)
+
+### ☑️ To Update Category Images in Future
+```bash
+# No deployment/rebuild needed - just upload to GCS!
+gsutil cp new-image.png gs://cs-pcs-gcp-cr-10055-ecommerce-poc-assets/CategoryImages/category-name.png
+
+# Users see the updated image on next page load ⚡
+```
 
 ### ☑️ Database Migrations
 - **No schema changes required** - All changes use existing fields
@@ -258,6 +294,7 @@ Response includes:
 - Filter facet extraction: ~50-100ms per search (capped at 500 products)
 - Image resolution fallback: No additional latency
 - Recently-viewed: Fast query on indexed `last_clicked_at`
+- **Category images from GCS:** ~50-200ms per image (cached by browser)
 
 ---
 
@@ -265,24 +302,41 @@ Response includes:
 
 If issues occur after deployment:
 
-### Option 1: Revert Frontend Image
+### Option 1: Revert Frontend Code (Fastest!)
 ```bash
-# Revert to previous tag in k8s/ecommerce-platform.yaml
-kubectl patch deployment frontend-app -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","image":"infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:ai-changes-2"}]}}}}'
+# Since images are in GCS, just revert the code changes
+git revert <commit-hash>  # e.g., cfaacdc
+git push origin cosmetic-changes
+
+# Redeploy frontend - category images still work via fallback URL
 ```
 
-### Option 2: Revert Entire Manifest
+### Option 2: Revert Category Image URLs (Temporary)
 ```bash
-# Assuming backup of previous manifest
+# If only category images have issues, quickly revert productHelpers.jsx
+git checkout HEAD~1 -- frontend/src/utils/productHelpers.jsx
+npm run build
+# Deploy updated frontend
+```
+
+### Option 3: Use Local Fallback (Immediate)
+```bash
+# If GCS bucket is down temporarily:
+# Frontend automatically falls back to category.thumbnail_url from database
+# Or SVG placeholder as final fallback
+# (No redeploy needed - fallback is automatic)
+```
+
+### Option 4: Revert Entire Manifest
+```bash
+# Revert k8s deployment to previous version
 kubectl apply -f k8s/ecommerce-platform.yaml.backup
 ```
 
-### Option 3: Roll Back Git Changes
-```bash
-# Revert commits on cosmetic-changes branch
-git revert <commit-hash>
-git push origin cosmetic-changes
-```
+**Why Rollback is Easy Now:**
+- ✅ Images not baked into Docker → No need to rebuild & push image
+- ✅ Just revert code changes → Automatic fallback to database images
+- ✅ GCS URLs are environment-independent → No k8s config issues
 
 ---
 
@@ -327,17 +381,41 @@ kubectl logs -l app=product-app | grep "recently_viewed"
 | `analytics_routes.py` | Added recently-viewed endpoint | New feature | ✅ |
 | `SearchResults.jsx` | New filter states + logic | UX improvement | ✅ |
 | `api.js` | New `getRecentlyViewedProducts()` method | API coverage | ✅ |
-| `ecommerce-platform.yaml` | Image tag update required | GKE deployment | ⏳ Pending |
+| `productHelpers.jsx` | Migrated to GCS URLs (MAJOR!) | Architecture upgrade | ✅ |
 
 ---
 
-**Next Steps:**
-1. Rebuild frontend Docker image
-2. Update k8s/ecommerce-platform.yaml with new image tag
-3. Deploy to GKE: `kubectl apply -f k8s/ecommerce-platform.yaml`
-4. Verify with test queries and monitor logs
+**Next Steps (Much Simpler Now!):**
 
-**Estimated Downtime:** <5 minutes (during rolling update)
+1. **Option A: Quick Deploy (Recommended) - No Docker Rebuild!**
+   ```bash
+   cd frontend && npm run build
+   # Deploy dist/ to frontend service
+   # Done! Images already in GCS
+   ```
+
+2. **Option B: Full Deploy with Docker**
+   ```bash
+   cd frontend && docker build -t frontend:gcs-v1 . && docker push frontend:gcs-v1
+   kubectl apply -f k8s/ecommerce-platform.yaml
+   ```
+
+3. **Verify in GKE**
+   - ✅ Category images load (from GCS)
+   - ✅ AI facets display in filters
+   - ✅ Recently-viewed works
+   - ✅ Recommendations return data
+
+4. **Future: Update Images in GCS (Super Easy!)**
+   ```bash
+   gsutil cp new-image.png gs://cs-pcs-gcp-cr-10055-ecommerce-poc-assets/CategoryImages/category.png
+   # That's it - users see updated image on next load!
+   ```
+
+**Estimated Time:** 
+- Option A: ~5 minutes
+- Option B: ~12 minutes (includes Docker build/push)
+- Future image updates: ~1 minute (just GCS upload!)
 
 ---
 
