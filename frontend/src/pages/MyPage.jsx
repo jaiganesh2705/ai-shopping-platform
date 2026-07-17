@@ -254,7 +254,8 @@ export default function MyPage({ userEmail }) {
               key={item.title}
               type="button"
               onClick={() => {
-                if (item.title === 'Order History') navigate('/checkout')
+                if (item.title === 'Personal Information') navigate('/mypage/personal-information')
+                else if (item.title === 'Order History') navigate('/checkout')
               }}
               style={{
                 minHeight: '92px',

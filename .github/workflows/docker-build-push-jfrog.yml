@@ -16,7 +16,7 @@ on:
 
 env:
   JFROG_REGISTRY: infyartifactory.jfrog.io
-  JFROG_REPO_PATH: docker-local/ai-shopping-platform/fromGitHub
+  JFROG_REPO_PATH: docker-local/ai-shopping-platform/fromgithub
 
 jobs:
   build-and-push:
@@ -69,16 +69,23 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build frontend dist for frontend image
+      - name: Set up Node.js for frontend build
         if: steps.config.outputs.needs_frontend_build == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+          registry-url: https://registry.npmjs.org
 
       - name: Install frontend dependencies
         if: steps.config.outputs.needs_frontend_build == 'true'
         working-directory: ./frontend
-        run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ""
+        run: |
+          npm config set registry https://registry.npmjs.org/
+          npm config set always-auth false
+          npm config delete //registry.npmjs.org/:_authToken || true
+          npm ci --no-audit --no-fund
 
       - name: Build frontend assets
         if: steps.config.outputs.needs_frontend_build == 'true'
@@ -91,6 +98,50 @@ jobs:
           registry: ${{ env.JFROG_REGISTRY }}
           username: ${{ secrets.JFROG_USER }}
           password: ${{ secrets.JFROG_TOKEN }}
+
+      - name: Encode JFrog credentials for pip index URL
+        id: pypi_creds
+        shell: bash
+        env:
+          RAW_USER: ${{ secrets.JFROG_USER }}
+          RAW_TOKEN: ${{ secrets.JFROG_TOKEN }}
+        run: |
+          ENCODED_USER=$(python3 -c "import os, urllib.parse; print(urllib.parse.quote(os.environ['RAW_USER'], safe=''))")
+          ENCODED_TOKEN=$(python3 -c "import os, urllib.parse; print(urllib.parse.quote(os.environ['RAW_TOKEN'], safe=''))")
+          echo "encoded_user=${ENCODED_USER}" >> "$GITHUB_OUTPUT"
+          echo "encoded_token=${ENCODED_TOKEN}" >> "$GITHUB_OUTPUT"
+
+      - name: Debug JFrog access preflight (temporary)
+        if: steps.config.outputs.image_name != 'frontend'
+        shell: bash
+        env:
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_TOKEN: ${{ secrets.JFROG_TOKEN }}
+        run: |
+          set +e
+
+          BASE_MANIFEST_URL="https://infyartifactory.jfrog.io/v2/rai-jp/base_python/manifests/24"
+          PYPI_SIMPLE_URL="https://infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple/"
+
+          BASE_CODE=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -u "${JFROG_USER}:${JFROG_TOKEN}" \
+            -H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
+            "$BASE_MANIFEST_URL")
+
+          PYPI_CODE=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -u "${JFROG_USER}:${JFROG_TOKEN}" \
+            "$PYPI_SIMPLE_URL")
+
+          echo "base_python_manifest_http_code=$BASE_CODE"
+          echo "pypi_remote_simple_http_code=$PYPI_CODE"
+
+          if [ "$BASE_CODE" != "200" ]; then
+            echo "Warning: base image access is not 200. Build may fail while pulling rai-jp/base_python:24."
+          fi
+
+          if [ "$PYPI_CODE" != "200" ]; then
+            echo "Warning: PyPI remote access is not 200. Build may fail during pip install."
+          fi
 
       - name: Create image tags
         id: tags
@@ -111,5 +162,5 @@ jobs:
             ${{ steps.tags.outputs.sha_tag }}
             ${{ steps.tags.outputs.run_tag }}
           build-args: |
-            EMAIL_ID=${{ secrets.JFROG_USER }}
-            JFROG_TOKEN=${{ secrets.JFROG_TOKEN }}
+            EMAIL_ID_ENCODED=${{ steps.pypi_creds.outputs.encoded_user }}
+            JFROG_TOKEN_ENCODED=${{ steps.pypi_creds.outputs.encoded_token }}
