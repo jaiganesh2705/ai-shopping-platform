@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './AemCartScratchBanner.css'
 
-const SCRATCH_API_URL = '/aem-api/bin/wknd/cart-scratch'
+const SCRATCH_API_URL = import.meta.env.VITE_AEM_SCRATCH_URL || '/aem-api/bin/wknd/cart-scratch'
 const REVEAL_THRESHOLD = 0.15
 const SCRATCH_RADIUS = 22
 const POINT_STEP = 50
