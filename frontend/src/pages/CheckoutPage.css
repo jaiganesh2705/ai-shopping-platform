@@ -115,6 +115,10 @@
   font-weight: 700;
 }
 
+.checkout-payment-points-bonus {
+  color: #0f6d3a;
+}
+
 .checkout-shipping-card h2 {
   margin-bottom: 2px;
 }
@@ -359,6 +363,11 @@
 .checkout-summary-points .checkout-link-button {
   width: 100%;
   text-align: right;
+}
+
+.checkout-summary-points-line {
+  width: calc(50% - 6px);
+  font-size: 12px;
 }
 
 .checkout-empty {

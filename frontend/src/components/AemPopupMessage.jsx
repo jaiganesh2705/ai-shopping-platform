@@ -28,6 +28,24 @@ const FALLBACK_COPY_EN = {
   signUpToClaimLabel: 'Sign up to claim',
 }
 
+const buildFallbackConfig = ({ isLoggedInUser, fallbackCopy, fallbackWheelOffers, popupPath }) => ({
+  enabled: true,
+  id: `wknd-popup-fallback:${popupPath || 'default'}`,
+  title: isLoggedInUser ? fallbackCopy.memberTitle : fallbackCopy.defaultTitle,
+  message: fallbackCopy.defaultMessage,
+  dismissAfterHours: 24,
+  copy: fallbackCopy,
+  wheelOffers: fallbackWheelOffers,
+  signup: {
+    label: fallbackCopy.signupLabel,
+    url: '#',
+    emailPlaceholder: 'Enter your email address',
+  },
+  dismiss: {
+    label: fallbackCopy.dismissLabel,
+  },
+})
+
 const sanitizeWheelOffers = (offers) => {
   if (!Array.isArray(offers)) return []
   return offers
@@ -147,8 +165,29 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
         setSpinCount(Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0)
         setVisible(true)
       })
-      .catch(() => {
+      .catch((error) => {
+        if (cancelled) return
+
         // Keep app functional even if AEM popup is not reachable.
+        const fallbackConfig = buildFallbackConfig({
+          isLoggedInUser,
+          fallbackCopy,
+          fallbackWheelOffers,
+          popupPath: effectivePopupPath,
+        })
+        const storageKey = getSpinStorageKey(fallbackConfig.id, isLoggedInUser)
+        const storedCount = Number.parseInt(localStorage.getItem(storageKey) || '0', 10)
+
+        setConfig(fallbackConfig)
+        setSelectedOffer(null)
+        setIsSpinning(false)
+        setSpinRotation(0)
+        setSpinCount(Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0)
+        setVisible(fallbackConfig.enabled !== false)
+
+        if (import.meta.env.DEV) {
+          console.warn('AEM popup request failed, using fallback popup config.', error)
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
