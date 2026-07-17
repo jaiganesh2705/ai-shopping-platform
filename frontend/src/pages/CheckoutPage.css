@@ -16,6 +16,29 @@
   margin: 0 auto;
 }
 
+.checkout-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 14px;
+  padding: 8px 16px;
+  background: #fff;
+  border: 1px solid #d5d9d9;
+  border-radius: 999px;
+  color: #0f1111;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 17, 17, 0.06);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.checkout-back-button:hover {
+  background: #f4f5f5;
+  border-color: #0058a3;
+  color: #0058a3;
+}
+
 .checkout-layout {
   display: grid;
   grid-template-columns: minmax(0, 714px) 346px;

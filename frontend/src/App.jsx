@@ -9,6 +9,8 @@ import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
 import MyPage from './pages/MyPage'
+import PersonalInformation from './pages/PersonalInformation'
+import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
 import AemPopupMessage from './components/AemPopupMessage'
@@ -105,7 +107,7 @@ export default function App() {
       const res = await addCartItem({
         product_id: product.id,
         product_name: product.title || product.name || 'HomeDeco Product',
-        product_image_url: product.primary_image_url || product.image_url || product.image || null,
+        product_image_url: product.primary_image_url || product.image_url || product.image || product.images?.[0]?.image_url || null,
         unit_price: Number(product.price || 0),
         currency: product.currency || 'JPY',
         quantity: 1,
@@ -153,6 +155,8 @@ export default function App() {
           <Route path="/category/:slug" element={<CategoryPage onAddToCart={handleAddToCart} />} />
           <Route path="/search" element={<SearchResults onAddToCart={handleAddToCart} />} />
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
+          <Route path="/mypage/personal-information" element={<PersonalInformation />} />
+          <Route path="/mypage/personal-information/:section" element={<PersonalInfoDetail />} />
           <Route
             path="/cart"
             element={(

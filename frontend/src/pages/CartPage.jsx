@@ -145,7 +145,14 @@ export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) 
                   </div>
 
                   <div className="cart-item-image">
-                    <img src={item.image || inlineProductFallback} alt={item.name} />
+                    <img
+                      src={item.image || inlineProductFallback}
+                      alt={item.name}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null
+                        e.currentTarget.src = inlineProductFallback
+                      }}
+                    />
                   </div>
 
                   <div className="cart-item-detail">
