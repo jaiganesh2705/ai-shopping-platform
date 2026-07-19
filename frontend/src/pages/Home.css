@@ -940,6 +940,30 @@ body {
   border: 1px solid rgba(0, 88, 163, 0.24);
 }
 
+/* Star rating display */
+.hm010-product-rating {
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d4a574;
+  letter-spacing: 0.5px;
+}
+
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffc107;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.star-rating .star-count {
+  color: #888;
+  font-size: 12px;
+  margin-left: 2px;
+}
+
 .hm010-reel-controls {
   display: flex;
   gap: 8px;

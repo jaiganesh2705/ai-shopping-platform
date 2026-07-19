@@ -149,6 +149,35 @@ export default function SearchResults({ onAddToCart }) {
           return selectedMoods.some((mood) => combined.includes(mood.toLowerCase()))
         })
       }
+      
+      // Apply sorting
+      switch (sortBy) {
+        case 'price_asc':
+          filtered = [...filtered].sort((a, b) => Number(a.price || 0) - Number(b.price || 0))
+          break
+        case 'price_desc':
+          filtered = [...filtered].sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
+          break
+        case 'rating_desc':
+          filtered = [...filtered].sort((a, b) => {
+            const ratingDiff = Number(b.rating_avg || 0) - Number(a.rating_avg || 0)
+            if (ratingDiff !== 0) return ratingDiff
+            return Number(b.rating_count || 0) - Number(a.rating_count || 0)
+          })
+          break
+        case 'newest':
+          filtered = [...filtered].sort((a, b) => {
+            const dateA = new Date(a.updated_at || 0).getTime()
+            const dateB = new Date(b.updated_at || 0).getTime()
+            return dateB - dateA
+          })
+          break
+        case 'relevance':
+        default:
+          // Keep API order
+          break
+      }
+      
       return filtered
     }
 
