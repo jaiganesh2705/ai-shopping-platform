@@ -33,40 +33,34 @@ RUN set -eux; \
     update-ca-certificates
 
 # Upgrade pip, setuptools, and wheel using Jfrog index (authenticated)
+# Use --prefer-binary to skip source compilation and only use pre-built wheels
+# Disable SSL verification for build environment (certs not accessible in container)
+ENV PIP_INDEX_URL="https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
+    PIP_TRUSTED_HOST="infyartifactory.jfrog.io" \
+    PIP_NO_BUILD_ISOLATION="1" \
+    PIP_NO_CACHE_DIR="1" \
+    PYTHONHTTPSVERIFY="0"
+
+RUN set -eux; \
+    pip install \
+        --prefer-binary \
+        --upgrade pip setuptools wheel certifi
+
+COPY requirements.txt .
 RUN set -eux; \
     PROXY_URL="${https_proxy:-${http_proxy:-}}"; \
     if [ -n "${PROXY_URL}" ]; then \
         pip install \
             --no-cache-dir \
             --proxy "${PROXY_URL}" \
-            --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
-            --trusted-host infyartifactory.jfrog.io \
-            --upgrade pip setuptools wheel certifi; \
+            --prefer-binary \
+            -r requirements.txt; \
     else \
         pip install \
             --no-cache-dir \
-            --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
-            --trusted-host infyartifactory.jfrog.io \
-            --upgrade pip setuptools wheel certifi; \
+            --prefer-binary \
+            -r requirements.txt; \
     fi
-
-COPY requirements.txt .
-RUN set -eux; \
-        PROXY_URL="${https_proxy:-${http_proxy:-}}"; \
-        if [ -n "${PROXY_URL}" ]; then \
-            pip install \
-                --no-cache-dir \
-                --proxy "${PROXY_URL}" \
-                --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
-                --trusted-host infyartifactory.jfrog.io \
-                -r requirements.txt; \
-        else \
-            pip install \
-                --no-cache-dir \
-                --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
-                --trusted-host infyartifactory.jfrog.io \
-                -r requirements.txt; \
-        fi
 
 COPY . .
 
