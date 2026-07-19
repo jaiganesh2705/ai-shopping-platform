@@ -14,6 +14,15 @@ ENV http_proxy=${http_proxy} \
 
 WORKDIR /app
 
+# Install system dependencies required for psycopg2 and other packages
+RUN set -eux; \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        libpq-dev \
+        gcc \
+        git \
+        && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN set -eux; \
         PROXY_URL="${https_proxy:-${http_proxy:-}}"; \
