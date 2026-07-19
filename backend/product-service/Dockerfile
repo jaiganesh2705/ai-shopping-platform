@@ -32,8 +32,23 @@ RUN set -eux; \
         && rm -rf /var/lib/apt/lists/* && \
     update-ca-certificates
 
-# Upgrade pip, setuptools, and wheel to latest versions for better compatibility
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel certifi
+# Upgrade pip, setuptools, and wheel using Jfrog index (authenticated)
+RUN set -eux; \
+    PROXY_URL="${https_proxy:-${http_proxy:-}}"; \
+    if [ -n "${PROXY_URL}" ]; then \
+        pip install \
+            --no-cache-dir \
+            --proxy "${PROXY_URL}" \
+            --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
+            --trusted-host infyartifactory.jfrog.io \
+            --upgrade pip setuptools wheel certifi; \
+    else \
+        pip install \
+            --no-cache-dir \
+            --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
+            --trusted-host infyartifactory.jfrog.io \
+            --upgrade pip setuptools wheel certifi; \
+    fi
 
 COPY requirements.txt .
 RUN set -eux; \
