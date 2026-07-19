@@ -17,9 +17,10 @@ ENV http_proxy=${http_proxy} \
 WORKDIR /app
 
 # Install system dependencies: PostgreSQL dev, build tools, and CA certificates
+# Base image already has Python 3.14.5; --fix-missing allows apt to skip unavailable packages
 RUN set -eux; \
     apt-get update && \
-    apt-get install -y --no-install-recommends \
+    apt-get install -y --no-install-recommends --fix-missing \
         libpq-dev \
         gcc \
         g++ \
@@ -28,7 +29,6 @@ RUN set -eux; \
         git \
         curl \
         ca-certificates \
-        python3-certifi \
         && rm -rf /var/lib/apt/lists/* && \
     update-ca-certificates
 
