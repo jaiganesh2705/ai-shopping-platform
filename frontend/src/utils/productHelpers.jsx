@@ -245,10 +245,31 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
 
 export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar, onAddToCart }) {
   const [quantity, setQuantity] = useState(1)
+  const [reviews, setReviews] = useState([])
+  const [reviewsLoading, setReviewsLoading] = useState(false)
+  const [showReviews, setShowReviews] = useState(false)
 
   useEffect(() => {
     setQuantity(1)
+    setShowReviews(false)
+    setReviews([])
   }, [product?.id])
+
+  // Import getProductReviews dynamically to avoid circular dependency
+  const fetchReviews = async () => {
+    if (showReviews || !product?.id) return
+    try {
+      setReviewsLoading(true)
+      const { getProductReviews } = await import('../services/api')
+      const res = await getProductReviews(product.id, 10, 0)
+      setReviews(res.data?.reviews || [])
+      setShowReviews(true)
+    } catch (err) {
+      console.error('Failed to fetch reviews:', err)
+    } finally {
+      setReviewsLoading(false)
+    }
+  }
 
   const decreaseQuantity = () => {
     setQuantity((current) => Math.max(1, current - 1))
@@ -281,6 +302,18 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
           />
           <h4>{product.title}</h4>
           <p className="hm010-drawer-price">{currencyFormat(product.price, product.currency)}</p>
+          
+          {product.rating_avg > 0 && (
+            <button
+              type="button"
+              className="hm010-drawer-rating-btn"
+              onClick={fetchReviews}
+              title="Click to view reviews"
+            >
+              <StarRating rating={product.rating_avg} count={product.rating_count} />
+            </button>
+          )}
+          
           <div className="hm010-drawer-quantity" aria-label="Quantity">
             <button
               type="button"
@@ -313,8 +346,32 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
             <span>Category: {product.category_name || '-'}</span>
             <span>Brand: {product.brand || '-'}</span>
             <span>Stock: {product.stock_qty}</span>
-            <span>Rating: {product.rating_avg} ({product.rating_count})</span>
           </div>
+
+          {showReviews && (
+            <div className="hm010-reviews-section">
+              <h5>Customer Reviews ({reviews.length})</h5>
+              {reviewsLoading && <p className="hm010-drawer-loading">Loading reviews...</p>}
+              {!reviewsLoading && reviews.length === 0 && <p className="hm010-reviews-empty">No reviews yet.</p>}
+              <div className="hm010-reviews-list">
+                {reviews.map((review) => (
+                  <div key={review.id} className="hm010-review-item">
+                    <div className="hm010-review-header">
+                      <span className="hm010-review-rating">
+                        {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+                      </span>
+                      {review.is_verified_purchase && <span className="hm010-verified-badge">✓ Verified</span>}
+                    </div>
+                    {review.title && <h6>{review.title}</h6>}
+                    {review.review_text && <p className="hm010-review-text">{review.review_text}</p>}
+                    <small className="hm010-review-meta">
+                      {new Date(review.created_at).toLocaleDateString()} · Helpful: {review.helpful_count}
+                    </small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="hm010-similar-wrap">
             <h5>Similar Products</h5>

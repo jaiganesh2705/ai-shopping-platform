@@ -69,6 +69,25 @@ class SimilarProductItem(BaseModel):
     image_url: str | None = None
     relation_type: str = "similar"
 
+class ProductReviewItem(BaseModel):
+    id: int
+    rating: int
+    title: str | None = None
+    review_text: str | None = None
+    is_verified_purchase: bool
+    helpful_count: int = 0
+    created_at: datetime
+    user_id: int | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class ProductReviewResponse(BaseModel):
+    product_id: int
+    reviews: list[ProductReviewItem]
+    total_count: int
+    average_rating: float
 
 class ProductDetailResponse(BaseModel):
     version: str = "v1"

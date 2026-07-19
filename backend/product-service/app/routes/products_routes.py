@@ -6,12 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
-from app.models import Category, Product, ProductImage, RelatedProduct
+from app.models import Category, Product, ProductImage, RelatedProduct, ProductReview
 from app.schemas import (
     ProductDetailResponse,
     ProductImageResponse,
     ProductListItem,
     ProductListResponse,
+    ProductReviewItem,
+    ProductReviewResponse,
     SimilarProductItem,
 )
 
@@ -270,4 +272,74 @@ def get_product_detail(product_id: int, db: Session = Depends(get_db)):
         category_slug=product.category.slug if product.category else None,
         images=image_items,
         similar_products=similar_products,
+    )
+
+
+@router.get("/{product_id}/reviews", response_model=ProductReviewResponse)
+def get_product_reviews(
+    product_id: int,
+    db: Session = Depends(get_db),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """Fetch customer reviews for a product, sorted by helpful count and recency."""
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.is_active.is_(True))
+        .first()
+    )
+
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    reviews = (
+        db.query(ProductReview)
+        .filter(
+            ProductReview.product_id == product_id,
+            ProductReview.is_approved.is_(True),
+        )
+        .order_by(ProductReview.helpful_count.desc(), ProductReview.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    total_count = (
+        db.query(func.count(ProductReview.id))
+        .filter(
+            ProductReview.product_id == product_id,
+            ProductReview.is_approved.is_(True),
+        )
+        .scalar()
+    )
+
+    # Calculate average rating from all reviews (including non-displayed)
+    avg_rating = (
+        db.query(func.avg(ProductReview.rating))
+        .filter(
+            ProductReview.product_id == product_id,
+            ProductReview.is_approved.is_(True),
+        )
+        .scalar()
+    )
+
+    review_items = [
+        ProductReviewItem(
+            id=review.id,
+            rating=review.rating,
+            title=review.title,
+            review_text=review.review_text,
+            is_verified_purchase=review.is_verified_purchase,
+            helpful_count=review.helpful_count,
+            created_at=review.created_at,
+            user_id=review.user_id,
+        )
+        for review in reviews
+    ]
+
+    return ProductReviewResponse(
+        product_id=product_id,
+        reviews=review_items,
+        total_count=total_count,
+        average_rating=float(avg_rating) if avg_rating else 0.0,
     )

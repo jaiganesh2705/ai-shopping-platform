@@ -82,6 +82,10 @@ export const getProducts = ({ categorySlug, limit = 20, offset = 0 } = {}) =>
   })
 
 export const getProductDetail = (productId) => productApi.get(`/products/${productId}`)
+export const getProductReviews = (productId, limit = 10, offset = 0) =>
+  productApi.get(`/products/${productId}/reviews`, {
+    params: { limit, offset },
+  })
 export const getCarouselImages = () => productApi.get('/products/carousel')
 
 // Cart Service — v1
