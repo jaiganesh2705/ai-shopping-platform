@@ -115,6 +115,23 @@ export function getCategoryThumb(category) {
   )
 }
 
+// Render star rating (e.g., 4.5 → ★★★★☆)
+export function StarRating({ rating, count, showCount = true }) {
+  const numRating = Number(rating || 0)
+  const fullStars = Math.floor(numRating)
+  const hasHalfStar = numRating % 1 >= 0.5
+  const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0)
+  
+  return (
+    <span className="star-rating" title={`${numRating.toFixed(1)} stars (${count} reviews)`}>
+      {'★'.repeat(fullStars)}
+      {hasHalfStar && '⯨'}
+      {'☆'.repeat(emptyStars)}
+      {showCount && count > 0 && <span className="star-count"> ({count})</span>}
+    </span>
+  )
+}
+
 export function currencyFormat(value, currency = 'JPY') {
   const numeric = Number(value || 0)
   const normalizedCurrency = (currency || 'JPY').toUpperCase()
@@ -189,6 +206,11 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
         loading="lazy"
       />
       <p className="hm010-product-name">{product.title}</p>
+      {product.rating_avg > 0 && (
+        <p className="hm010-product-rating">
+          <StarRating rating={product.rating_avg} count={product.rating_count} />
+        </p>
+      )}
       {recommendationLabel && (
         <p className="hm010-reco-badge" title={recommendationLabel}>{recommendationLabel}</p>
       )}

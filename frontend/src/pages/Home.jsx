@@ -69,6 +69,11 @@ const aiPromptBySlide = {
 }
 
 // Promotional landing banners shown between Category and Featured Items.
+const landingBannerBaseUrl = (
+  import.meta.env.VITE_BANNER_BASE_URL ||
+  'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Banners-Landing%20page'
+).replace(/\/+$/, '')
+
 const landingBanners = [
   'Home Page 1.png',
   'Home page 2.png',
@@ -84,7 +89,7 @@ const landingBanners = [
   'Home Page 12.png',
 ].map((fileName, index) => ({
   fileName,
-  imageUrl: `/landing-banners/${encodeURIComponent(fileName)}`,
+  imageUrl: `${landingBannerBaseUrl}/${encodeURIComponent(fileName)}`,
   alt: `Promotion banner ${index + 1}`,
 }))
 
@@ -1005,6 +1010,13 @@ export default function Home({ onAddToCart }) {
           alt={banner.alt}
           className="hm010-banner-image"
           loading="lazy"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none'
+            // Hide the banner stage if image fails to load
+            if (e.currentTarget.parentElement) {
+              e.currentTarget.parentElement.style.display = 'none'
+            }
+          }}
         />
       </div>
     ))}
