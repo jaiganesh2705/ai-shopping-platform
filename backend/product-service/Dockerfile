@@ -28,10 +28,12 @@ RUN set -eux; \
         git \
         curl \
         ca-certificates \
-        && rm -rf /var/lib/apt/lists/*
+        python3-certifi \
+        && rm -rf /var/lib/apt/lists/* && \
+    update-ca-certificates
 
 # Upgrade pip, setuptools, and wheel to latest versions for better compatibility
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel certifi
 
 COPY requirements.txt .
 RUN set -eux; \
