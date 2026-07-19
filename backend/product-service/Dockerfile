@@ -16,7 +16,7 @@ ENV http_proxy=${http_proxy} \
 
 WORKDIR /app
 
-# Install system dependencies: PostgreSQL dev, build tools, Rust, and CA certificates
+# Install system dependencies: PostgreSQL dev, build tools, and CA certificates
 RUN set -eux; \
     apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -24,14 +24,13 @@ RUN set -eux; \
         gcc \
         g++ \
         make \
+        build-essential \
         git \
         curl \
         ca-certificates \
-        rustc \
-        cargo \
         && rm -rf /var/lib/apt/lists/*
 
-# Upgrade pip, setuptools, and wheel to latest versions
+# Upgrade pip, setuptools, and wheel to latest versions for better compatibility
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 
 COPY requirements.txt .
@@ -43,14 +42,12 @@ RUN set -eux; \
                 --proxy "${PROXY_URL}" \
                 --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
                 --trusted-host infyartifactory.jfrog.io \
-                --only-binary :all: \
                 -r requirements.txt; \
         else \
             pip install \
                 --no-cache-dir \
                 --index-url "https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
                 --trusted-host infyartifactory.jfrog.io \
-                --only-binary :all: \
                 -r requirements.txt; \
         fi
 
