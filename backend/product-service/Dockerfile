@@ -32,34 +32,32 @@ RUN set -eux; \
         && rm -rf /var/lib/apt/lists/* && \
     update-ca-certificates
 
-# Upgrade pip, setuptools, and wheel using Jfrog index (authenticated)
-# Use --prefer-binary to skip source compilation and only use pre-built wheels
-# Disable SSL verification for build environment (certs not accessible in container)
-ENV PIP_INDEX_URL="https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
-    PIP_TRUSTED_HOST="infyartifactory.jfrog.io" \
-    PIP_NO_BUILD_ISOLATION="1" \
-    PIP_NO_CACHE_DIR="1" \
-    PYTHONHTTPSVERIFY="0"
-
+# Configure pip for restricted environment: prefer wheels, disable SSL verification, disable isolation
+# This creates a pip config that applies to all pip commands in this image
 RUN set -eux; \
-    pip install \
-        --prefer-binary \
-        --upgrade pip setuptools wheel certifi
+    mkdir -p ~/.pip && \
+    cat > ~/.pip/pip.conf << EOF
+[global]
+index-url = https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple
+trusted-host = infyartifactory.jfrog.io
+prefer-binary = true
+no-build-isolation = true
+no-cache-dir = true
+cert = 
+disable-pip-version-check = true
+EOF
+
+# Upgrade pip, setuptools, wheel, and certifi using the config above
+# PIP_CERT="" explicitly disables SSL verification at pip level
+RUN PIP_CERT="" pip install --upgrade pip setuptools wheel certifi
 
 COPY requirements.txt .
 RUN set -eux; \
     PROXY_URL="${https_proxy:-${http_proxy:-}}"; \
     if [ -n "${PROXY_URL}" ]; then \
-        pip install \
-            --no-cache-dir \
-            --proxy "${PROXY_URL}" \
-            --prefer-binary \
-            -r requirements.txt; \
+        PIP_CERT="" pip install --proxy "${PROXY_URL}" -r requirements.txt; \
     else \
-        pip install \
-            --no-cache-dir \
-            --prefer-binary \
-            -r requirements.txt; \
+        PIP_CERT="" pip install -r requirements.txt; \
     fi
 
 COPY . .
