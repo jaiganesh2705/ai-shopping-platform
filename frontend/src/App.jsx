@@ -8,11 +8,12 @@ import Login from './components/Login'
 import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
+import OrderCompletePage from './pages/OrderCompletePage'
 import MyPage from './pages/MyPage'
 import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
-import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
+import { addCartItem, clearCart, deleteCartItem, getCart, updateCartItem } from './services/api'
 import AemPopupMessage from './components/AemPopupMessage'
 import './components/AemPopupMessage.css'
 
@@ -138,6 +139,15 @@ export default function App() {
     }
   }
 
+  const handleClearCart = async () => {
+    try {
+      await clearCart()
+    } catch {
+      // Ignore clear-cart errors; still empty the local cart state.
+    }
+    setCartItems([])
+  }
+
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
@@ -174,9 +184,11 @@ export default function App() {
                 cartItems={cartItems}
                 onUpdateQuantity={handleUpdateCartQuantity}
                 onRemoveItem={handleRemoveCartItem}
+                onClearCart={handleClearCart}
               />
             )}
           />
+          <Route path="/order-complete" element={<OrderCompletePage />} />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}

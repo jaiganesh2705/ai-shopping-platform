@@ -1,0 +1,62 @@
+.order-complete-page {
+  min-height: 720px;
+  background: #f3f3f3;
+  color: #111;
+  padding: 60px 24px;
+  font-family: Arial, Helvetica, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.order-complete-card {
+  width: min(560px, 100%);
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 12px;
+  padding: 48px 40px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(15, 17, 17, 0.06);
+}
+
+.order-complete-icon {
+  margin-bottom: 20px;
+}
+
+.order-complete-title {
+  font-size: 26px;
+  font-weight: 700;
+  margin: 0 0 16px;
+  color: #0f1111;
+}
+
+.order-complete-message {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0 0 8px;
+  color: #333;
+}
+
+.order-complete-submessage {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 32px;
+  color: #666;
+}
+
+.order-complete-button {
+  display: inline-block;
+  padding: 12px 32px;
+  border: none;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.order-complete-button:hover {
+  background: #333;
+}
