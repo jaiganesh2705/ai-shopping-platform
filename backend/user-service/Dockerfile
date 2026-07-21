@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM infyartifactory.jfrog.io/rai-jp/base_python:24
+FROM infyartifactory.jfrog.io/rai-jp/base_python:24-copy
 
 ARG http_proxy
 ARG https_proxy
