@@ -17,7 +17,9 @@ import AiCostPage from './pages/AiCostPage'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
 import { ThemeProvider } from './utils/ThemeContext'
 import AemPopupMessage from './components/AemPopupMessage'
+import EngagementPopups from './components/EngagementPopups'
 import './components/AemPopupMessage.css'
+import './components/EngagementPopups.css'
 
 const LOGGED_IN_POPUP_XF_PATH = '/content/experience-fragments/wknd/popup-offer/master'
 const GUEST_POPUP_XF_PATH = '/content/experience-fragments/wknd/popup-guest-signup/master'
@@ -205,6 +207,12 @@ export default function App() {
           {cartMessage}
         </div>
       )}
+
+      <EngagementPopups
+        isLoggedIn={isLoggedIn}
+        userEmail={userEmail}
+        cartItems={cartItems}
+      />
     </BrowserRouter>
     </ThemeProvider>
   )

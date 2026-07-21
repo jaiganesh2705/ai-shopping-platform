@@ -359,7 +359,12 @@ Return ONLY valid JSON with exactly these keys (all values must be valid 6-digit
 
 Rules: header_text must contrast strongly with header_bg_start. page_bg must be very light. nav_text must be readable on nav_bg_start. Return ONLY the JSON object, no markdown, no explanation."""
 
-    response = model.generate_content(prompt)
+    timeout_sec = max(5, int(os.getenv("VERTEX_AI_TIMEOUT_SECONDS", "20")))
+    try:
+        response = model.generate_content(prompt, request_options={"timeout": timeout_sec})
+    except TypeError:
+        # Older Vertex SDKs may not accept request_options.
+        response = model.generate_content(prompt)
     response_text = getattr(response, "text", "") or ""
     if not response_text:
         raise RuntimeError("Empty model response")
@@ -445,7 +450,12 @@ SVG requirements:
 
 Return ONLY the JSON, no markdown, no explanation."""
 
-    response = model.generate_content(prompt)
+    timeout_sec = max(5, int(os.getenv("VERTEX_AI_TIMEOUT_SECONDS", "20")))
+    try:
+        response = model.generate_content(prompt, request_options={"timeout": timeout_sec})
+    except TypeError:
+        # Older Vertex SDKs may not accept request_options.
+        response = model.generate_content(prompt)
     response_text = getattr(response, "text", "") or ""
     if not response_text:
         raise RuntimeError("Empty mascot model response")

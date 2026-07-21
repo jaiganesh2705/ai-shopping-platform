@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import './Home.css'
 import {
@@ -34,6 +34,45 @@ export default function SearchResults({ onAddToCart }) {
   const [intentData, setIntentData] = useState(null)
   const [aiAssistedSearch, setAiAssistedSearch] = useState(false)
   const [mascotData, setMascotData] = useState(null)
+  const mascotCacheRef = useRef(new Map())
+  const mascotInFlightRef = useRef(new Set())
+  const lastMascotQueryRef = useRef('')
+
+  const requestMascot = (query) => {
+    const key = String(query || '').trim().toLowerCase()
+    if (key.length < 3) return
+
+    const cached = mascotCacheRef.current.get(key)
+    if (cached) {
+      setMascotData(cached)
+      lastMascotQueryRef.current = key
+      return
+    }
+
+    if (mascotInFlightRef.current.has(key)) return
+
+    // Only clear when this is a new query with no cache. Avoid clearing mascot
+    // on filter/sort changes for the same search text.
+    if (lastMascotQueryRef.current !== key) {
+      setMascotData(null)
+      lastMascotQueryRef.current = key
+    }
+
+    mascotInFlightRef.current.add(key)
+    generateMascot(query)
+      .then((res) => {
+        if (res.data?.character_name) {
+          mascotCacheRef.current.set(key, res.data)
+          setMascotData(res.data)
+        }
+      })
+      .catch(() => {
+        // Keep last successful mascot if this request fails.
+      })
+      .finally(() => {
+        mascotInFlightRef.current.delete(key)
+      })
+  }
 
   // Filter states
   const [sortBy, setSortBy] = useState('relevance')
@@ -90,6 +129,7 @@ export default function SearchResults({ onAddToCart }) {
       setIntentData(null)
       setAiAssistedSearch(false)
       setMascotData(null)
+      lastMascotQueryRef.current = ''
       return
     }
 
@@ -221,10 +261,7 @@ export default function SearchResults({ onAddToCart }) {
             session_id: getSessionId(),
             result_count: filtered.length,
           }).catch(() => {})
-          setMascotData(null)
-          generateMascot(trimmedQuery)
-            .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
-            .catch(() => {})
+          requestMascot(trimmedQuery)
         })
         .catch(() => {
           setResults([])
@@ -256,10 +293,7 @@ export default function SearchResults({ onAddToCart }) {
             result_count: filtered.length,
           }).catch(() => {})
           if (trimmedQuery.length >= 3) {
-            setMascotData(null)
-            generateMascot(trimmedQuery)
-              .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
-              .catch(() => {})
+            requestMascot(trimmedQuery)
           }
         })
         .catch(() => {
