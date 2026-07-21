@@ -701,7 +701,8 @@ def log_search_query(
     except Exception as e:
         db.rollback()
         logger.error(f"Error logging search: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # Analytics write failures should not break user-facing search flows.
+        return {"status": "logged-fallback"}
 
 
 @router.get("/user-search-history/{user_id}")
@@ -1399,7 +1400,7 @@ def get_personalized_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
-                    image_url=image_url or None,
+                    image_url=image_map.get(candidate_id),
                     score=round(score_map[candidate_id], 2),
                     reason=reason_code,
                     reason_text=reason_text,

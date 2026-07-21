@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import re
+import hashlib
+import colorsys
 from typing import Any
 
 logger = logging.getLogger("product-service.ai-intent")
@@ -257,6 +259,64 @@ def _palette_to_css_vars(p: dict[str, str]) -> dict[str, str]:
     }
 
 
+def _hsv_to_hex(h: float, s: float, v: float) -> str:
+    r, g, b = colorsys.hsv_to_rgb(h % 1.0, max(0.0, min(1.0, s)), max(0.0, min(1.0, v)))
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+
+def _hex_to_rgb(value: str) -> tuple[int, int, int]:
+    value = value.strip().lstrip("#")
+    if len(value) != 6:
+        return (0, 0, 0)
+    return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
+
+
+def _best_text_color(bg_hex: str) -> str:
+    r, g, b = _hex_to_rgb(bg_hex)
+    # Perceived brightness heuristic.
+    brightness = (r * 299 + g * 587 + b * 114) / 1000
+    return "#111111" if brightness > 150 else "#ffffff"
+
+
+def _build_fallback_theme_palette(description: str) -> tuple[str, dict[str, str]]:
+    seed = int(hashlib.sha256(description.strip().lower().encode("utf-8")).hexdigest()[:8], 16)
+    base_h = (seed % 360) / 360.0
+
+    primary = _hsv_to_hex(base_h, 0.72, 0.66)
+    primary_light = _hsv_to_hex(base_h, 0.62, 0.86)
+    page_bg = _hsv_to_hex(base_h, 0.08, 0.98)
+    header_bg_start = _hsv_to_hex(base_h, 0.12, 0.96)
+    header_bg_end = _hsv_to_hex(base_h, 0.10, 0.92)
+    nav_bg_start = _hsv_to_hex(base_h, 0.74, 0.54)
+    nav_bg_end = _hsv_to_hex(base_h, 0.78, 0.44)
+    accent_h = (base_h + 0.08) % 1.0
+    price_color = _hsv_to_hex(accent_h, 0.86, 0.88)
+
+    raw = {
+        "theme_name": description,
+        "primary": primary,
+        "primary_light": primary_light,
+        "page_bg": page_bg,
+        "header_bg_start": header_bg_start,
+        "header_bg_end": header_bg_end,
+        "header_text": _best_text_color(header_bg_start),
+        "nav_bg_start": nav_bg_start,
+        "nav_bg_end": nav_bg_end,
+        "nav_text": _best_text_color(nav_bg_start),
+        "section_title": _hsv_to_hex(base_h, 0.56, 0.30),
+        "price_color": price_color,
+        "reco_badge_bg_start": _hsv_to_hex(base_h, 0.22, 0.99),
+        "reco_badge_bg_end": _hsv_to_hex(base_h, 0.28, 0.94),
+        "reco_badge_text": _hsv_to_hex(base_h, 0.50, 0.33),
+        "footer_bg": _hsv_to_hex(base_h, 0.10, 0.94),
+        "footer_text": _hsv_to_hex(base_h, 0.42, 0.28),
+        "logo_from": _hsv_to_hex(base_h, 0.50, 0.45),
+        "logo_to": _hsv_to_hex((base_h + 0.03) % 1.0, 0.62, 0.38),
+    }
+
+    return description.strip()[:60] or "Custom Theme", _palette_to_css_vars(raw)
+
+
 def _call_vertex_gemini_theme(description: str) -> dict[str, str]:
     project = os.getenv("VERTEX_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
     location = os.getenv("VERTEX_LOCATION") or os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
@@ -328,23 +388,8 @@ def generate_theme_palette(description: str) -> tuple[str, dict[str, str], str, 
 
     except Exception as exc:  # noqa: BLE001
         logger.warning("AI theme generation fallback: %s", exc)
-        # Return classic palette so the frontend still gets a usable response
-        classic = _palette_to_css_vars({
-            "theme_name": description,
-            "primary": "#0058a3", "primary_light": "#00a8ff",
-            "page_bg": "#f5f5f5",
-            "header_bg_start": "#ffffff", "header_bg_end": "#ffffff",
-            "header_text": "#111111",
-            "nav_bg_start": "#0058a3", "nav_bg_end": "#004080",
-            "nav_text": "#ffffff",
-            "section_title": "#111111",
-            "price_color": "#f04400",
-            "reco_badge_bg_start": "#ffe9d9", "reco_badge_bg_end": "#ffd0a8",
-            "reco_badge_text": "#6b2a00",
-            "footer_bg": "#f0f4fa", "footer_text": "#111111",
-            "logo_from": "#496f67", "logo_to": "#31556d",
-        })
-        return description, classic, "fallback", True
+        theme_name, fallback_palette = _build_fallback_theme_palette(description)
+        return theme_name, fallback_palette, "fallback", True
 
 
 # ============================================================================
