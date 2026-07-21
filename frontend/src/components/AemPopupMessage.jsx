@@ -93,12 +93,18 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
     : guestPopupFragmentPath
 
   const popupUrl = useMemo(() => {
+    // Static file overrides — used in GKE/GCP builds where no AEM Publish is available.
+    const staticGuestUrl = import.meta.env.VITE_GUEST_POPUP_URL
+    const staticMemberUrl = import.meta.env.VITE_MEMBER_POPUP_URL
+    if (staticGuestUrl && !isLoggedInUser) return staticGuestUrl
+    if (staticMemberUrl && isLoggedInUser) return staticMemberUrl
+
     const baseUrl = import.meta.env.VITE_AEM_POPUP_URL || POPUP_API_URL
     if (!effectivePopupPath) return baseUrl
 
     const params = new URLSearchParams({ path: effectivePopupPath })
     return `${baseUrl}?${params.toString()}`
-  }, [effectivePopupPath])
+  }, [effectivePopupPath, isLoggedInUser])
 
   const [loading, setLoading] = useState(true)
   const [config, setConfig] = useState(null)

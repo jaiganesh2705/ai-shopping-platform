@@ -1,0 +1,19 @@
+{
+  "source": "static",
+  "enabled": true,
+  "id": "ai-shopping-guest-signup",
+  "title": "Limited Time Summer Sale",
+  "message": "",
+  "dismissAfterHours": 24,
+  "guestOnly": true,
+  "signup": {
+    "emailPlaceholder": "Enter your email address",
+    "label": "Sign up",
+    "url": "/register",
+    "successMessage": "Thanks for signing up. We will send your welcome offer to this email."
+  },
+  "dismiss": {
+    "label": "Dismiss",
+    "type": "local-close"
+  }
+}
