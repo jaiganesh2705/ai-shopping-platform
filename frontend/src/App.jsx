@@ -9,6 +9,7 @@ import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
 import OrderCompletePage from './pages/OrderCompletePage'
+import HelpPage from './pages/HelpPage'
 import MyPage from './pages/MyPage'
 import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
@@ -189,6 +190,7 @@ export default function App() {
             )}
           />
           <Route path="/order-complete" element={<OrderCompletePage />} />
+          <Route path="/help" element={<HelpPage />} />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}

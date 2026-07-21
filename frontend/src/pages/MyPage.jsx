@@ -256,6 +256,7 @@ export default function MyPage({ userEmail }) {
               onClick={() => {
                 if (item.title === 'Personal Information') navigate('/mypage/personal-information')
                 else if (item.title === 'Order History') navigate('/checkout')
+                else if (item.title === 'Contact Us') navigate('/help')
               }}
               style={{
                 minHeight: '92px',
