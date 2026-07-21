@@ -930,11 +930,6 @@ def _extract_ai_facets(db: Session, query: Any, facet_type: str) -> list[dict]:
                 if keyword.lower() in combined_text:
                     facet_counts[keyword] = facet_counts.get(keyword, 0) + 1
         
-        # Return facets with at least 1 product, sorted by count
-        result = [
-            {"label": facet, "count": count}
-            for facet, count in sorted(facet_counts.items(), key=lambda x: x[1], reverse=True)
-            if count > 0
         # Return plain label strings sorted by count (frontend expects strings, not dicts)
         result = sorted(
             [facet for facet, count in facet_counts.items() if count > 0],
