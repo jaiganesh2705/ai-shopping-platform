@@ -15,6 +15,7 @@ import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
 import AiCostPage from './pages/AiCostPage'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
+import { ThemeProvider } from './utils/ThemeContext'
 import AemPopupMessage from './components/AemPopupMessage'
 import './components/AemPopupMessage.css'
 
@@ -152,6 +153,7 @@ export default function App() {
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
+    <ThemeProvider>
     <BrowserRouter>
       {isAuthReady && (
         <AemPopupMessage
@@ -204,5 +206,6 @@ export default function App() {
         </div>
       )}
     </BrowserRouter>
+    </ThemeProvider>
   )
 }
