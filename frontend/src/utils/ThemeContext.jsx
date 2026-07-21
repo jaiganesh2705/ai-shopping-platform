@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { getThemePreference, updateThemePreference } from '../services/api'
 
 export const THEMES = [
@@ -288,6 +288,7 @@ export function ThemeProvider({ children }) {
   const [aiThemeName, setAiThemeNameState] = useState(() => {
     return localStorage.getItem(AI_NAME_KEY) || ''
   })
+  const hasLocalThemeMutationRef = useRef(false)
 
   useEffect(() => {
     let mounted = true
@@ -297,6 +298,9 @@ export function ThemeProvider({ children }) {
     getThemePreference()
       .then((res) => {
         if (!mounted) return
+        // Do not overwrite user changes made during initial preference fetch.
+        if (hasLocalThemeMutationRef.current) return
+
         const payload = res.data || {}
         const nextThemeId = payload.theme_id || 'classic'
         const nextAiName = payload.ai_theme_name || ''
@@ -323,6 +327,7 @@ export function ThemeProvider({ children }) {
   }, [themeId])
 
   const setThemeId = useCallback((id) => {
+    hasLocalThemeMutationRef.current = true
     localStorage.setItem(STORAGE_KEY, id)
     setThemeIdState(id)
 
@@ -345,6 +350,7 @@ export function ThemeProvider({ children }) {
 
   const setCustomTheme = useCallback((vars, name) => {
     try {
+      hasLocalThemeMutationRef.current = true
       localStorage.setItem(AI_VARS_KEY, JSON.stringify(vars))
       localStorage.setItem(AI_NAME_KEY, name || '')
       localStorage.setItem(STORAGE_KEY, 'ai_custom')
