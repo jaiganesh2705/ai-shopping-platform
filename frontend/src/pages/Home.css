@@ -1138,7 +1138,7 @@ body {
 }
 
 .hm010-product-card {
-  background: #f6f6f6;
+  background: color-mix(in srgb, var(--tm-reel-container-bg, linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(236, 244, 252, 0.9))) 50%, #f6f6f6 50%);
   border-radius: 8px;
   padding: 6px 6px 8px;
 }
@@ -1332,7 +1332,7 @@ body {
 .hm010-product-list-section {
   margin-top: 32px;
   padding-top: 24px;
-  border-top: 2px solid #dcdcdc;
+  border-top: 2px solid var(--tm-reel-container-border, #dcdcdc);
 }
 
 .hm010-drawer {
@@ -1341,8 +1341,8 @@ body {
   right: 0;
   height: 100vh;
   width: min(420px, 94vw);
-  background: #f7f7f7;
-  border-left: 1px solid #d7d7d7;
+  background: var(--tm-page-bg, #f7f7f7);
+  border-left: 1px solid var(--tm-reel-container-border, #d7d7d7);
   box-shadow: -8px 0 32px rgba(0, 0, 0, 0.15);
   transform: translateX(100%);
   transition: transform 220ms ease;
