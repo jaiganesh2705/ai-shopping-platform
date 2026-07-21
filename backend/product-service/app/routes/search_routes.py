@@ -14,6 +14,7 @@ from typing import Optional
 
 from app.ai_intent import extract_search_intent, generate_theme_palette, generate_mascot_sticker
 from app.ai_rerank import compute_prompt_product_embedding_similarities, generate_collection_storytelling
+from app.ai_usage import log_ai_usage
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
 from app.models import ProductImage, AiCollection, AiCollectionItem, AiRankingWeight
@@ -644,7 +645,7 @@ def get_saved_ai_collection(
 
 
 @router.post("/generate-theme", response_model=GenerateThemeResponse)
-def generate_theme_endpoint(payload: GenerateThemeRequest):
+def generate_theme_endpoint(payload: GenerateThemeRequest, db: Session = Depends(get_db)):
     """
     Generate a full UI color palette from any theme description using Vertex AI Gemini.
 
@@ -665,6 +666,16 @@ def generate_theme_endpoint(payload: GenerateThemeRequest):
         payload.description[:80],
     )
 
+    log_ai_usage(
+        db,
+        feature="generate_theme",
+        request_text=payload.description,
+        response_text=json.dumps({"theme_name": theme_name, "palette": css_vars}),
+        source=source,
+        fallback_used=fallback_used,
+        latency_ms=latency_ms,
+    )
+
     return GenerateThemeResponse(
         theme_name=theme_name or payload.description,
         palette=css_vars,
@@ -674,7 +685,7 @@ def generate_theme_endpoint(payload: GenerateThemeRequest):
 
 
 @router.post("/generate-mascot", response_model=GenerateMascotResponse)
-def generate_mascot_endpoint(payload: GenerateMascotRequest):
+def generate_mascot_endpoint(payload: GenerateMascotRequest, db: Session = Depends(get_db)):
     """
     Generate a fun SVG mascot sticker for any search query using Vertex AI Gemini.
     Returns character name, emoji, tagline, accent color, and a complete SVG drawing.
@@ -686,6 +697,16 @@ def generate_mascot_endpoint(payload: GenerateMascotRequest):
     logger.info(
         "generate_mascot source=%s fallback=%s latency_ms=%.2f query=%s",
         source, fallback_used, latency_ms, payload.query[:80],
+    )
+
+    log_ai_usage(
+        db,
+        feature="generate_mascot",
+        request_text=payload.query,
+        response_text=svg_code,
+        source=source,
+        fallback_used=fallback_used,
+        latency_ms=latency_ms,
     )
 
     return GenerateMascotResponse(

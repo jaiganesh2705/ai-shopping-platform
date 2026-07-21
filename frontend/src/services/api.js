@@ -99,6 +99,9 @@ export const getProductReviews = (productId, limit = 10, offset = 0) =>
 export const getCarouselImages = () => productApi.get('/products/carousel')
 export const getLandingBanners = () => productApi.get('/products/landing-banners')
 
+export const getAiUsageSummary = (days = 14) =>
+  productApi.get('/ai/usage/summary', { params: { days } })
+
 // Cart Service — v1
 export const getCart = () => cartApi.get('/cart')
 

@@ -308,6 +308,20 @@ export function ThemeProvider({ children }) {
           ? payload.ai_theme_vars
           : {}
 
+        const backendHasMeaningfulPreference =
+          nextThemeId === 'ai_custom'
+            ? Object.keys(nextAiVars).length > 0
+            : Boolean(payload.theme_id)
+
+        // If backend has no real preference stored yet (e.g. new user, missing
+        // user_preferences row, or server returned default classic+empty),
+        // keep whatever the user already has in localStorage.
+        if (!backendHasMeaningfulPreference) return
+
+        // Preserve locally-applied AI custom theme when backend still says classic.
+        const localThemeId = localStorage.getItem(STORAGE_KEY)
+        if (localThemeId === 'ai_custom' && nextThemeId !== 'ai_custom') return
+
         localStorage.setItem(STORAGE_KEY, nextThemeId)
         localStorage.setItem(AI_NAME_KEY, nextAiName)
         localStorage.setItem(AI_VARS_KEY, JSON.stringify(nextAiVars))

@@ -25,6 +25,11 @@ const accountItems = [
     icon: 'favorites',
   },
   {
+    title: 'AI Cost & Usage',
+    description: 'View estimated Vertex AI Gemini usage and cost charts.',
+    icon: 'ai',
+  },
+  {
     title: 'Contact Us',
     description: 'Get help or contact customer support here.',
     icon: 'contact',
@@ -73,6 +78,15 @@ function AccountIcon({ type }) {
     return (
       <svg {...commonProps}>
         <path d="M16 25s-9-5.3-9-12.1A5.1 5.1 0 0 1 16 9a5.1 5.1 0 0 1 9 3.9C25 19.7 16 25 16 25z" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+
+  if (type === 'ai') {
+    return (
+      <svg {...commonProps}>
+        <path d="M6 24l6-14 6 14M8.5 20h7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M20 8l1.5 3 3 1.5-3 1.5L20 17l-1.5-3-3-1.5 3-1.5L20 8z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     )
   }
@@ -256,6 +270,7 @@ export default function MyPage({ userEmail }) {
               onClick={() => {
                 if (item.title === 'Personal Information') navigate('/mypage/personal-information')
                 else if (item.title === 'Order History') navigate('/checkout')
+                else if (item.title === 'AI Cost & Usage') navigate('/mypage/ai-cost')
               }}
               style={{
                 minHeight: '92px',

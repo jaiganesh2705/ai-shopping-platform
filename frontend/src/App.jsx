@@ -13,6 +13,7 @@ import MyPage from './pages/MyPage'
 import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
+import AiCostPage from './pages/AiCostPage'
 import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
 import AemPopupMessage from './components/AemPopupMessage'
 import './components/AemPopupMessage.css'
@@ -168,6 +169,7 @@ export default function App() {
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
           <Route path="/mypage/personal-information" element={<PersonalInformation />} />
           <Route path="/mypage/personal-information/:section" element={<PersonalInfoDetail />} />
+          <Route path="/mypage/ai-cost" element={<AiCostPage />} />
           <Route
             path="/cart"
             element={(

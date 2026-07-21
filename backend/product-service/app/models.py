@@ -370,3 +370,25 @@ class AiRankingWeight(Base):
     updated_from_feedback = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class AiUsageLog(Base):
+    """Per-call log of AI service usage for cost tracking dashboards."""
+
+    __tablename__ = "ai_usage_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    session_id = Column(String(100), nullable=True, index=True)
+    feature = Column(String(60), nullable=False, index=True)
+    model_name = Column(String(80), nullable=False, default="gemini-1.5-flash")
+    source = Column(String(20), nullable=False, default="gemini")
+    fallback_used = Column(Boolean, nullable=False, default=False)
+    request_size = Column(Integer, nullable=False, default=0)
+    response_size = Column(Integer, nullable=False, default=0)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    latency_ms = Column(Numeric(10, 2), nullable=False, default=0)
+    estimated_cost_usd = Column(Numeric(12, 6), nullable=False, default=0)
+    request_hash = Column(String(64), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
