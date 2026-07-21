@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { getThemePreference, updateThemePreference } from '../services/api'
 
 export const THEMES = [
@@ -288,44 +288,32 @@ export function ThemeProvider({ children }) {
   const [aiThemeName, setAiThemeNameState] = useState(() => {
     return localStorage.getItem(AI_NAME_KEY) || ''
   })
-  const hasLocalThemeMutationRef = useRef(false)
 
+  // Load backend preference ONLY when localStorage has no theme yet
+  // (fresh browser / first login). Once user has any local theme, never
+  // overwrite it from backend — backend is a fire-and-forget persistence
+  // layer, localStorage is the source of truth for the applied theme.
   useEffect(() => {
-    let mounted = true
     const token = localStorage.getItem('access_token')
-    if (!token) return () => { mounted = false }
+    if (!token) return
 
+    const hasAnyLocalTheme = localStorage.getItem(STORAGE_KEY)
+    if (hasAnyLocalTheme) return // localStorage wins, never overwrite
+
+    let mounted = true
     getThemePreference()
       .then((res) => {
         if (!mounted) return
-        // Do not overwrite user changes made DURING initial preference fetch.
-        // If user changed theme while we were fetching, skip backend sync this round.
-        if (hasLocalThemeMutationRef.current) {
-          // Reset flag for next cycle (e.g. after page reload)
-          hasLocalThemeMutationRef.current = false
-          return
-        }
-
         const payload = res.data || {}
-        const nextThemeId = payload.theme_id || 'classic'
+        const nextThemeId = payload.theme_id
+        if (!nextThemeId) return
         const nextAiName = payload.ai_theme_name || ''
         const nextAiVars = payload.ai_theme_vars && typeof payload.ai_theme_vars === 'object'
           ? payload.ai_theme_vars
           : {}
 
-        const backendHasMeaningfulPreference =
-          nextThemeId === 'ai_custom'
-            ? Object.keys(nextAiVars).length > 0
-            : Boolean(payload.theme_id)
-
-        // If backend has no real preference stored yet (e.g. new user, missing
-        // user_preferences row, or server returned default classic+empty),
-        // keep whatever the user already has in localStorage.
-        if (!backendHasMeaningfulPreference) return
-
-        // Preserve locally-applied AI custom theme when backend still says classic.
-        const localThemeId = localStorage.getItem(STORAGE_KEY)
-        if (localThemeId === 'ai_custom' && nextThemeId !== 'ai_custom') return
+        // Only apply if backend actually has meaningful data
+        if (nextThemeId === 'ai_custom' && Object.keys(nextAiVars).length === 0) return
 
         localStorage.setItem(STORAGE_KEY, nextThemeId)
         localStorage.setItem(AI_NAME_KEY, nextAiName)
@@ -334,10 +322,7 @@ export function ThemeProvider({ children }) {
         setAiThemeNameState(nextAiName)
         setThemeIdState(nextThemeId)
       })
-      .catch(() => {
-        // Keep local theme when backend preference is unavailable.
-        hasLocalThemeMutationRef.current = false
-      })
+      .catch(() => { /* keep local */ })
 
     return () => { mounted = false }
   }, [])
@@ -347,20 +332,14 @@ export function ThemeProvider({ children }) {
   }, [themeId])
 
   const setThemeId = useCallback((id) => {
-    hasLocalThemeMutationRef.current = true
     localStorage.setItem(STORAGE_KEY, id)
     setThemeIdState(id)
 
     if (id !== 'ai_custom') {
       localStorage.setItem(AI_NAME_KEY, '')
       setAiThemeNameState('')
-      updateThemePreference({ themeId: id, aiThemeName: '', aiThemeVars: {} })
-        .then(() => {
-          hasLocalThemeMutationRef.current = false
-        })
-        .catch(() => {
-          hasLocalThemeMutationRef.current = false
-        })
+      // Fire-and-forget backend persistence
+      updateThemePreference({ themeId: id, aiThemeName: '', aiThemeVars: {} }).catch(() => {})
       return
     }
 
@@ -371,18 +350,11 @@ export function ThemeProvider({ children }) {
         return {}
       }
     })()
-    updateThemePreference({ themeId: id, aiThemeName, aiThemeVars })
-      .then(() => {
-        hasLocalThemeMutationRef.current = false
-      })
-      .catch(() => {
-        hasLocalThemeMutationRef.current = false
-      })
+    updateThemePreference({ themeId: id, aiThemeName, aiThemeVars }).catch(() => {})
   }, [aiThemeName])
 
   const setCustomTheme = useCallback((vars, name) => {
     try {
-      hasLocalThemeMutationRef.current = true
       localStorage.setItem(AI_VARS_KEY, JSON.stringify(vars))
       localStorage.setItem(AI_NAME_KEY, name || '')
       localStorage.setItem(STORAGE_KEY, 'ai_custom')
@@ -393,13 +365,8 @@ export function ThemeProvider({ children }) {
         root.style.setProperty(key, value)
       }
       root.setAttribute('data-theme', 'ai_custom')
-      updateThemePreference({ themeId: 'ai_custom', aiThemeName: name || '', aiThemeVars: vars || {} })
-        .then(() => {
-          hasLocalThemeMutationRef.current = false
-        })
-        .catch(() => {
-          hasLocalThemeMutationRef.current = false
-        })
+      // Fire-and-forget backend persistence
+      updateThemePreference({ themeId: 'ai_custom', aiThemeName: name || '', aiThemeVars: vars || {} }).catch(() => {})
     } catch {}
   }, [])
 
