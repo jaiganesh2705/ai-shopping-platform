@@ -8,14 +8,14 @@ import time
 import json
 import uuid
 
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.ai_intent import extract_search_intent, generate_theme_palette, generate_mascot_sticker
 from app.ai_rerank import compute_prompt_product_embedding_similarities, generate_collection_storytelling
 from app.ai_usage import log_ai_usage
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.gcs_image_urls import resolve_image_url
 from app.models import ProductImage, AiCollection, AiCollectionItem, AiRankingWeight
 from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, GenerateMascotRequest, GenerateMascotResponse, ProductListItem, ProductListResponse
@@ -31,6 +31,40 @@ from app.schemas import AiCollectionResponse, AiCollectionProductItem, AiCollect
 
 router = APIRouter(prefix="/api/v1/search", tags=["Search v1"])
 logger = logging.getLogger("product-service.search")
+
+
+def _safe_log_ai_usage_bg(
+    *,
+    feature: str,
+    request_text: str,
+    response_text: str,
+    source: str,
+    fallback_used: bool,
+    latency_ms: float,
+) -> None:
+    """Background task helper: opens its own DB session and logs AI usage.
+
+    Runs AFTER the HTTP response is sent so it can never contribute to a 504
+    Gateway Timeout on the AI endpoint. All exceptions are swallowed.
+    """
+    db = SessionLocal()
+    try:
+        log_ai_usage(
+            db,
+            feature=feature,
+            request_text=request_text,
+            response_text=response_text,
+            source=source,
+            fallback_used=fallback_used,
+            latency_ms=latency_ms,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("bg_ai_usage_log_failed feature=%s error=%s", feature, exc)
+    finally:
+        try:
+            db.close()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _build_collection_copy(prompt: str, hero_title: Optional[str], intent_payload: dict) -> AiCollectionCopy:
@@ -645,7 +679,7 @@ def get_saved_ai_collection(
 
 
 @router.post("/generate-theme", response_model=GenerateThemeResponse)
-def generate_theme_endpoint(payload: GenerateThemeRequest, db: Session = Depends(get_db)):
+def generate_theme_endpoint(payload: GenerateThemeRequest, background_tasks: BackgroundTasks):
     """
     Generate a full UI color palette from any theme description using Vertex AI Gemini.
 
@@ -666,8 +700,9 @@ def generate_theme_endpoint(payload: GenerateThemeRequest, db: Session = Depends
         payload.description[:80],
     )
 
-    log_ai_usage(
-        db,
+    # Log usage in background so it never blocks the response (prevents 504 timeouts)
+    background_tasks.add_task(
+        _safe_log_ai_usage_bg,
         feature="generate_theme",
         request_text=payload.description,
         response_text=json.dumps({"theme_name": theme_name, "palette": css_vars}),
@@ -685,7 +720,7 @@ def generate_theme_endpoint(payload: GenerateThemeRequest, db: Session = Depends
 
 
 @router.post("/generate-mascot", response_model=GenerateMascotResponse)
-def generate_mascot_endpoint(payload: GenerateMascotRequest, db: Session = Depends(get_db)):
+def generate_mascot_endpoint(payload: GenerateMascotRequest, background_tasks: BackgroundTasks):
     """
     Generate a fun SVG mascot sticker for any search query using Vertex AI Gemini.
     Returns character name, emoji, tagline, accent color, and a complete SVG drawing.
@@ -699,8 +734,9 @@ def generate_mascot_endpoint(payload: GenerateMascotRequest, db: Session = Depen
         source, fallback_used, latency_ms, payload.query[:80],
     )
 
-    log_ai_usage(
-        db,
+    # Log usage in background so it never blocks the response (prevents 504 timeouts)
+    background_tasks.add_task(
+        _safe_log_ai_usage_bg,
         feature="generate_mascot",
         request_text=payload.query,
         response_text=svg_code,
