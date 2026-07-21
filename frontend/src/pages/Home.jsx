@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import './Home.css'
 import {
   getCarouselImages,
+  getLandingBanners,
   getCategories,
   getCurrentUserId,
   getHomeAnnouncements,
@@ -74,7 +75,7 @@ const landingBannerBaseUrl = (
   'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Banners-Landing%20page'
 ).replace(/\/+$/, '')
 
-const landingBanners = [
+const landingBannerFiles = [
   'Home Page 1.png',
   'Home page 2.png',
   'Home page 3.png',
@@ -87,7 +88,9 @@ const landingBanners = [
   'Home Page 10.png',
   'Home Page 11.png',
   'Home Page 12.png',
-].map((fileName, index) => ({
+]
+
+const fallbackLandingBanners = landingBannerFiles.map((fileName, index) => ({
   fileName,
   imageUrl: `${landingBannerBaseUrl}/${encodeURIComponent(fileName)}`,
   alt: `Promotion banner ${index + 1}`,
@@ -116,6 +119,7 @@ export default function Home({ onAddToCart }) {
   const mountedRef = useRef(true)
   const [carouselTranslate, setCarouselTranslate] = useState(0)
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
+  const [landingBanners, setLandingBanners] = useState(fallbackLandingBanners)
   const [remoteAnnouncements, setRemoteAnnouncements] = useState([])
   const [budgetGameState, setBudgetGameState] = useState(null)
   const [budgetGameLoading, setBudgetGameLoading] = useState(false)
@@ -211,6 +215,31 @@ export default function Home({ onAddToCart }) {
       })
       .catch(() => {
         // Keep fallback URLs when API is unavailable.
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Load signed landing banner URLs from product-service.
+  useEffect(() => {
+    let isMounted = true
+    getLandingBanners()
+      .then((res) => {
+        if (!isMounted) return
+        const items = Array.isArray(res.data?.items) ? res.data.items : []
+        if (!items.length) return
+        const mapped = items
+          .filter((item) => item?.file_name && item?.image_url)
+          .map((item, index) => ({
+            fileName: item.file_name,
+            imageUrl: item.image_url,
+            alt: `Promotion banner ${index + 1}`,
+          }))
+        if (mapped.length) setLandingBanners(mapped)
+      })
+      .catch(() => {
+        // Keep static URL fallback list when API is unavailable.
       })
     return () => {
       isMounted = false

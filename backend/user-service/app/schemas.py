@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from datetime import datetime
 from typing import Optional
 
@@ -77,3 +77,15 @@ class MessageResponse(BaseModel):
 
 class SendOtpRequest(BaseModel):
     identifier: str
+
+
+class ThemePreferenceUpdateRequest(BaseModel):
+    theme_id: str
+    ai_theme_name: Optional[str] = ""
+    ai_theme_vars: dict = Field(default_factory=dict)
+
+
+class ThemePreferenceResponse(BaseModel):
+    theme_id: str = "classic"
+    ai_theme_name: str = ""
+    ai_theme_vars: dict = Field(default_factory=dict)

@@ -266,10 +266,17 @@ body {
 }
 
 .hm010-main {
-  max-width: 100%;
+  max-width: 1440px;
   width: 100%;
   margin: 0 auto;
+  box-sizing: border-box;
   padding: 18px clamp(12px, 2vw, 26px) 30px;
+}
+
+.hm010-main--search {
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
 }
 
 /* ===== PEEK CAROUSEL ===== */
@@ -467,6 +474,10 @@ body {
   margin: 0;
   color: #39506a;
   font-size: 14px;
+  flex: 1;
+  min-width: 320px;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .hm010-budget-start-wrap {
@@ -1736,6 +1747,11 @@ body {
 
   .hm010-budget-option-grid {
     grid-template-columns: 1fr;
+  }
+
+  .hm010-budget-headline p {
+    min-width: 0;
+    text-align: left;
   }
 
   .hm010-header-strip {

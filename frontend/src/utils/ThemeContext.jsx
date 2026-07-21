@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { getThemePreference, updateThemePreference } from '../services/api'
 
 export const THEMES = [
   {
@@ -289,13 +290,58 @@ export function ThemeProvider({ children }) {
   })
 
   useEffect(() => {
+    let mounted = true
+    const token = localStorage.getItem('access_token')
+    if (!token) return () => { mounted = false }
+
+    getThemePreference()
+      .then((res) => {
+        if (!mounted) return
+        const payload = res.data || {}
+        const nextThemeId = payload.theme_id || 'classic'
+        const nextAiName = payload.ai_theme_name || ''
+        const nextAiVars = payload.ai_theme_vars && typeof payload.ai_theme_vars === 'object'
+          ? payload.ai_theme_vars
+          : {}
+
+        localStorage.setItem(STORAGE_KEY, nextThemeId)
+        localStorage.setItem(AI_NAME_KEY, nextAiName)
+        localStorage.setItem(AI_VARS_KEY, JSON.stringify(nextAiVars))
+
+        setAiThemeNameState(nextAiName)
+        setThemeIdState(nextThemeId)
+      })
+      .catch(() => {
+        // Keep local theme when backend preference is unavailable.
+      })
+
+    return () => { mounted = false }
+  }, [])
+
+  useEffect(() => {
     applyTheme(themeId)
   }, [themeId])
 
   const setThemeId = useCallback((id) => {
     localStorage.setItem(STORAGE_KEY, id)
     setThemeIdState(id)
-  }, [])
+
+    if (id !== 'ai_custom') {
+      localStorage.setItem(AI_NAME_KEY, '')
+      setAiThemeNameState('')
+      updateThemePreference({ themeId: id, aiThemeName: '', aiThemeVars: {} }).catch(() => {})
+      return
+    }
+
+    const aiThemeVars = (() => {
+      try {
+        return JSON.parse(localStorage.getItem(AI_VARS_KEY) || '{}')
+      } catch {
+        return {}
+      }
+    })()
+    updateThemePreference({ themeId: id, aiThemeName, aiThemeVars }).catch(() => {})
+  }, [aiThemeName])
 
   const setCustomTheme = useCallback((vars, name) => {
     try {
@@ -309,6 +355,7 @@ export function ThemeProvider({ children }) {
         root.style.setProperty(key, value)
       }
       root.setAttribute('data-theme', 'ai_custom')
+      updateThemePreference({ themeId: 'ai_custom', aiThemeName: name || '', aiThemeVars: vars || {} }).catch(() => {})
     } catch {}
   }, [])
 

@@ -1,64 +1,26 @@
 # syntax=docker/dockerfile:1
-FROM infyartifactory.jfrog.io/rai-jp/python:3.14.5
+FROM infyartifactory.jfrog.io/rai-jp/base_python/24-copy
 
 
 ARG http_proxy
 ARG https_proxy
 ARG no_proxy
-ARG EMAIL_ID
-ARG JFROG_TOKEN
+ARG EMAIL_ID_ENCODED
+ARG JFROG_TOKEN_ENCODED
 
-ENV http_proxy=${http_proxy} \
-    https_proxy=${https_proxy} \
-    no_proxy=${no_proxy} \
-    PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+ENV http_proxy=http://blrproxy.ad.infosys.com:80 \
+    https_proxy=http://blrproxy.ad.infosys.com:443 \
+    no_proxy=localhost,127.0.0.1
 
 WORKDIR /app
 
-# Install system dependencies: PostgreSQL dev, build tools, and CA certificates
-# Base image already has Python 3.14.5; --fix-missing allows apt to skip unavailable packages
-RUN set -eux; \
-    apt-get update && \
-    apt-get install -y --no-install-recommends --fix-missing \
-        libpq-dev \
-        gcc \
-        g++ \
-        make \
-        build-essential \
-        git \
-        curl \
-        ca-certificates \
-        && rm -rf /var/lib/apt/lists/* && \
-    update-ca-certificates
-
-# Configure pip for restricted environment: prefer wheels, disable SSL verification, disable isolation
-# This creates a pip config that applies to all pip commands in this image
-RUN set -eux; \
-    mkdir -p ~/.pip && \
-    cat > ~/.pip/pip.conf << EOF
-[global]
-index-url = https://${EMAIL_ID}:${JFROG_TOKEN}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple
-trusted-host = infyartifactory.jfrog.io
-prefer-binary = true
-no-build-isolation = true
-no-cache-dir = true
-cert = 
-disable-pip-version-check = true
-EOF
-
-# Upgrade pip, setuptools, wheel, and certifi using the config above
-# PIP_CERT="" explicitly disables SSL verification at pip level
-RUN PIP_CERT="" pip install --upgrade pip setuptools wheel certifi
-
 COPY requirements.txt .
-RUN set -eux; \
-    PROXY_URL="${https_proxy:-${http_proxy:-}}"; \
-    if [ -n "${PROXY_URL}" ]; then \
-        PIP_CERT="" pip install --proxy "${PROXY_URL}" -r requirements.txt; \
-    else \
-        PIP_CERT="" pip install -r requirements.txt; \
-    fi
+RUN pip install \
+    --no-cache-dir \
+    --proxy "http://blrproxy.ad.infosys.com:80" \
+    --index-url "https://${EMAIL_ID_ENCODED}:${JFROG_TOKEN_ENCODED}@infyartifactory.jfrog.io/artifactory/api/pypi/pypi-remote/simple" \
+    --trusted-host infyartifactory.jfrog.io \
+    -r requirements.txt
 
 COPY . .
 

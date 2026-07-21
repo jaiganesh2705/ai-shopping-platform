@@ -305,7 +305,7 @@ export default function SearchResults({ onAddToCart }) {
 
   if (!searchQuery.trim()) {
     return (
-      <main className="hm010-main">
+      <main className="hm010-main hm010-main--search">
         <section className="hm010-section" style={{ textAlign: 'center', padding: '60px 40px' }}>
           <h2>Start searching to find products</h2>
           <p style={{ color: '#666', marginBottom: '40px' }}>Use the search bar above to find furniture and home decor items</p>
@@ -352,7 +352,7 @@ export default function SearchResults({ onAddToCart }) {
   }
 
   return (
-    <main className="hm010-main" style={{ display: 'flex' }}>
+    <main className="hm010-main hm010-main--search" style={{ display: 'flex' }}>
       {/* Sidebar filters */}
       <aside style={{
         width: '280px',

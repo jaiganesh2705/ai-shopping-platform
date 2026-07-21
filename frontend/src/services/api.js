@@ -69,6 +69,16 @@ export const sendOtp = (identifier) =>
 export const sendLoginOtp = (identifier) =>
   api.post('/users/send-login-otp', { identifier })
 
+export const getThemePreference = () =>
+  api.get('/users/theme')
+
+export const updateThemePreference = ({ themeId, aiThemeName = '', aiThemeVars = {} } = {}) =>
+  api.put('/users/theme', {
+    theme_id: themeId,
+    ai_theme_name: aiThemeName,
+    ai_theme_vars: aiThemeVars,
+  })
+
 // Product Service — v1
 export const getCategories = () => productApi.get('/categories')
 
@@ -87,6 +97,7 @@ export const getProductReviews = (productId, limit = 10, offset = 0) =>
     params: { limit, offset },
   })
 export const getCarouselImages = () => productApi.get('/products/carousel')
+export const getLandingBanners = () => productApi.get('/products/landing-banners')
 
 // Cart Service — v1
 export const getCart = () => cartApi.get('/cart')

@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from datetime import datetime, timedelta
 import os
+import json
 import re
 
 from app.database import get_db
-from app.models import User, UserOtp
+from app.models import User, UserOtp, UserPreference
 from app.schemas import (
     UserRegisterRequest,
     UserLoginRequest,
@@ -15,8 +17,10 @@ from app.schemas import (
     SendOtpRequest,
     TokenResponse,
     MessageResponse,
+    ThemePreferenceResponse,
+    ThemePreferenceUpdateRequest,
 )
-from app.auth import hash_password, verify_password, create_access_token
+from app.auth import hash_password, verify_password, create_access_token, decode_access_token
 from app.routes.otp import generate_otp, hash_otp, verify_otp, get_otp_expiry
 from app.routes.email_service import send_otp_email
 from app.routes.sms_service import send_otp_sms
@@ -26,6 +30,7 @@ from app.routes.sms_service import send_otp_sms
 router = APIRouter(prefix="/api/v1/users", tags=["Users v1"])
 OTP_RESEND_COOLDOWN_SECONDS = 60
 OTP_IDEMPOTENT_GRACE_SECONDS = 120
+auth_scheme = HTTPBearer(auto_error=False)
 
 
 def _is_email(identifier: str) -> bool:
@@ -57,6 +62,25 @@ def _is_within_grace(created_at: datetime, seconds: int) -> bool:
     else:
         now = datetime.utcnow()
     return (now - created_at) <= timedelta(seconds=seconds)
+
+
+def _get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(auth_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    try:
+        payload = decode_access_token(credentials.credentials)
+        user_id = int(payload.get("sub"))
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid token") from exc
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
 
 
 @router.post("/check")
@@ -507,3 +531,47 @@ def health():
         "message": "user-service is running",
         "version": "v1"
     }
+
+
+@router.get("/theme", response_model=ThemePreferenceResponse)
+def get_theme_preference(
+    current_user: User = Depends(_get_current_user),
+    db: Session = Depends(get_db),
+):
+    pref = db.query(UserPreference).filter(UserPreference.user_id == current_user.id).first()
+    if not pref:
+        return ThemePreferenceResponse(theme_id="classic", ai_theme_name="", ai_theme_vars={})
+
+    try:
+        ai_vars = json.loads(pref.ai_theme_vars_json) if pref.ai_theme_vars_json else {}
+    except Exception:
+        ai_vars = {}
+
+    return ThemePreferenceResponse(
+        theme_id=pref.theme_id or "classic",
+        ai_theme_name=pref.ai_theme_name or "",
+        ai_theme_vars=ai_vars if isinstance(ai_vars, dict) else {},
+    )
+
+
+@router.put("/theme", response_model=ThemePreferenceResponse)
+def update_theme_preference(
+    payload: ThemePreferenceUpdateRequest,
+    current_user: User = Depends(_get_current_user),
+    db: Session = Depends(get_db),
+):
+    pref = db.query(UserPreference).filter(UserPreference.user_id == current_user.id).first()
+    if not pref:
+        pref = UserPreference(user_id=current_user.id)
+        db.add(pref)
+
+    pref.theme_id = (payload.theme_id or "classic").strip() or "classic"
+    pref.ai_theme_name = (payload.ai_theme_name or "").strip()[:120] if payload.ai_theme_name else ""
+    pref.ai_theme_vars_json = json.dumps(payload.ai_theme_vars or {})
+    db.commit()
+
+    return ThemePreferenceResponse(
+        theme_id=pref.theme_id,
+        ai_theme_name=pref.ai_theme_name or "",
+        ai_theme_vars=payload.ai_theme_vars or {},
+    )

@@ -27,6 +27,21 @@ DEFAULT_CAROUSEL_FILES = [
     "3d-rendering-for-interior-design-luxury-1536x1536.webp",
 ]
 
+DEFAULT_LANDING_BANNER_FILES = [
+    "Home Page 1.png",
+    "Home page 2.png",
+    "Home page 3.png",
+    "Home page 4.png",
+    "Home page 5.png",
+    "Home page 6.png",
+    "Home page 7.png",
+    "Home Page 8.png",
+    "Home Page 9.png",
+    "Home Page 10.png",
+    "Home Page 11.png",
+    "Home Page 12.png",
+]
+
 
 def _build_category_filter_ids(db: Session, category_slug: str) -> list[int]:
     selected = (
@@ -87,6 +102,31 @@ def get_carousel_images():
     file_names = [name.strip() for name in file_names_raw.split(",") if name.strip()]
     if not file_names:
         file_names = DEFAULT_CAROUSEL_FILES
+
+    items = []
+    for file_name in file_names:
+        object_path = f"{prefix}/{file_name}" if prefix else file_name
+        image_url = resolve_image_url(f"gs://{bucket}/{object_path}")
+        items.append({
+            "file_name": file_name,
+            "image_url": image_url,
+        })
+
+    return {
+        "version": "v1",
+        "items": items,
+    }
+
+
+@router.get("/landing-banners")
+def get_landing_banner_images():
+    bucket = os.getenv("LANDING_BANNER_BUCKET", "cs-pcs-gcp-cr-10055-ecommerce-poc-assets").strip()
+    prefix = os.getenv("LANDING_BANNER_PREFIX", "Banners-Landing page").strip().strip("/")
+    file_names_raw = os.getenv("LANDING_BANNER_FILES", "")
+
+    file_names = [name.strip() for name in file_names_raw.split(",") if name.strip()]
+    if not file_names:
+        file_names = DEFAULT_LANDING_BANNER_FILES
 
     items = []
     for file_name in file_names:
