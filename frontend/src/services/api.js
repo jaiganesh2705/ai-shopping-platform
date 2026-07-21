@@ -231,10 +231,10 @@ export const getSearchFilters = () =>
   productApi.get('/search/filters')
 
 export const generateAITheme = (description) =>
-  productApi.post('/search/generate-theme', { description })
+  productApi.post('/search/generate-theme', { description }, { timeout: 60000 })
 
 export const generateMascot = (query) =>
-  productApi.post('/search/generate-mascot', { query })
+  productApi.post('/search/generate-mascot', { query }, { timeout: 60000 })
 
 export const getAiCollection = ({
   prompt,
