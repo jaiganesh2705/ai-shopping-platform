@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+#image has been updated to use the new base image with copy support
 FROM infyartifactory.jfrog.io/rai-jp/base_python:24-copy
 
 ARG http_proxy
