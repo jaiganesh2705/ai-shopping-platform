@@ -298,8 +298,13 @@ export function ThemeProvider({ children }) {
     getThemePreference()
       .then((res) => {
         if (!mounted) return
-        // Do not overwrite user changes made during initial preference fetch.
-        if (hasLocalThemeMutationRef.current) return
+        // Do not overwrite user changes made DURING initial preference fetch.
+        // If user changed theme while we were fetching, skip backend sync this round.
+        if (hasLocalThemeMutationRef.current) {
+          // Reset flag for next cycle (e.g. after page reload)
+          hasLocalThemeMutationRef.current = false
+          return
+        }
 
         const payload = res.data || {}
         const nextThemeId = payload.theme_id || 'classic'
@@ -331,6 +336,7 @@ export function ThemeProvider({ children }) {
       })
       .catch(() => {
         // Keep local theme when backend preference is unavailable.
+        hasLocalThemeMutationRef.current = false
       })
 
     return () => { mounted = false }
@@ -348,7 +354,13 @@ export function ThemeProvider({ children }) {
     if (id !== 'ai_custom') {
       localStorage.setItem(AI_NAME_KEY, '')
       setAiThemeNameState('')
-      updateThemePreference({ themeId: id, aiThemeName: '', aiThemeVars: {} }).catch(() => {})
+      updateThemePreference({ themeId: id, aiThemeName: '', aiThemeVars: {} })
+        .then(() => {
+          hasLocalThemeMutationRef.current = false
+        })
+        .catch(() => {
+          hasLocalThemeMutationRef.current = false
+        })
       return
     }
 
@@ -359,7 +371,13 @@ export function ThemeProvider({ children }) {
         return {}
       }
     })()
-    updateThemePreference({ themeId: id, aiThemeName, aiThemeVars }).catch(() => {})
+    updateThemePreference({ themeId: id, aiThemeName, aiThemeVars })
+      .then(() => {
+        hasLocalThemeMutationRef.current = false
+      })
+      .catch(() => {
+        hasLocalThemeMutationRef.current = false
+      })
   }, [aiThemeName])
 
   const setCustomTheme = useCallback((vars, name) => {
@@ -375,7 +393,13 @@ export function ThemeProvider({ children }) {
         root.style.setProperty(key, value)
       }
       root.setAttribute('data-theme', 'ai_custom')
-      updateThemePreference({ themeId: 'ai_custom', aiThemeName: name || '', aiThemeVars: vars || {} }).catch(() => {})
+      updateThemePreference({ themeId: 'ai_custom', aiThemeName: name || '', aiThemeVars: vars || {} })
+        .then(() => {
+          hasLocalThemeMutationRef.current = false
+        })
+        .catch(() => {
+          hasLocalThemeMutationRef.current = false
+        })
     } catch {}
   }, [])
 
