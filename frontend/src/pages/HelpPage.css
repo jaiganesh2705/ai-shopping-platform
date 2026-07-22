@@ -1,0 +1,124 @@
+.help-page {
+  min-height: calc(100vh - 150px);
+  background: #f3f3f3;
+  color: #111;
+  padding: 28px 24px 56px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.help-container {
+  width: min(900px, 100%);
+  margin: 0 auto;
+}
+
+.help-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 20px;
+  padding: 8px 16px;
+  background: #fff;
+  border: 1px solid #d5d9d9;
+  border-radius: 999px;
+  color: #0f1111;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 17, 17, 0.06);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.help-back-button:hover {
+  background: #f4f5f5;
+  border-color: #0058a3;
+  color: #0058a3;
+}
+
+.help-header {
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 12px;
+  padding: 32px 32px 28px;
+  margin-bottom: 20px;
+}
+
+.help-header h1 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.help-header p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #444;
+}
+
+.help-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.help-contact-card {
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 12px;
+  padding: 28px 26px;
+  text-align: center;
+}
+
+.help-contact-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #c7eef2;
+  color: #0058a3;
+}
+
+.help-contact-card h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.help-contact-value {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.help-contact-value a {
+  color: #0058a3;
+  text-decoration: none;
+}
+
+.help-contact-value a:hover {
+  text-decoration: underline;
+}
+
+.help-contact-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #666;
+}
+
+.help-footer-note {
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #444;
+  text-align: center;
+}

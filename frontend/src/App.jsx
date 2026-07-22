@@ -9,12 +9,15 @@ import Login from './components/Login'
 import Register from './components/Register'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
+import OrderCompletePage from './pages/OrderCompletePage'
+import HelpPage from './pages/HelpPage'
 import MyPage from './pages/MyPage'
 import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
+import { addCartItem, clearCart, deleteCartItem, getCart, refreshProductImages, updateCartItem } from './services/api'
 import AiCostPage from './pages/AiCostPage'
-import { addCartItem, deleteCartItem, getCart, refreshProductImages, updateCartItem } from './services/api'
+import OrderHistoryPage from './pages/OrderHistoryPage'
 import { ThemeProvider } from './utils/ThemeContext'
 import AemPopupMessage from './components/AemPopupMessage'
 import EngagementPopups from './components/EngagementPopups'
@@ -252,6 +255,15 @@ export default function App() {
     }
   }
 
+  const handleClearCart = async () => {
+    try {
+      await clearCart()
+    } catch {
+      // Ignore clear-cart errors; still empty the local cart state.
+    }
+    setCartItems([])
+  }
+
   const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
 
   return (
@@ -273,6 +285,7 @@ export default function App() {
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
           <Route path="/mypage/personal-information" element={<PersonalInformation />} />
           <Route path="/mypage/personal-information/:section" element={<PersonalInfoDetail />} />
+          <Route path="/mypage/order-history" element={<OrderHistoryPage />} />
           <Route path="/mypage/ai-cost" element={<AiCostPage />} />
           <Route
             path="/cart"
@@ -293,9 +306,12 @@ export default function App() {
                 cartLoading={cartLoading}
                 onUpdateQuantity={handleUpdateCartQuantity}
                 onRemoveItem={handleRemoveCartItem}
+                onClearCart={handleClearCart}
               />
             )}
           />
+          <Route path="/order-complete" element={<OrderCompletePage />} />
+          <Route path="/help" element={<HelpPage />} />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}
