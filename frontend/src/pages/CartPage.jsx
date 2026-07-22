@@ -2,11 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import './CartPage.css'
 import { inlineProductFallback } from '../utils/productHelpers'
+import AemCartScratchBanner, { SCRATCH_POINTS_STORAGE_KEY } from '../components/AemCartScratchBanner'
+
+const getStoredScratchPoints = () => {
+  const parsed = Number.parseInt(localStorage.getItem(SCRATCH_POINTS_STORAGE_KEY) || '0', 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+}
 
 export default function CartPage({ cartItems, cartLoading = false, onUpdateQuantity, onRemoveItem }) {
   const navigate = useNavigate()
   const [selectedItemIds, setSelectedItemIds] = useState(() => new Set(cartItems.map((item) => item.id)))
   const [giftItemIds, setGiftItemIds] = useState(() => new Set())
+  const [scratchBonusPoints, setScratchBonusPoints] = useState(() => getStoredScratchPoints())
   const previousCartIdsRef = useRef(new Set(cartItems.map((item) => item.id)))
 
   const freeShippingThreshold = 3000
@@ -232,39 +239,44 @@ export default function CartPage({ cartItems, cartLoading = false, onUpdateQuant
           )}
         </section>
 
-        <aside className="cart-summary">
-          <div className="cart-free-shipping">
-            {qualifiesForFreeShipping && <span className="cart-free-shipping-icon" aria-hidden="true">✓</span>}
-            <p>
-              {remainingForFreeShipping > 0
-                ? `Add ${formatPrice(remainingForFreeShipping)} more for FREE Standard Shipping.`
-                : 'Your order qualifies for FREE Standard Shipping Restrictions apply.'}
-              <small>Choose this option at checkout.</small>
-            </p>
-          </div>
+        <div className="cart-summary-column">
+          <aside className="cart-summary">
+            <div className="cart-free-shipping">
+              {qualifiesForFreeShipping && <span className="cart-free-shipping-icon" aria-hidden="true">✓</span>}
+              <p>
+                {remainingForFreeShipping > 0
+                  ? `Add ${formatPrice(remainingForFreeShipping)} more for FREE Standard Shipping.`
+                  : 'Your order qualifies for FREE Standard Shipping Restrictions apply.'}
+                <small>Choose this option at checkout.</small>
+              </p>
+            </div>
 
-          <h2>Subtotal ({selectedItemCount} item{selectedItemCount === 1 ? '' : 's'}): <strong>{formatPrice(subtotal)}</strong></h2>
+            <h2>Subtotal ({selectedItemCount} item{selectedItemCount === 1 ? '' : 's'}): <strong>{formatPrice(subtotal)}</strong></h2>
 
-          <p className="cart-points-line">Points to be earned: <strong>{pointsToEarn} pt</strong></p>
+            <p className="cart-points-line">Points to be earned: <strong>{pointsToEarn} pt</strong></p>
+            {scratchBonusPoints > 0 && <p className="cart-points-line">Scratch bonus: <strong>+{scratchBonusPoints} pt</strong></p>}
 
-          <label className="cart-gift-option">
-            <input
-              type="checkbox"
-              checked={orderGiftSelected}
-              readOnly
-            />
-            <span>This order contains a gift</span>
-          </label>
+            <label className="cart-gift-option">
+              <input
+                type="checkbox"
+                checked={orderGiftSelected}
+                readOnly
+              />
+              <span>This order contains a gift</span>
+            </label>
 
-          <button
-            type="button"
-            className="cart-checkout-button"
-            disabled={selectedItems.length === 0}
-            onClick={proceedToCheckout}
-          >
-            Proceed to Checkout
-          </button>
-        </aside>
+            <button
+              type="button"
+              className="cart-checkout-button"
+              disabled={selectedItems.length === 0}
+              onClick={proceedToCheckout}
+            >
+              Proceed to Checkout
+            </button>
+          </aside>
+
+          <AemCartScratchBanner onPointsResolved={setScratchBonusPoints} />
+        </div>
       </div>
     </main>
   )

@@ -28,6 +28,24 @@ const FALLBACK_COPY_EN = {
   signUpToClaimLabel: 'Sign up to claim',
 }
 
+const buildFallbackConfig = ({ isLoggedInUser, fallbackCopy, fallbackWheelOffers, popupPath }) => ({
+  enabled: true,
+  id: `wknd-popup-fallback:${popupPath || 'default'}`,
+  title: isLoggedInUser ? fallbackCopy.memberTitle : fallbackCopy.defaultTitle,
+  message: fallbackCopy.defaultMessage,
+  dismissAfterHours: 24,
+  copy: fallbackCopy,
+  wheelOffers: fallbackWheelOffers,
+  signup: {
+    label: fallbackCopy.signupLabel,
+    url: '#',
+    emailPlaceholder: 'Enter your email address',
+  },
+  dismiss: {
+    label: fallbackCopy.dismissLabel,
+  },
+})
+
 const sanitizeWheelOffers = (offers) => {
   if (!Array.isArray(offers)) return []
   return offers
@@ -75,12 +93,18 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
     : guestPopupFragmentPath
 
   const popupUrl = useMemo(() => {
+    // Static file overrides — used in GKE/GCP builds where no AEM Publish is available.
+    const staticGuestUrl = import.meta.env.VITE_GUEST_POPUP_URL
+    const staticMemberUrl = import.meta.env.VITE_MEMBER_POPUP_URL
+    if (staticGuestUrl && !isLoggedInUser) return staticGuestUrl
+    if (staticMemberUrl && isLoggedInUser) return staticMemberUrl
+
     const baseUrl = import.meta.env.VITE_AEM_POPUP_URL || POPUP_API_URL
     if (!effectivePopupPath) return baseUrl
 
     const params = new URLSearchParams({ path: effectivePopupPath })
     return `${baseUrl}?${params.toString()}`
-  }, [effectivePopupPath])
+  }, [effectivePopupPath, isLoggedInUser])
 
   const [loading, setLoading] = useState(true)
   const [config, setConfig] = useState(null)
@@ -147,8 +171,29 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
         setSpinCount(Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0)
         setVisible(true)
       })
-      .catch(() => {
+      .catch((error) => {
+        if (cancelled) return
+
         // Keep app functional even if AEM popup is not reachable.
+        const fallbackConfig = buildFallbackConfig({
+          isLoggedInUser,
+          fallbackCopy,
+          fallbackWheelOffers,
+          popupPath: effectivePopupPath,
+        })
+        const storageKey = getSpinStorageKey(fallbackConfig.id, isLoggedInUser)
+        const storedCount = Number.parseInt(localStorage.getItem(storageKey) || '0', 10)
+
+        setConfig(fallbackConfig)
+        setSelectedOffer(null)
+        setIsSpinning(false)
+        setSpinRotation(0)
+        setSpinCount(Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0)
+        setVisible(fallbackConfig.enabled !== false)
+
+        if (import.meta.env.DEV) {
+          console.warn('AEM popup request failed, using fallback popup config.', error)
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getCheckout, placeOrder } from '../services/api'
 import { inlineProductFallback } from '../utils/productHelpers'
+import { SCRATCH_POINTS_STORAGE_KEY } from '../components/AemCartScratchBanner'
 
 const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', {
   style: 'currency',
@@ -14,6 +15,10 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   const navigate = useNavigate()
   const [checkoutData, setCheckoutData] = useState(null)
   const [checkoutMessage, setCheckoutMessage] = useState('')
+  const [scratchBonusPoints, setScratchBonusPoints] = useState(() => {
+    const parsed = Number.parseInt(localStorage.getItem(SCRATCH_POINTS_STORAGE_KEY) || '0', 10)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+  })
   const checkoutItems = cartItems
   const currency = cartItems[0]?.currency || 'JPY'
   const fallbackProductTotal = checkoutItems.reduce(
@@ -48,6 +53,20 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
       })
     return () => { isMounted = false }
   }, [cartItems])
+
+  useEffect(() => {
+    const syncScratchPoints = () => {
+      const parsed = Number.parseInt(localStorage.getItem(SCRATCH_POINTS_STORAGE_KEY) || '0', 10)
+      setScratchBonusPoints(Number.isFinite(parsed) && parsed > 0 ? parsed : 0)
+    }
+
+    syncScratchPoints()
+    window.addEventListener('storage', syncScratchPoints)
+
+    return () => {
+      window.removeEventListener('storage', syncScratchPoints)
+    }
+  }, [])
 
   const increaseQuantity = (id) => {
     const item = cartItems.find((cartItem) => cartItem.id === id)
@@ -99,6 +118,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
                 <p>Installments available (depending on your card)</p>
                 <button type="button" className="checkout-link-button">Use HomeDeco Points</button>
                 <p className="checkout-payment-points">{availablePoints.toLocaleString()} pt available</p>
+                {scratchBonusPoints > 0 && <p className="checkout-payment-points checkout-payment-points-bonus">Scratch bonus applied: +{scratchBonusPoints} pt</p>}
                 <button type="button" className="checkout-link-button">Use a gift card, voucher, or promo code</button>
               </div>
               <button type="button" className="checkout-link-button">Change</button>
@@ -247,6 +267,12 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
             <div className="checkout-summary-points">
               <span>Points to be earned:</span>
               <strong>+{pointsToEarn} pt</strong>
+              {scratchBonusPoints > 0 && (
+                <>
+                  <span className="checkout-summary-points-line">Scratch bonus:</span>
+                  <strong className="checkout-summary-points-line">+{scratchBonusPoints} pt</strong>
+                </>
+              )}
               <button type="button" className="checkout-link-button">Breakdown</button>
             </div>
           </aside>

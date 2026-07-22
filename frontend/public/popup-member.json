@@ -1,0 +1,19 @@
+{
+  "source": "static",
+  "enabled": true,
+  "id": "wknd-summer-sale",
+  "title": "Member Limited-Time Sale",
+  "message": "Exclusive member offer: Get 15% off your order when you checkout within the next 2 hours.",
+  "dismissAfterHours": 24,
+  "guestOnly": false,
+  "signup": {
+    "emailPlaceholder": "Enter your email address",
+    "label": "Checkout now",
+    "url": "/checkout",
+    "successMessage": "Thanks for signing up. Check your inbox for a welcome offer."
+  },
+  "dismiss": {
+    "label": "Dismiss",
+    "type": "local-close"
+  }
+}
