@@ -269,7 +269,7 @@ export default function MyPage({ userEmail }) {
               type="button"
               onClick={() => {
                 if (item.title === 'Personal Information') navigate('/mypage/personal-information')
-                else if (item.title === 'Order History') navigate('/checkout')
+                else if (item.title === 'Order History') navigate('/mypage/order-history')
                 else if (item.title === 'Contact Us') navigate('/help')
                 else if (item.title === 'AI Cost & Usage') navigate('/mypage/ai-cost')
               }}

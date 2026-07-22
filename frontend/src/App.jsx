@@ -17,6 +17,7 @@ import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
 import { addCartItem, clearCart, deleteCartItem, getCart, updateCartItem } from './services/api'
 import AiCostPage from './pages/AiCostPage'
+import OrderHistoryPage from './pages/OrderHistoryPage'
 import { ThemeProvider } from './utils/ThemeContext'
 import AemPopupMessage from './components/AemPopupMessage'
 import EngagementPopups from './components/EngagementPopups'
@@ -225,6 +226,7 @@ export default function App() {
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
           <Route path="/mypage/personal-information" element={<PersonalInformation />} />
           <Route path="/mypage/personal-information/:section" element={<PersonalInfoDetail />} />
+          <Route path="/mypage/order-history" element={<OrderHistoryPage />} />
           <Route path="/mypage/ai-cost" element={<AiCostPage />} />
           <Route
             path="/cart"
