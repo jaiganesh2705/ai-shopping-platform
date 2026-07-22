@@ -14,7 +14,7 @@ import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
 import AiCostPage from './pages/AiCostPage'
-import { addCartItem, deleteCartItem, getCart, updateCartItem } from './services/api'
+import { addCartItem, deleteCartItem, getCart, refreshProductImages, updateCartItem } from './services/api'
 import { ThemeProvider } from './utils/ThemeContext'
 import AemPopupMessage from './components/AemPopupMessage'
 import EngagementPopups from './components/EngagementPopups'
@@ -41,6 +41,38 @@ const mapCartItems = (items = []) => items.map((item) => ({
   sellerName: item.seller_name || 'HomeDeco',
   shippingLabel: item.shipping_label || 'FREE delivery Tomorrow 5AM - 1PM',
 }))
+
+// Cart images stored on the cart line are signed GCS URLs with a short TTL
+// (~30 min). Re-hydrate them from product-service on every cart response so
+// thumbnails never turn into "No Image" placeholders once the signed URL
+// expires. If the refresh call fails we silently keep whatever URL was on
+// the cart line — the frontend fallback image still handles broken loads.
+const hydrateCartImages = async (mappedItems) => {
+  const productIds = Array.from(
+    new Set(
+      mappedItems
+        .map((it) => Number(it.productId))
+        .filter((id) => Number.isInteger(id) && id > 0),
+    ),
+  )
+  if (productIds.length === 0) return mappedItems
+  try {
+    const res = await refreshProductImages(productIds)
+    const freshByPid = new Map()
+    for (const row of res?.data?.items || []) {
+      if (row?.product_id && row?.image_url) {
+        freshByPid.set(Number(row.product_id), row.image_url)
+      }
+    }
+    if (freshByPid.size === 0) return mappedItems
+    return mappedItems.map((it) => {
+      const fresh = freshByPid.get(Number(it.productId))
+      return fresh ? { ...it, image: fresh } : it
+    })
+  } catch {
+    return mappedItems
+  }
+}
 
 export default function App() {
   const [userEmail, setUserEmail] = useState(null)
@@ -86,8 +118,13 @@ export default function App() {
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
         const res = await getCart()
-        setCartItems(mapCartItems(res.data?.items || []))
+        const mapped = mapCartItems(res.data?.items || [])
+        // Show items immediately so the UI is snappy, then upgrade image
+        // URLs in-place once the batch refresh returns fresh signed URLs.
+        setCartItems(mapped)
         setCartLoading(false)
+        const hydrated = await hydrateCartImages(mapped)
+        setCartItems(hydrated)
         return
       } catch (err) {
         lastError = err
@@ -169,7 +206,10 @@ export default function App() {
         seller_name: product.seller_name || product.brand || 'HomeDeco',
         shipping_label: 'FREE delivery Tomorrow 5AM - 1PM',
       })
-      setCartItems(mapCartItems(res.data?.items || []))
+      const mapped = mapCartItems(res.data?.items || [])
+      setCartItems(mapped)
+      const hydrated = await hydrateCartImages(mapped)
+      setCartItems(hydrated)
     } catch {
       setCartMessage('Unable to add item to cart.')
     }
@@ -178,7 +218,10 @@ export default function App() {
   const handleUpdateCartQuantity = async (id, quantity) => {
     try {
       const res = await updateCartItem(id, { quantity })
-      setCartItems(mapCartItems(res.data?.items || []))
+      const mapped = mapCartItems(res.data?.items || [])
+      setCartItems(mapped)
+      const hydrated = await hydrateCartImages(mapped)
+      setCartItems(hydrated)
     } catch {
       setCartMessage('Unable to update cart item.')
     }
@@ -187,7 +230,10 @@ export default function App() {
   const handleRemoveCartItem = async (id) => {
     try {
       const res = await deleteCartItem(id)
-      setCartItems(mapCartItems(res.data?.items || []))
+      const mapped = mapCartItems(res.data?.items || [])
+      setCartItems(mapped)
+      const hydrated = await hydrateCartImages(mapped)
+      setCartItems(hydrated)
     } catch {
       setCartMessage('Unable to remove cart item.')
     }

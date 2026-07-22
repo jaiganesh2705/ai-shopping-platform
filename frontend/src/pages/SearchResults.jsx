@@ -41,6 +41,61 @@ export default function SearchResults({ onAddToCart }) {
 
   const MASCOT_LS_PREFIX = 'ai_mascot_v1:'
   const MASCOT_LS_MAX_ENTRIES = 60
+  // Hard client-side ceiling so the shimmer skeleton can never linger for
+  // the full backend Gemini timeout (~20s). If AI isn't back in this time
+  // we drop the skeleton and let the instant fallback take over.
+  const MASCOT_HARD_TIMEOUT_MS = 6000
+  // Show the local instant fallback after this brief delay if AI still
+  // hasn't arrived. Keeps the panel from feeling empty on first search.
+  const MASCOT_INSTANT_FALLBACK_MS = 1200
+
+  // Deterministic local mascot for the "instant" render. Uses a small
+  // library keyed by keywords in the query, then a hashed hue for anything
+  // else so every query gets a stable, non-generic mascot immediately.
+  const INSTANT_MASCOT_LIBRARY = [
+    { match: /panda/i,               emoji: '🐼', name: 'Panda Po',       tagline: 'There is no secret ingredient!', color: '#2d5a1b' },
+    { match: /lion/i,                emoji: '🦁', name: 'Lion King',      tagline: 'Remember who you are.',           color: '#c8860a' },
+    { match: /tiger/i,               emoji: '🐯', name: 'Tiger',          tagline: 'Rawr!',                           color: '#e65c00' },
+    { match: /cat/i,                 emoji: '🐱', name: 'Whiskers',       tagline: 'Purrfect find!',                  color: '#7a5cff' },
+    { match: /dog|puppy/i,           emoji: '🐶', name: 'Buddy',          tagline: 'Fetch a great deal!',             color: '#ff8c42' },
+    { match: /sofa|couch/i,          emoji: '🛋️', name: 'Sofa King',      tagline: 'Sit back, relax, shop!',          color: '#8b4513' },
+    { match: /bed|sleep/i,           emoji: '🛏️', name: 'Sleep Master',   tagline: 'Dream big, sleep bigger.',        color: '#4a90d9' },
+    { match: /chair|desk|office/i,   emoji: '🪑', name: 'Chair Champion', tagline: 'Take a seat!',                    color: '#6b4423' },
+    { match: /kitchen|dining/i,      emoji: '🍽️', name: 'Chef Ratatouille', tagline: 'Anyone can cook!',              color: '#c72c48' },
+    { match: /light|lamp/i,          emoji: '💡', name: 'Bright Spark',   tagline: 'A bright idea!',                  color: '#f5b301' },
+    { match: /plant|garden|leaf/i,   emoji: '🌿', name: 'Verdi',          tagline: 'Grow your space!',                color: '#2e7d32' },
+    { match: /modern|minimal/i,      emoji: '✨', name: 'Minimo',         tagline: 'Less is more.',                   color: '#111111' },
+    { match: /cozy|warm/i,           emoji: '🕯️', name: 'Cozy',           tagline: 'Home is a feeling.',              color: '#b5651d' },
+    { match: /kids|baby|nursery/i,   emoji: '🧸', name: 'Teddy',          tagline: 'Ready for adventure!',            color: '#ff77a8' },
+    { match: /storage|organize/i,    emoji: '📦', name: 'Boxy',           tagline: 'A place for everything.',         color: '#4a6fa5' },
+  ]
+
+  const buildInstantMascot = (query) => {
+    const q = String(query || '').trim()
+    if (!q) return null
+    const preset = INSTANT_MASCOT_LIBRARY.find((entry) => entry.match.test(q))
+
+    // Simple string-hash for a stable hue when nothing matches.
+    let hash = 0
+    for (let i = 0; i < q.length; i++) hash = (hash * 31 + q.charCodeAt(i)) & 0xffffffff
+    const hue = Math.abs(hash) % 360
+    const genericColor = `hsl(${hue}, 55%, 42%)`
+
+    const emoji = preset?.emoji || '✨'
+    const color = preset?.color || genericColor
+    const name = preset?.name || (q.length > 24 ? `${q.slice(0, 22)}…` : q).replace(/^\w/, (c) => c.toUpperCase())
+    const tagline = preset?.tagline || `Searching for ${q.length > 40 ? `${q.slice(0, 38)}…` : q}`
+
+    return {
+      character_name: name,
+      emoji,
+      tagline,
+      accent_color: color,
+      svg_code: '',                 // MascotSticker falls back to a nice emoji avatar
+      source: 'instant',            // marker: not from Gemini and not a backend fallback
+      fallback_used: true,
+    }
+  }
 
   const readMascotFromLocalStorage = (key) => {
     try {
@@ -98,14 +153,39 @@ export default function SearchResults({ onAddToCart }) {
 
     if (mascotInFlightRef.current.has(key)) return
 
-    // 3. New query — show loading skeleton immediately so the panel is
-    //    never blank while Gemini runs. Real e-commerce feel: something
-    //    always visible in the corner.
+    // 3. New query — show loading skeleton immediately. If AI is slow,
+    //    we automatically swap to a local instant fallback so the panel
+    //    is never blank and doesn't feel stuck.
     if (lastMascotQueryRef.current !== key) {
       setMascotData(null)
       lastMascotQueryRef.current = key
     }
     setMascotLoading(true)
+
+    // Schedule the instant fallback: after a short delay, if AI still
+    // hasn't returned, show the local mascot so users see personality
+    // immediately instead of a shimmering skeleton.
+    const instantFallbackTimer = setTimeout(() => {
+      if (mascotInFlightRef.current.has(key) && lastMascotQueryRef.current === key) {
+        const instant = buildInstantMascot(query)
+        if (instant) {
+          setMascotData(instant)
+          setMascotLoading(false)
+        }
+      }
+    }, MASCOT_INSTANT_FALLBACK_MS)
+
+    // Hard ceiling: if the backend hasn't responded by MASCOT_HARD_TIMEOUT_MS,
+    // drop the in-flight marker so a later retry can happen. The instant
+    // fallback above has already taken over visually.
+    const hardTimeoutTimer = setTimeout(() => {
+      if (mascotInFlightRef.current.has(key)) {
+        mascotInFlightRef.current.delete(key)
+      }
+      if (lastMascotQueryRef.current === key) {
+        setMascotLoading(false)
+      }
+    }, MASCOT_HARD_TIMEOUT_MS)
 
     mascotInFlightRef.current.add(key)
     generateMascot(query)
@@ -113,21 +193,32 @@ export default function SearchResults({ onAddToCart }) {
         const data = res?.data
         if (!data?.character_name) return
 
-        // Only persist successful AI-generated mascots. Fallbacks are still
-        // shown (so the user always sees a sticker), but we don't cache them
-        // so a later visit to the same query gets a fresh AI attempt.
+        // If this query is no longer the active one (user typed another
+        // search), silently cache the result but don't clobber current UI.
+        const isStillActive = lastMascotQueryRef.current === key
+
+        // Only persist successful AI-generated mascots. The instant / backend
+        // fallbacks are shown live but never cached so a later visit gets a
+        // fresh AI attempt.
         if (data.source === 'gemini' && !data.fallback_used) {
           mascotCacheRef.current.set(key, data)
           writeMascotToLocalStorage(key, data)
         }
-        setMascotData(data)
+        if (isStillActive) {
+          setMascotData(data)
+        }
       })
       .catch(() => {
-        // Keep last successful mascot if this request fails.
+        // Instant fallback (if it fired) stays; otherwise the skeleton is
+        // cleared by the hard-timeout above.
       })
       .finally(() => {
+        clearTimeout(instantFallbackTimer)
+        clearTimeout(hardTimeoutTimer)
         mascotInFlightRef.current.delete(key)
-        setMascotLoading(false)
+        if (lastMascotQueryRef.current === key) {
+          setMascotLoading(false)
+        }
       })
   }
 
