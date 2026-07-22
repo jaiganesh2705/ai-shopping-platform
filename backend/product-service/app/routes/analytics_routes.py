@@ -7,6 +7,7 @@ import logging
 import math
 import os
 import re
+import json
 from typing import Optional, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,6 +18,10 @@ from app.database import get_db
 from app.events import publish_analytics_event
 from app.gcs_image_urls import resolve_image_url
 from app.models import (
+    AiCollection,
+    AiCollectionEvent,
+    AiCollectionItem,
+    AiRankingWeight,
     CartSignal,
     Product,
     ProductImage,
@@ -27,6 +32,7 @@ from app.models import (
     UserSearchHistory,
 )
 from app.schemas import (
+    AiCollectionEventRequest,
     CartSignalLogRequest,
     LogClickRequest,
     LogSearchRequest,
@@ -43,6 +49,66 @@ from app.schemas import (
 
 logger = logging.getLogger("product-service.analytics")
 router = APIRouter(prefix="/api/v1/analytics", tags=["search-analytics"])
+
+
+def _get_or_create_default_ai_weights(db: Session) -> AiRankingWeight:
+    row = db.query(AiRankingWeight).filter(AiRankingWeight.profile_name == "default").first()
+    if row:
+        return row
+
+    row = AiRankingWeight(
+        profile_name="default",
+        intent_weight=0.42,
+        lexical_weight=0.24,
+        embedding_weight=0.22,
+        price_weight=0.12,
+        learning_rate=0.03,
+        click_events=0,
+        add_to_cart_events=0,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def _normalize_ai_weights(weights: dict[str, float]) -> dict[str, float]:
+    cleaned = {key: max(0.02, float(value)) for key, value in weights.items()}
+    total = sum(cleaned.values())
+    if total <= 0:
+        return {"intent": 0.42, "lexical": 0.24, "embedding": 0.22, "price": 0.12}
+    return {key: value / total for key, value in cleaned.items()}
+
+
+def _apply_ai_feedback_learning(
+    row: AiRankingWeight,
+    signal_map: dict[str, float],
+    event_type: str,
+) -> None:
+    current = {
+        "intent": float(row.intent_weight or 0.42),
+        "lexical": float(row.lexical_weight or 0.24),
+        "embedding": float(row.embedding_weight or 0.22),
+        "price": float(row.price_weight or 0.12),
+    }
+
+    learning_rate = float(row.learning_rate or 0.03)
+    reward_base = 1.0 if event_type == "click" else 1.9
+
+    for key in current:
+        component_signal = max(0.0, float(signal_map.get(key, 0.0)))
+        current[key] = current[key] + (learning_rate * reward_base * component_signal)
+
+    updated = _normalize_ai_weights(current)
+    row.intent_weight = updated["intent"]
+    row.lexical_weight = updated["lexical"]
+    row.embedding_weight = updated["embedding"]
+    row.price_weight = updated["price"]
+    row.updated_from_feedback = True
+
+    if event_type == "click":
+        row.click_events = int(row.click_events or 0) + 1
+    elif event_type == "add_to_cart":
+        row.add_to_cart_events = int(row.add_to_cart_events or 0) + 1
 
 
 def _normalize_query_text(query_text: str) -> str:
@@ -635,7 +701,8 @@ def log_search_query(
     except Exception as e:
         db.rollback()
         logger.error(f"Error logging search: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # Analytics write failures should not break user-facing search flows.
+        return {"status": "logged-fallback"}
 
 
 @router.get("/user-search-history/{user_id}")
@@ -901,6 +968,88 @@ def log_cart_signal_event(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/ai-collection-event")
+def log_ai_collection_event(
+    request: AiCollectionEventRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """
+    Log AI collection behavior events and adapt ranking blend weights online.
+
+    - click: positive relevance signal
+    - add_to_cart: stronger conversion signal
+    """
+    if request.user_id is None and not request.session_id:
+        raise HTTPException(status_code=400, detail="Either user_id or session_id is required")
+
+    try:
+        collection = db.query(AiCollection).filter(AiCollection.collection_id == request.collection_id).first()
+        if not collection:
+            raise HTTPException(status_code=404, detail="AI collection not found")
+
+        item_query = db.query(AiCollectionItem).filter(
+            AiCollectionItem.collection_id == collection.id,
+            AiCollectionItem.product_id == request.product_id,
+        )
+        if request.collection_item_id:
+            item_query = item_query.filter(AiCollectionItem.id == request.collection_item_id)
+        item = item_query.first()
+        if not item:
+            raise HTTPException(status_code=404, detail="Collection item not found")
+
+        signal_weight_by_event = {
+            "view": 0.3,
+            "click": 1.0,
+            "add_to_cart": 2.0,
+        }
+        row = AiCollectionEvent(
+            collection_id=collection.id,
+            collection_item_id=item.id,
+            product_id=request.product_id,
+            event_type=request.event_type,
+            user_id=request.user_id,
+            session_id=request.session_id,
+            signal_weight=signal_weight_by_event.get(request.event_type, 1.0),
+            context_query=request.context_query,
+        )
+        db.add(row)
+
+        # Online update only for conversion-relevant events.
+        if request.event_type in {"click", "add_to_cart"}:
+            raw_signals = json.loads(item.ai_signals_json or "{}")
+            learning_signals = {
+                "intent": float(raw_signals.get("intent_match", 0.0)),
+                "lexical": float(raw_signals.get("similarity", 0.0)),
+                "embedding": float(raw_signals.get("embedding_similarity", 0.0)),
+                "price": float(raw_signals.get("price_tone", 0.0)),
+            }
+            weights_row = _get_or_create_default_ai_weights(db)
+            _apply_ai_feedback_learning(weights_row, learning_signals, request.event_type)
+
+        db.commit()
+        publish_analytics_event(
+            event_type="ai.collection.event",
+            payload={
+                "collection_id": request.collection_id,
+                "product_id": request.product_id,
+                "event_type": request.event_type,
+                "user_id": request.user_id,
+                "session_id": request.session_id,
+            },
+        )
+        return {
+            "status": "logged",
+            "collection_id": request.collection_id,
+            "event_type": request.event_type,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error logging ai collection event: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/user-recent-searches")
 def get_user_recent_searches(
     user_id: Optional[int] = None,
@@ -1066,13 +1215,14 @@ def get_product_recommendations(
 
         products = db.query(Product).filter(Product.id.in_(ordered_ids), Product.is_active.is_(True)).all()
         product_map = {p.id: p for p in products}
-        image_map = _get_primary_images_by_product(db, ordered_ids)
+        image_map = _get_primary_images_by_product(db, ordered_ids) if ordered_ids else {}
 
         recommendations: list[RecommendationItem] = []
         for candidate_id in ordered_ids:
             product = product_map.get(candidate_id)
             if not product:
                 continue
+            image_url = image_map.get(product.id) if image_map else None
             recommendations.append(
                 RecommendationItem(
                     product_id=product.id,
@@ -1080,7 +1230,7 @@ def get_product_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
-                    image_url=image_map.get(product.id),
+                    image_url=image_url or None,
                     score=round(candidate_scores[candidate_id], 2),
                     reason="because_you_clicked" if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else "similar_to_recent",
                     reason_text=seed_reason_text if component_scores[candidate_id]["behavior"] >= component_scores[candidate_id]["semantic"] else None,
@@ -1096,8 +1246,9 @@ def get_product_recommendations(
             source=source,
         )
     except Exception as e:
-        logger.error(f"Error fetching product recommendations: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching product recommendations: {str(e)}", exc_info=True)
+        # Return empty recommendations instead of 500 error for graceful degradation
+        return RecommendationResponse(recommendations=[], total_count=0, source="error-fallback")
 
 
 @router.get("/personalized-recommendations", response_model=RecommendationResponse)
@@ -1249,7 +1400,7 @@ def get_personalized_recommendations(
                     price=float(product.price),
                     currency=product.currency,
                     brand=product.brand,
-                    image_url=image_map.get(product.id),
+                    image_url=image_map.get(candidate_id),
                     score=round(score_map[candidate_id], 2),
                     reason=reason_code,
                     reason_text=reason_text,
@@ -1263,5 +1414,6 @@ def get_personalized_recommendations(
             source=source,
         )
     except Exception as e:
-        logger.error(f"Error fetching personalized recommendations: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Error fetching personalized recommendations: {str(e)}", exc_info=True)
+        # Return empty recommendations instead of 500 error for graceful degradation
+        return RecommendationResponse(recommendations=[], total_count=0, source="error-fallback")

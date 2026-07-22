@@ -9,6 +9,13 @@ version: "3.9"
 
 services:
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
   product-service:
     build:
       context: ./backend/product-service
@@ -19,8 +26,14 @@ services:
       - "8001:8000"
     env_file:
       - ./backend/product-service/.env.example
+    environment:
+      REDIS_URL: ${PRODUCT_REDIS_URL:-redis://redis:6379/0}
+      AD_COPY_CACHE_NAMESPACE: ${AD_COPY_CACHE_NAMESPACE:-home-announcements}
+      AD_COPY_CACHE_VERSION: ${AD_COPY_CACHE_VERSION:-v1}
     volumes:
       - ./backend/product-service:/app
+    depends_on:
+      - redis
     restart: unless-stopped
 
   user-service:

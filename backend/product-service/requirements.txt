@@ -13,8 +13,15 @@ pydantic==2.9.2
 # Environment
 python-dotenv==1.0.1
 
+# Optional distributed cache (ads endpoint)
+redis==5.0.7
+
 # GCS signed URL support
 google-cloud-storage==2.19.0
 
-# Vertex AI (Gemini)
-google-cloud-aiplatform>=1.79.0
+# Vertex AI embeddings
+google-cloud-aiplatform==1.70.0
+
+# Phase 2 event publishing (optional runtime, enabled by EVENT_PUBLISHER)
+google-cloud-pubsub==2.27.1
+kafka-python==2.0.2

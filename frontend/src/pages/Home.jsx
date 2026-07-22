@@ -3,20 +3,26 @@ import { useNavigate } from 'react-router-dom'
 import './Home.css'
 import {
   getCarouselImages,
+  getLandingBanners,
   getCategories,
   getCurrentUserId,
+  getHomeAnnouncements,
+  completeBudgetGame,
   getPersonalizedRecommendations,
   getProductRecommendations,
   getProductDetail,
   getProducts,
   getRecentlyViewed,
   getSessionId,
+  startBudgetGame,
+  submitBudgetGameRound,
   searchProducts,
 } from '../services/api'
 import {
   fallbackCategories,
   inlineCategoryFallback,
   getCategoryThumb,
+  fetchCategoryImageSignedUrls,
   ProductCard,
   ProductDetailDrawer,
 } from '../utils/productHelpers'
@@ -55,8 +61,21 @@ const fallbackHeroSlides = carouselMeta.map((entry) => ({
   fileName: entry.fileName,
 }))
 
+const aiPromptBySlide = {
+  'Designer_1.png': 'curate a modern living room collection with soft textures and practical comfort',
+  'Designer_2.png': 'curate a premium minimalist interior collection with elevated finishes',
+  'Designer_3.png': 'curate a bold contemporary collection with expressive color accents',
+  '3d-rendering-for-interior-design-modern-1536x1536.webp': 'curate a sleek modern interior collection for urban homes',
+  '3d-rendering-for-interior-design-luxury-1536x1536.webp': 'curate a cozy luxury interior collection with warm layered decor',
+}
+
 // Promotional landing banners shown between Category and Featured Items.
-const landingBanners = [
+const landingBannerBaseUrl = (
+  import.meta.env.VITE_BANNER_BASE_URL ||
+  'https://storage.googleapis.com/cs-pcs-gcp-cr-10055-ecommerce-poc-assets/Banners-Landing%20page'
+).replace(/\/+$/, '')
+
+const landingBannerFiles = [
   'Home Page 1.png',
   'Home page 2.png',
   'Home page 3.png',
@@ -69,9 +88,11 @@ const landingBanners = [
   'Home Page 10.png',
   'Home Page 11.png',
   'Home Page 12.png',
-].map((fileName, index) => ({
+]
+
+const fallbackLandingBanners = landingBannerFiles.map((fileName, index) => ({
   fileName,
-  imageUrl: `/landing-banners/${encodeURIComponent(fileName)}`,
+  imageUrl: `${landingBannerBaseUrl}/${encodeURIComponent(fileName)}`,
   alt: `Promotion banner ${index + 1}`,
 }))
 
@@ -98,6 +119,12 @@ export default function Home({ onAddToCart }) {
   const mountedRef = useRef(true)
   const [carouselTranslate, setCarouselTranslate] = useState(0)
   const [heroSlides, setHeroSlides] = useState(fallbackHeroSlides)
+  const [landingBanners, setLandingBanners] = useState(fallbackLandingBanners)
+  const [remoteAnnouncements, setRemoteAnnouncements] = useState([])
+  const [budgetGameState, setBudgetGameState] = useState(null)
+  const [budgetGameLoading, setBudgetGameLoading] = useState(false)
+  const [budgetGameSubmitting, setBudgetGameSubmitting] = useState(false)
+  const [budgetGameResult, setBudgetGameResult] = useState(null)
   const isFirstSlide = currentSlide === 0
   const isLastSlide = currentSlide === heroSlides.length - 1
 
@@ -139,9 +166,32 @@ export default function Home({ onAddToCart }) {
   // Load categories
   useEffect(() => {
     let isMounted = true
-    getCategories()
-      .then((res) => { if (isMounted) setCategoryItems(res.data?.items || []) })
-      .catch(() => { if (isMounted) setCategoryItems([]) })
+    const loadCategories = async () => {
+      try {
+        const res = await getCategories()
+        if (isMounted) {
+          const items = res.data?.items || []
+          setCategoryItems(items)
+          
+          // Fetch signed URLs for all category images and trigger re-render
+          const curatedFilenames = [
+            'care-clean.png', 'dream-space.png', 'lounge-living.png', 'sit-relax.png', 'work-dine.png',
+            'bright-living.png', 'style-decor.png', 'cook-serve.png', 'smart-kitchens.png',
+            'festive-picks.png', 'garden-patio.png', 'pet-essentials.png', 'cozy-fabrics.png',
+            'light-control.png', 'organize-lite.png'
+          ]
+          await fetchCategoryImageSignedUrls(curatedFilenames)
+          // Force re-render so getCategoryThumb() picks up newly cached signed URLs
+          if (isMounted) setCategoryItems((prev) => [...prev])
+        }
+      } catch (error) {
+        if (isMounted) {
+          console.error('Error loading categories:', error)
+          setCategoryItems([])
+        }
+      }
+    }
+    loadCategories()
     return () => { isMounted = false }
   }, [])
 
@@ -165,6 +215,31 @@ export default function Home({ onAddToCart }) {
       })
       .catch(() => {
         // Keep fallback URLs when API is unavailable.
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Load signed landing banner URLs from product-service.
+  useEffect(() => {
+    let isMounted = true
+    getLandingBanners()
+      .then((res) => {
+        if (!isMounted) return
+        const items = Array.isArray(res.data?.items) ? res.data.items : []
+        if (!items.length) return
+        const mapped = items
+          .filter((item) => item?.file_name && item?.image_url)
+          .map((item, index) => ({
+            fileName: item.file_name,
+            imageUrl: item.image_url,
+            alt: `Promotion banner ${index + 1}`,
+          }))
+        if (mapped.length) setLandingBanners(mapped)
+      })
+      .catch(() => {
+        // Keep static URL fallback list when API is unavailable.
       })
     return () => {
       isMounted = false
@@ -201,6 +276,26 @@ export default function Home({ onAddToCart }) {
     loadHomeProducts()
     
     return () => { isMounted = false }
+  }, [])
+
+  useEffect(() => {
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+    let alive = true
+
+    getHomeAnnouncements({ userId, sessionId, limit: 3, includeImages: true })
+      .then((res) => {
+        if (!alive) return
+        const items = Array.isArray(res.data?.announcements) ? res.data.announcements : []
+        setRemoteAnnouncements(items)
+      })
+      .catch(() => {
+        if (alive) setRemoteAnnouncements([])
+      })
+
+    return () => {
+      alive = false
+    }
   }, [])
 
   const categories = useMemo(() => {
@@ -243,6 +338,61 @@ export default function Home({ onAddToCart }) {
   const fallbackRecommendedProducts = nonFeaturedFallback.length > 0 ? nonFeaturedFallback : filteredProducts
   const recommendedPool = recommendedProducts.length > 0 ? recommendedProducts : fallbackRecommendedProducts
   const recentlyViewedPool = recentlyViewedProducts
+  const announcementCards = useMemo(() => {
+    if (remoteAnnouncements.length) {
+      return remoteAnnouncements.map((item, idx) => ({
+        id: item.id || `remote-card-${idx + 1}`,
+        tone: item.banner_slot || 'teal',
+        title: item.title,
+        body: item.body,
+        query: item.search_query || 'home decor',
+        imageUrl: item.banner_image_url || null,
+      }))
+    }
+
+    const leadRecommended = recommendedPool[0] || featuredProducts[0] || allProducts[0]
+    const leadCategory = categories[0]
+    const secondaryCategory = categories[1] || leadCategory
+    const featuredCount = featuredProducts.length
+
+    const moneyText = leadRecommended?.price
+      ? `from ${Number(leadRecommended.price).toLocaleString('en-US')} ${leadRecommended.currency || 'JPY'}`
+      : 'fresh picks this week'
+
+    return [
+      {
+        id: 'local-shipping',
+        tone: 'teal',
+        title: 'Locally Shipped Trendy Items',
+        body: leadCategory
+          ? `AI found top ${leadCategory.title} looks ${moneyText}.`
+          : `AI found top home looks ${moneyText}.`,
+        query: leadCategory?.title || leadRecommended?.title || 'trending home',
+        imageUrl: leadRecommended?.primary_image_url || leadRecommended?.image_url || null,
+      },
+      {
+        id: 'coupon-window',
+        tone: 'coral',
+        title: 'Free Shipping Coupon',
+        body: secondaryCategory
+          ? `Bundle from ${secondaryCategory.title} to unlock delivery offers.`
+          : 'Bundle 2 or more pieces to unlock delivery offers.',
+        query: secondaryCategory?.title || recommendedPool[1]?.title || 'home essentials',
+        imageUrl: recommendedPool[1]?.primary_image_url || recommendedPool[1]?.image_url || null,
+      },
+      {
+        id: 'seasonal-offer',
+        tone: 'sand',
+        title: 'Up To 80% Off',
+        body: featuredCount
+          ? `${featuredCount} featured items boosted by AI relevance signals.`
+          : 'Explore AI-ranked picks tuned to your browsing mood.',
+        query: featuredProducts[0]?.title || leadCategory?.title || 'home decor',
+        imageUrl: featuredProducts[0]?.primary_image_url || featuredProducts[0]?.image_url || null,
+      },
+    ]
+  }, [allProducts, categories, featuredProducts, recommendedPool, remoteAnnouncements])
+
   // reelSize is now dynamically calculated based on screen width
   const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
   const recommendedVisible = recommendedPool.slice(recommendedOffset, recommendedOffset + reelSize)
@@ -413,6 +563,100 @@ export default function Home({ onAddToCart }) {
     navigate(`/category/${category.slug}`, { state: { categoryTitle: category.title } })
   }
 
+  const handleHeroCollectionOpen = (slide) => {
+    const prompt = aiPromptBySlide[slide.fileName] || `curate an AI collection inspired by ${slide.title}`
+    const params = new URLSearchParams({
+      prompt,
+      heroTitle: slide.title,
+      heroImageUrl: slide.imageUrl,
+      seed: `${Date.now()}`,
+    })
+    navigate(`/ai-collection?${params.toString()}`)
+  }
+
+  const handleStartBudgetChallenge = useCallback(() => {
+    if (budgetGameLoading) return
+    setBudgetGameLoading(true)
+    setBudgetGameResult(null)
+
+    const userId = getCurrentUserId()
+    const sessionId = getSessionId()
+    const preferredRoom = categories[0]?.title ? `${categories[0].title.toLowerCase()} room` : 'living-room'
+
+    startBudgetGame({
+      userId,
+      sessionId,
+      roomType: preferredRoom,
+      targetBudget: 40000,
+      rounds: 3,
+      optionsPerRound: 3,
+    })
+      .then((res) => {
+        const payload = res.data || {}
+        setBudgetGameState({
+          gameSessionId: payload.game_session_id,
+          roomType: payload.room_type,
+          targetBudget: payload.target_budget,
+          currency: payload.currency || 'JPY',
+          rounds: payload.rounds || [],
+          roundsTotal: payload.rounds_total || 0,
+          currentRound: 1,
+          runningTotal: 0,
+          remainingBudget: payload.target_budget || 0,
+          selections: {},
+        })
+      })
+      .catch(() => {
+        setBudgetGameState(null)
+      })
+      .finally(() => {
+        setBudgetGameLoading(false)
+      })
+  }, [budgetGameLoading, categories])
+
+  const handleBudgetOptionSelect = useCallback((option) => {
+    if (!budgetGameState || budgetGameSubmitting) return
+    const roundNumber = budgetGameState.currentRound
+    setBudgetGameSubmitting(true)
+
+    submitBudgetGameRound({
+      gameSessionId: budgetGameState.gameSessionId,
+      roundNumber,
+      selectedProductId: option.product_id,
+    })
+      .then(async (res) => {
+        const payload = res.data || {}
+        const nextSelections = {
+          ...budgetGameState.selections,
+          [String(roundNumber)]: option,
+        }
+
+        if (payload.is_complete) {
+          const completeRes = await completeBudgetGame({ gameSessionId: budgetGameState.gameSessionId })
+          setBudgetGameResult(completeRes.data || null)
+        }
+
+        setBudgetGameState((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            selections: nextSelections,
+            runningTotal: payload.running_total ?? prev.runningTotal,
+            remainingBudget: payload.remaining_budget ?? prev.remainingBudget,
+            currentRound: payload.is_complete ? prev.currentRound : Math.min(prev.currentRound + 1, prev.roundsTotal),
+          }
+        })
+      })
+      .catch(() => {})
+      .finally(() => {
+        setBudgetGameSubmitting(false)
+      })
+  }, [budgetGameState, budgetGameSubmitting])
+
+  const activeBudgetRound = budgetGameState
+    ? budgetGameState.rounds.find((round) => round.round_number === budgetGameState.currentRound)
+    : null
+
   return (
     <>
       <main className="hm010-main">
@@ -426,7 +670,16 @@ export default function Home({ onAddToCart }) {
               {heroSlides.map((text, index) => (
                 <div
                   key={text.fileName}
-                  className={`hm010-hero-slide${index === currentSlide ? ' is-active' : ''}`}
+                  className={`hm010-hero-slide hm010-hero-clickable${index === currentSlide ? ' is-active' : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHeroCollectionOpen(text)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      handleHeroCollectionOpen(text)
+                    }
+                  }}
                 >
                   <img
                     className="hm010-hero-media"
@@ -436,6 +689,7 @@ export default function Home({ onAddToCart }) {
                   />
                   <div className="hm010-hero-overlay" />
                   <p>{text.title}</p>
+                  <span className="hm010-hero-cta">Open AI Collection</span>
                 </div>
               ))}
             </div>
@@ -475,6 +729,121 @@ export default function Home({ onAddToCart }) {
               />
             ))}
           </div>
+        </section>
+
+        <section className="hm010-section hm010-section--ai-picks">
+          <div className="hm010-ai-headline">
+            <h2>AI Collection Picks</h2>
+            <p>Tap a mood to open a dynamic AI-curated collection with explainable recommendations.</p>
+          </div>
+          <div className="hm010-ai-pick-grid">
+            {heroSlides.map((slide) => (
+              <article
+                key={`ai-${slide.fileName}`}
+                className="hm010-ai-pick-card"
+                role="button"
+                tabIndex={0}
+                onClick={() => handleHeroCollectionOpen(slide)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleHeroCollectionOpen(slide)
+                  }
+                }}
+              >
+                <img src={slide.imageUrl} alt={slide.title} loading="lazy" />
+                <div>
+                  <p>{slide.title}</p>
+                  <span>AI Curated • Clickable Journey</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="hm010-section hm010-section--announcements" aria-label="AI generated announcements">
+          <div className="hm010-announcement-headline">
+            <h2>Today at HomeDeco</h2>
+            <p>AI-generated announcements based on live catalog and recommendation data.</p>
+          </div>
+          <div className="hm010-announcement-grid">
+            {announcementCards.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                className={`hm010-announcement-card hm010-announcement-card--${card.tone}`}
+                onClick={() => navigate(`/search?q=${encodeURIComponent(card.query)}`)}
+                aria-label={`${card.title}: ${card.body}`}
+                style={card.imageUrl ? {
+                  backgroundImage: `linear-gradient(125deg, rgba(14, 23, 40, 0.72), rgba(14, 23, 40, 0.26)), url(${card.imageUrl})`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                } : undefined}
+              >
+                <strong>{card.title}</strong>
+                <span>{card.body}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="hm010-section hm010-section--budget-game" aria-label="Room Budget Challenge">
+          <div className="hm010-budget-headline">
+            <h2>Room Budget Challenge</h2>
+            <p>Pick one item each round and finish the setup under JPY 40,000 to unlock up to 20% offer.</p>
+          </div>
+
+          {!budgetGameState && (
+            <div className="hm010-budget-start-wrap">
+              <button type="button" className="hm010-budget-start-btn" onClick={handleStartBudgetChallenge} disabled={budgetGameLoading}>
+                {budgetGameLoading ? 'Preparing challenge...' : 'Start Challenge'}
+              </button>
+            </div>
+          )}
+
+          {budgetGameState && !budgetGameResult && (
+            <div className="hm010-budget-game-board">
+              <div className="hm010-budget-game-meta">
+                <span>Round {budgetGameState.currentRound} / {budgetGameState.roundsTotal}</span>
+                <span>Spent: JPY {Number(budgetGameState.runningTotal || 0).toLocaleString('en-US')}</span>
+                <span>Left: JPY {Number(Math.max(0, budgetGameState.remainingBudget || 0)).toLocaleString('en-US')}</span>
+              </div>
+
+              <div className="hm010-budget-option-grid">
+                {(activeBudgetRound?.options || []).map((option) => (
+                  <button
+                    key={option.product_id}
+                    type="button"
+                    className="hm010-budget-option-card"
+                    disabled={budgetGameSubmitting}
+                    onClick={() => handleBudgetOptionSelect(option)}
+                  >
+                    <img src={option.image_url || inlineCategoryFallback} alt={option.title} loading="lazy" />
+                    <strong>{option.title}</strong>
+                    <span>JPY {Number(option.price || 0).toLocaleString('en-US')}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {budgetGameResult && (
+            <div className="hm010-budget-result-card">
+              <strong>Challenge Complete</strong>
+              <p>
+                Total: JPY {Number(budgetGameResult.final_total || 0).toLocaleString('en-US')} / Target: JPY {Number(budgetGameResult.target_budget || 0).toLocaleString('en-US')}
+              </p>
+              <p>Score: {budgetGameResult.score}</p>
+              {budgetGameResult.reward?.coupon_code ? (
+                <p className="hm010-budget-reward">Offer unlocked: {budgetGameResult.reward.coupon_code}</p>
+              ) : (
+                <p className="hm010-budget-reward">Play again tomorrow for the next offer challenge.</p>
+              )}
+              <button type="button" className="hm010-budget-start-btn" onClick={handleStartBudgetChallenge}>
+                Play Again
+              </button>
+            </div>
+          )}
         </section>
 
         {/* CATEGORIES — clicking navigates to /category/:slug */}
@@ -670,6 +1039,13 @@ export default function Home({ onAddToCart }) {
           alt={banner.alt}
           className="hm010-banner-image"
           loading="lazy"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none'
+            // Hide the banner stage if image fails to load
+            if (e.currentTarget.parentElement) {
+              e.currentTarget.parentElement.style.display = 'none'
+            }
+          }}
         />
       </div>
     ))}

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -7,6 +8,16 @@ from app.models import Category, Product, ProductImage
 from app.schemas import CategoriesResponse, CategoryItem, CategoryNode
 
 router = APIRouter(prefix="/api/v1/categories", tags=["Categories v1"])
+
+
+class CategoryImageSignRequest(BaseModel):
+    """Request to sign category image URLs."""
+    filenames: list[str]
+
+
+class CategoryImageSignResponse(BaseModel):
+    """Response with signed URLs for category images."""
+    signed_urls: dict[str, str | None]
 
 
 def _get_category_thumbnail_url(db: Session, category_id: int) -> str | None:
@@ -70,3 +81,33 @@ def list_categories(db: Session = Depends(get_db)):
         )
 
     return CategoriesResponse(items=items)
+
+
+@router.post("/images/signed-urls", response_model=CategoryImageSignResponse)
+def sign_category_images(request: CategoryImageSignRequest):
+    """Generate signed GCS URLs for category images.
+    
+    Takes a list of image filenames (e.g., ['care-clean.png', 'dream-space.png'])
+    and returns signed URLs for secure access from the frontend.
+    
+    Example:
+        POST /api/v1/categories/images/signed-urls
+        {"filenames": ["care-clean.png", "dream-space.png"]}
+        
+    Returns:
+        {
+            "signed_urls": {
+                "care-clean.png": "https://storage.googleapis.com/...?X-Goog-Signature=...",
+                "dream-space.png": "https://storage.googleapis.com/...?X-Goog-Signature=..."
+            }
+        }
+    """
+    signed_urls = {}
+    for filename in request.filenames:
+        # Construct the GCS path for category images
+        gcs_path = f"CategoryImages/{filename}"
+        # Use resolve_image_url to generate signed URL
+        signed_url = resolve_image_url(gcs_path)
+        signed_urls[filename] = signed_url
+    
+    return CategoryImageSignResponse(signed_urls=signed_urls)

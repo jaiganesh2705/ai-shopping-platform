@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import re
+import hashlib
+import colorsys
 from typing import Any
 
 logger = logging.getLogger("product-service.ai-intent")
@@ -42,15 +44,72 @@ ALLOWED_PRICE_HINTS = {"budget", "mid", "premium", "unspecified"}
 def _extract_json_object(raw_text: str) -> dict[str, Any]:
     text = raw_text.strip()
     if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\\s*", "", text)
-        text = re.sub(r"\\s*```$", "", text)
+        # Strip markdown code fences (```json ... ``` or ``` ... ```).
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text)
 
     start = text.find("{")
     end = text.rfind("}")
     if start == -1 or end == -1 or end <= start:
         raise ValueError("No JSON object found in model response")
 
-    return json.loads(text[start : end + 1])
+    candidate = text[start : end + 1]
+
+    # First attempt: strict parse.
+    try:
+        return json.loads(candidate)
+    except json.JSONDecodeError:
+        pass
+
+    # Second attempt: repair common Gemini malformations before parsing again.
+    # Gemini frequently returns SVG / long text values with raw newlines, tabs,
+    # or carriage returns inside string values — invalid in strict JSON. Also,
+    # trailing commas before ] or } sometimes appear. Escape control chars
+    # only inside string literals so we don't break structural JSON tokens.
+    repaired = _repair_json_string_literals(candidate)
+    repaired = re.sub(r",(\s*[}\]])", r"\1", repaired)
+    return json.loads(repaired)
+
+
+def _repair_json_string_literals(text: str) -> str:
+    """Escape raw newlines / tabs / carriage returns inside JSON string values.
+
+    Walks the text tracking whether we're inside a JSON string (respecting
+    backslash escapes). When inside a string, converts \n, \r, \t characters
+    into their escape sequences so `json.loads` accepts them.
+    """
+    out: list[str] = []
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                out.append(ch)
+                escaped = False
+                continue
+            if ch == "\\":
+                out.append(ch)
+                escaped = True
+                continue
+            if ch == '"':
+                out.append(ch)
+                in_string = False
+                continue
+            if ch == "\n":
+                out.append("\\n")
+                continue
+            if ch == "\r":
+                out.append("\\r")
+                continue
+            if ch == "\t":
+                out.append("\\t")
+                continue
+            out.append(ch)
+        else:
+            out.append(ch)
+            if ch == '"':
+                in_string = True
+    return "".join(out)
 
 
 def _normalize_items(items: Any) -> list[str]:
@@ -257,6 +316,64 @@ def _palette_to_css_vars(p: dict[str, str]) -> dict[str, str]:
     }
 
 
+def _hsv_to_hex(h: float, s: float, v: float) -> str:
+    r, g, b = colorsys.hsv_to_rgb(h % 1.0, max(0.0, min(1.0, s)), max(0.0, min(1.0, v)))
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+
+def _hex_to_rgb(value: str) -> tuple[int, int, int]:
+    value = value.strip().lstrip("#")
+    if len(value) != 6:
+        return (0, 0, 0)
+    return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
+
+
+def _best_text_color(bg_hex: str) -> str:
+    r, g, b = _hex_to_rgb(bg_hex)
+    # Perceived brightness heuristic.
+    brightness = (r * 299 + g * 587 + b * 114) / 1000
+    return "#111111" if brightness > 150 else "#ffffff"
+
+
+def _build_fallback_theme_palette(description: str) -> tuple[str, dict[str, str]]:
+    seed = int(hashlib.sha256(description.strip().lower().encode("utf-8")).hexdigest()[:8], 16)
+    base_h = (seed % 360) / 360.0
+
+    primary = _hsv_to_hex(base_h, 0.72, 0.66)
+    primary_light = _hsv_to_hex(base_h, 0.62, 0.86)
+    page_bg = _hsv_to_hex(base_h, 0.08, 0.98)
+    header_bg_start = _hsv_to_hex(base_h, 0.12, 0.96)
+    header_bg_end = _hsv_to_hex(base_h, 0.10, 0.92)
+    nav_bg_start = _hsv_to_hex(base_h, 0.74, 0.54)
+    nav_bg_end = _hsv_to_hex(base_h, 0.78, 0.44)
+    accent_h = (base_h + 0.08) % 1.0
+    price_color = _hsv_to_hex(accent_h, 0.86, 0.88)
+
+    raw = {
+        "theme_name": description,
+        "primary": primary,
+        "primary_light": primary_light,
+        "page_bg": page_bg,
+        "header_bg_start": header_bg_start,
+        "header_bg_end": header_bg_end,
+        "header_text": _best_text_color(header_bg_start),
+        "nav_bg_start": nav_bg_start,
+        "nav_bg_end": nav_bg_end,
+        "nav_text": _best_text_color(nav_bg_start),
+        "section_title": _hsv_to_hex(base_h, 0.56, 0.30),
+        "price_color": price_color,
+        "reco_badge_bg_start": _hsv_to_hex(base_h, 0.22, 0.99),
+        "reco_badge_bg_end": _hsv_to_hex(base_h, 0.28, 0.94),
+        "reco_badge_text": _hsv_to_hex(base_h, 0.50, 0.33),
+        "footer_bg": _hsv_to_hex(base_h, 0.10, 0.94),
+        "footer_text": _hsv_to_hex(base_h, 0.42, 0.28),
+        "logo_from": _hsv_to_hex(base_h, 0.50, 0.45),
+        "logo_to": _hsv_to_hex((base_h + 0.03) % 1.0, 0.62, 0.38),
+    }
+
+    return description.strip()[:60] or "Custom Theme", _palette_to_css_vars(raw)
+
+
 def _call_vertex_gemini_theme(description: str) -> dict[str, str]:
     project = os.getenv("VERTEX_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
     location = os.getenv("VERTEX_LOCATION") or os.getenv("GOOGLE_CLOUD_LOCATION") or "us-central1"
@@ -299,7 +416,12 @@ Return ONLY valid JSON with exactly these keys (all values must be valid 6-digit
 
 Rules: header_text must contrast strongly with header_bg_start. page_bg must be very light. nav_text must be readable on nav_bg_start. Return ONLY the JSON object, no markdown, no explanation."""
 
-    response = model.generate_content(prompt)
+    timeout_sec = max(5, int(os.getenv("VERTEX_AI_TIMEOUT_SECONDS", "20")))
+    try:
+        response = model.generate_content(prompt, request_options={"timeout": timeout_sec})
+    except TypeError:
+        # Older Vertex SDKs may not accept request_options.
+        response = model.generate_content(prompt)
     response_text = getattr(response, "text", "") or ""
     if not response_text:
         raise RuntimeError("Empty model response")
@@ -328,23 +450,8 @@ def generate_theme_palette(description: str) -> tuple[str, dict[str, str], str, 
 
     except Exception as exc:  # noqa: BLE001
         logger.warning("AI theme generation fallback: %s", exc)
-        # Return classic palette so the frontend still gets a usable response
-        classic = _palette_to_css_vars({
-            "theme_name": description,
-            "primary": "#0058a3", "primary_light": "#00a8ff",
-            "page_bg": "#f5f5f5",
-            "header_bg_start": "#ffffff", "header_bg_end": "#ffffff",
-            "header_text": "#111111",
-            "nav_bg_start": "#0058a3", "nav_bg_end": "#004080",
-            "nav_text": "#ffffff",
-            "section_title": "#111111",
-            "price_color": "#f04400",
-            "reco_badge_bg_start": "#ffe9d9", "reco_badge_bg_end": "#ffd0a8",
-            "reco_badge_text": "#6b2a00",
-            "footer_bg": "#f0f4fa", "footer_text": "#111111",
-            "logo_from": "#496f67", "logo_to": "#31556d",
-        })
-        return description, classic, "fallback", True
+        theme_name, fallback_palette = _build_fallback_theme_palette(description)
+        return theme_name, fallback_palette, "fallback", True
 
 
 # ============================================================================
@@ -363,6 +470,28 @@ _MASCOT_FALLBACKS: dict[str, tuple[str, str, str, str]] = {
     "chair":    ("🪑", "Chair Champion",   "Take a seat!",                     "#6b4423"),
     "ninja":    ("🥷", "Shadow Ninja",     "Swift as the wind!",               "#1a1a2e"),
 }
+
+
+def _build_fallback_svg(accent_color: str, emoji: str) -> str:
+    """Build a small, safe, self-contained SVG sticker for fallback mascots.
+
+    Guarantees the frontend always renders a proper mascot bubble (not a bare
+    emoji) even when Gemini fails or returns unusable output.
+    """
+    color = accent_color if _is_valid_hex(accent_color) else "#0058a3"
+    safe_emoji = (emoji or "✨").replace("<", "").replace(">", "").replace("&", "&amp;")
+    return (
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>"
+        f"<defs><radialGradient id='mg' cx='50%' cy='40%' r='60%'>"
+        f"<stop offset='0%' stop-color='#ffffff'/>"
+        f"<stop offset='100%' stop-color='{color}'/>"
+        "</radialGradient></defs>"
+        "<circle cx='100' cy='100' r='92' fill='url(#mg)' stroke='"
+        f"{color}' stroke-width='4'/>"
+        f"<text x='100' y='128' font-size='96' text-anchor='middle' "
+        f"font-family='Segoe UI Emoji, Apple Color Emoji, sans-serif'>{safe_emoji}</text>"
+        "</svg>"
+    )
 
 
 def _call_vertex_gemini_mascot(query: str) -> dict[str, Any]:
@@ -390,48 +519,148 @@ Return ONLY a valid JSON object with these exact fields:
   "svg_code": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>...elements...</svg>"
 }}
 
-SVG requirements:
-- viewBox MUST be '0 0 200 200' and use ONLY single quotes for all SVG attributes
-- Max 25 SVG elements, simple cute cartoon style inspired by the query
-- Bright vibrant colors, circular or rounded background shape
-- Add simple face if drawing a character (circle eyes, curved smile path)
-- No text elements, no script elements inside SVG
-- Complete valid standalone SVG only
+CRITICAL JSON rules (violating these breaks the response):
+- The svg_code value MUST be a single JSON string on ONE line, no raw newlines, no tabs.
+- Inside svg_code use ONLY single quotes for all SVG attributes (double quotes would break JSON).
+- Do NOT wrap the JSON in markdown fences.
+
+SVG rules:
+- viewBox MUST be '0 0 200 200'.
+- Max 25 SVG elements, simple cute cartoon style inspired by the query.
+- Bright vibrant colors, circular or rounded background shape.
+- Add a simple face if drawing a character (circle eyes, curved smile path).
+- No <text>, no <script>, no <foreignObject>, no external references.
+- Complete valid standalone SVG only.
 
 Return ONLY the JSON, no markdown, no explanation."""
 
-    response = model.generate_content(prompt)
+    timeout_sec = max(5, int(os.getenv("VERTEX_AI_TIMEOUT_SECONDS", "20")))
+    try:
+        response = model.generate_content(prompt, request_options={"timeout": timeout_sec})
+    except TypeError:
+        # Older Vertex SDKs may not accept request_options.
+        response = model.generate_content(prompt)
     response_text = getattr(response, "text", "") or ""
     if not response_text:
         raise RuntimeError("Empty mascot model response")
-    return _extract_json_object(response_text)
+
+    # Primary path: parse as JSON (with tolerant repair for control chars).
+    try:
+        return _extract_json_object(response_text)
+    except Exception as parse_exc:  # noqa: BLE001
+        # Salvage path: JSON is malformed (very common when Gemini emits raw
+        # SVG containing unescaped quotes). Try to recover each field via
+        # regex so a good SVG isn't thrown away over a stray character.
+        salvaged = _salvage_mascot_fields(response_text)
+        if salvaged.get("svg_code") or salvaged.get("character_name"):
+            logger.info("mascot salvage recovered fields after JSON parse error: %s", parse_exc)
+            return salvaged
+        raise
+
+
+def _salvage_mascot_fields(raw_text: str) -> dict[str, Any]:
+    """Best-effort recovery when Gemini returns malformed JSON.
+
+    Extracts individual fields (character_name, emoji, tagline, accent_color)
+    and the SVG payload directly from the raw model text so we still return an
+    AI-generated mascot instead of falling back to the plain emoji bubble.
+    """
+    out: dict[str, Any] = {}
+
+    def _capture(field: str) -> str | None:
+        # Match `"field": "..."` allowing escaped quotes inside.
+        m = re.search(
+            rf'"{field}"\s*:\s*"((?:[^"\\]|\\.)*)"',
+            raw_text,
+            flags=re.DOTALL,
+        )
+        return m.group(1) if m else None
+
+    for field in ("character_name", "emoji", "tagline", "accent_color"):
+        val = _capture(field)
+        if val is not None:
+            out[field] = val
+
+    # Extract a full <svg>...</svg> block directly from the raw response.
+    svg_match = re.search(r"<svg[\s\S]*?</svg>", raw_text, flags=re.IGNORECASE)
+    if svg_match:
+        out["svg_code"] = svg_match.group(0)
+
+    return out
+
+
+def _validate_svg(svg: str) -> str:
+    """Return svg if it looks like a safe self-contained SVG, else empty string."""
+    if not svg:
+        return ""
+    s = svg.strip()
+    if not s.lower().startswith("<svg") or "</svg>" not in s.lower():
+        return ""
+    # Reject anything that would execute or fetch external content.
+    lowered = s.lower()
+    for banned in ("<script", "javascript:", "<foreignobject", "onload=", "onclick=", "onerror="):
+        if banned in lowered:
+            return ""
+    # Reasonable size cap (avoid pathological output).
+    if len(s) > 20000:
+        return ""
+    return s
 
 
 def generate_mascot_sticker(query: str) -> tuple[str, str, str, str, str, str, bool]:
     """
     Generate a mascot sticker (SVG + personality) for a search query via Vertex Gemini.
 
+    Retries the Gemini call once on failure so a transient error doesn't
+    downgrade the user to the plain emoji fallback. If Gemini succeeds but
+    returns an unsafe/empty SVG, we still keep the AI-provided personality
+    fields and only substitute a safe default SVG.
+
     Returns:
         tuple(character_name, emoji, tagline, accent_color, svg_code, source, fallback_used)
     """
-    try:
-        raw = _call_vertex_gemini_mascot(query)
-        character_name = str(raw.get("character_name", query)).strip()[:60]
-        emoji         = str(raw.get("emoji", "✨")).strip()[:8]
-        tagline       = str(raw.get("tagline", "")).strip()[:120]
-        accent_color  = str(raw.get("accent_color", "#0058a3")).strip()
-        svg_code      = str(raw.get("svg_code", "")).strip()
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            raw = _call_vertex_gemini_mascot(query)
+            character_name = str(raw.get("character_name") or query).strip()[:60] or query.title()
+            emoji         = (str(raw.get("emoji") or "✨").strip() or "✨")[:8]
+            tagline       = str(raw.get("tagline") or "").strip()[:120]
+            accent_color  = str(raw.get("accent_color") or "#0058a3").strip()
+            svg_code      = _validate_svg(str(raw.get("svg_code") or ""))
 
-        if not _is_valid_hex(accent_color):
-            accent_color = "#0058a3"
+            if not _is_valid_hex(accent_color):
+                accent_color = "#0058a3"
 
-        logger.info("mascot_generation source=gemini query=%s character=%s", query[:80], character_name)
-        return character_name, emoji, tagline, accent_color, svg_code, "gemini", False
+            # If the model gave good personality data but no usable SVG, keep
+            # the mascot personality and provide a safe generated SVG so the
+            # sticker still renders consistently.
+            if not svg_code:
+                svg_code = _build_fallback_svg(accent_color, emoji)
 
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Mascot generation fallback: %s", exc)
-        q_lower = query.lower()
-        for kw, (emoji, name, tagline, color) in _MASCOT_FALLBACKS.items():
-            if kw in q_lower:
-                return name, emoji, tagline, color, "", "fallback", True
-        return query.title(), "✨", f"Searching for {query}...", "#0058a3", "", "fallback", True
+            logger.info(
+                "mascot_generation source=gemini attempt=%d query=%s character=%s",
+                attempt + 1, query[:80], character_name,
+            )
+            return character_name, emoji, tagline, accent_color, svg_code, "gemini", False
+
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            logger.warning(
+                "Mascot generation attempt %d failed: %s", attempt + 1, exc,
+            )
+
+    logger.warning("Mascot generation fallback after retries: %s", last_exc)
+    q_lower = query.lower()
+    for kw, (emoji, name, tagline, color) in _MASCOT_FALLBACKS.items():
+        if kw in q_lower:
+            return name, emoji, tagline, color, _build_fallback_svg(color, emoji), "fallback", True
+    return (
+        query.title(),
+        "✨",
+        f"Searching for {query}...",
+        "#0058a3",
+        _build_fallback_svg("#0058a3", "✨"),
+        "fallback",
+        True,
+    )

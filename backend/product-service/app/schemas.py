@@ -69,6 +69,25 @@ class SimilarProductItem(BaseModel):
     image_url: str | None = None
     relation_type: str = "similar"
 
+class ProductReviewItem(BaseModel):
+    id: int
+    rating: int
+    title: str | None = None
+    review_text: str | None = None
+    is_verified_purchase: bool
+    helpful_count: int = 0
+    created_at: datetime
+    user_id: int | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class ProductReviewResponse(BaseModel):
+    product_id: int
+    reviews: list[ProductReviewItem]
+    total_count: int
+    average_rating: float
 
 class ProductDetailResponse(BaseModel):
     version: str = "v1"
@@ -291,3 +310,146 @@ class InventoryResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AiCollectionJourney(BaseModel):
+    prompt: str
+    seed: str
+    source: Literal["gemini", "fallback"]
+    fallback_used: bool
+    intent: str
+    categories: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    price_hint: Literal["budget", "mid", "premium", "unspecified"] = "unspecified"
+    hero_title: str | None = None
+    hero_image_url: str | None = None
+
+
+class AiCollectionCopy(BaseModel):
+    title: str
+    subtitle: str
+    story_intro: str | None = None
+    badges: list[str] = Field(default_factory=list)
+
+
+class AiCollectionProductItem(ProductListItem):
+    collection_item_id: int | None = None
+    ai_score: float
+    ai_reason: str
+    ai_reason_short: str
+    ai_copy_snippet: str | None = None
+    ai_signals: dict[str, float]
+    intent_keywords: list[str] = Field(default_factory=list)
+
+
+class AiCollectionResponse(BaseModel):
+    version: str = "v1"
+    collection_id: str
+    journey: AiCollectionJourney
+    copy: AiCollectionCopy
+    items: list[AiCollectionProductItem]
+    total_count: int
+    limit: int
+
+
+class AiCollectionEventRequest(BaseModel):
+    collection_id: str = Field(..., min_length=3, max_length=64)
+    product_id: int = Field(..., gt=0)
+    event_type: Literal["view", "click", "add_to_cart"]
+    collection_item_id: int | None = None
+    user_id: int | None = None
+    session_id: str | None = None
+    context_query: str | None = Field(default=None, max_length=500)
+
+
+class HomeAnnouncementItem(BaseModel):
+    id: str
+    title: str
+    body: str
+    search_query: str
+    cta_label: str = "Explore"
+    banner_slot: Literal["teal", "coral", "sand", "indigo", "mint", "amber"] = "teal"
+    banner_image_url: str | None = None
+
+
+class HomeAdsResponse(BaseModel):
+    version: str = "v1"
+    source: Literal["gemini", "fallback"]
+    fallback_used: bool = False
+    cache_hit: bool = False
+    generated_at: int
+    announcements: list[HomeAnnouncementItem] = Field(default_factory=list)
+
+
+class BudgetGameStartRequest(BaseModel):
+    user_id: int | None = None
+    session_id: str | None = Field(default=None, max_length=100)
+    room_type: str = Field(default="living-room", min_length=2, max_length=80)
+    target_budget: float = Field(default=40000, ge=1000, le=500000)
+    rounds: int = Field(default=3, ge=1, le=5)
+    options_per_round: int = Field(default=3, ge=2, le=4)
+
+
+class BudgetGameOption(BaseModel):
+    product_id: int
+    title: str
+    price: float
+    currency: str
+    image_url: str | None = None
+    category_name: str | None = None
+
+
+class BudgetGameRound(BaseModel):
+    round_number: int
+    options: list[BudgetGameOption] = Field(default_factory=list)
+
+
+class BudgetGameStartResponse(BaseModel):
+    game_session_id: str
+    room_type: str
+    target_budget: float
+    currency: str
+    rounds_total: int
+    options_per_round: int
+    rounds: list[BudgetGameRound] = Field(default_factory=list)
+    expires_in_sec: int
+
+
+class BudgetGameSubmitRequest(BaseModel):
+    game_session_id: str = Field(..., min_length=8, max_length=120)
+    round_number: int = Field(..., ge=1, le=5)
+    selected_product_id: int = Field(..., gt=0)
+
+
+class BudgetGameSubmitResponse(BaseModel):
+    game_session_id: str
+    round_number: int
+    selected_product_id: int
+    selected_price: float
+    running_total: float
+    remaining_budget: float
+    rounds_completed: int
+    rounds_total: int
+    is_complete: bool
+    is_within_budget: bool
+
+
+class BudgetGameCompleteRequest(BaseModel):
+    game_session_id: str = Field(..., min_length=8, max_length=120)
+
+
+class BudgetGameReward(BaseModel):
+    reward_type: str = "coupon"
+    reward_value: str
+    coupon_code: str | None = None
+    expires_in_hours: int = 24
+
+
+class BudgetGameCompleteResponse(BaseModel):
+    game_session_id: str
+    is_complete: bool
+    final_total: float
+    target_budget: float
+    is_within_budget: bool
+    score: int
+    reward: BudgetGameReward | None = None

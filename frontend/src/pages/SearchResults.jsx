@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import './Home.css'
 import {
@@ -34,6 +34,102 @@ export default function SearchResults({ onAddToCart }) {
   const [intentData, setIntentData] = useState(null)
   const [aiAssistedSearch, setAiAssistedSearch] = useState(false)
   const [mascotData, setMascotData] = useState(null)
+  const [mascotLoading, setMascotLoading] = useState(false)
+  const mascotCacheRef = useRef(new Map())
+  const mascotInFlightRef = useRef(new Set())
+  const lastMascotQueryRef = useRef('')
+
+  const MASCOT_LS_PREFIX = 'ai_mascot_v1:'
+  const MASCOT_LS_MAX_ENTRIES = 60
+
+  const readMascotFromLocalStorage = (key) => {
+    try {
+      const raw = window.localStorage?.getItem(MASCOT_LS_PREFIX + key)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (parsed && parsed.character_name) return parsed
+    } catch {
+      /* ignore quota / parse errors */
+    }
+    return null
+  }
+
+  const writeMascotToLocalStorage = (key, data) => {
+    try {
+      const ls = window.localStorage
+      if (!ls) return
+      // Evict oldest entries if we're over the soft cap.
+      const keys = []
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i)
+        if (k && k.startsWith(MASCOT_LS_PREFIX)) keys.push(k)
+      }
+      if (keys.length >= MASCOT_LS_MAX_ENTRIES) {
+        keys.slice(0, keys.length - MASCOT_LS_MAX_ENTRIES + 1).forEach((k) => ls.removeItem(k))
+      }
+      ls.setItem(MASCOT_LS_PREFIX + key, JSON.stringify(data))
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+
+  const requestMascot = (query) => {
+    const key = String(query || '').trim().toLowerCase()
+    if (key.length < 3) return
+
+    // 1. In-memory (this session).
+    const cached = mascotCacheRef.current.get(key)
+    if (cached) {
+      setMascotData(cached)
+      setMascotLoading(false)
+      lastMascotQueryRef.current = key
+      return
+    }
+
+    // 2. localStorage (previous sessions / page reloads). Instant render.
+    const persisted = readMascotFromLocalStorage(key)
+    if (persisted) {
+      mascotCacheRef.current.set(key, persisted)
+      setMascotData(persisted)
+      setMascotLoading(false)
+      lastMascotQueryRef.current = key
+      return
+    }
+
+    if (mascotInFlightRef.current.has(key)) return
+
+    // 3. New query — show loading skeleton immediately so the panel is
+    //    never blank while Gemini runs. Real e-commerce feel: something
+    //    always visible in the corner.
+    if (lastMascotQueryRef.current !== key) {
+      setMascotData(null)
+      lastMascotQueryRef.current = key
+    }
+    setMascotLoading(true)
+
+    mascotInFlightRef.current.add(key)
+    generateMascot(query)
+      .then((res) => {
+        const data = res?.data
+        if (!data?.character_name) return
+
+        // Only persist successful AI-generated mascots. Fallbacks are still
+        // shown (so the user always sees a sticker), but we don't cache them
+        // so a later visit to the same query gets a fresh AI attempt.
+        if (data.source === 'gemini' && !data.fallback_used) {
+          mascotCacheRef.current.set(key, data)
+          writeMascotToLocalStorage(key, data)
+        }
+        setMascotData(data)
+      })
+      .catch(() => {
+        // Keep last successful mascot if this request fails.
+      })
+      .finally(() => {
+        mascotInFlightRef.current.delete(key)
+        setMascotLoading(false)
+      })
+  }
 
   // Filter states
   const [sortBy, setSortBy] = useState('relevance')
@@ -46,6 +142,16 @@ export default function SearchResults({ onAddToCart }) {
   const [categories, setCategories] = useState([])
   const [selectedCategory, setSelectedCategory] = useState('')
   const [minRating, setMinRating] = useState(0)
+  // AI-based filter facets
+  const [colorTones, setColorTones] = useState([])
+  const [selectedColorTones, setSelectedColorTones] = useState([])
+  const [styles, setStyles] = useState([])
+  const [selectedStyles, setSelectedStyles] = useState([])
+  const [materials, setMaterials] = useState([])
+  const [selectedMaterials, setSelectedMaterials] = useState([])
+  const [moods, setMoods] = useState([])
+  const [selectedMoods, setSelectedMoods] = useState([])
+  const [stockStatus, setStockStatus] = useState({})
 
   // Load filter options
   useEffect(() => {
@@ -60,6 +166,13 @@ export default function SearchResults({ onAddToCart }) {
           setMaxPrice(filterRes.data.price_range.max)
           setPriceRange([filterRes.data.price_range.min, filterRes.data.price_range.max])
         }
+        // Load AI-based facets — normalize to plain strings (backend may return {label,count} or strings)
+        const toStrings = (arr) => (arr || []).map((f) => (typeof f === 'object' ? f.label || String(f) : f)).filter(Boolean)
+        if (filterRes.data?.color_tones) setColorTones(toStrings(filterRes.data.color_tones))
+        if (filterRes.data?.styles) setStyles(toStrings(filterRes.data.styles))
+        if (filterRes.data?.materials) setMaterials(toStrings(filterRes.data.materials))
+        if (filterRes.data?.moods) setMoods(toStrings(filterRes.data.moods))
+        if (filterRes.data?.stock_status) setStockStatus(filterRes.data.stock_status)
         if (catRes.data?.items) setCategories(catRes.data.items)
       })
       .catch(() => {})
@@ -73,79 +186,140 @@ export default function SearchResults({ onAddToCart }) {
       setIntentData(null)
       setAiAssistedSearch(false)
       setMascotData(null)
+      setMascotLoading(false)
+      lastMascotQueryRef.current = ''
       return
     }
 
     setLoading(true)
-    
-    // Determine if this is a sentence-style query (4+ words)
-    const wordCount = searchQuery.trim().split(/\s+/).length
-    const useSentenceQuery = wordCount >= 4
-    
-    // If sentence query, extract intent first
+
+    const trimmedQuery = searchQuery.trim()
+    const wordCount = trimmedQuery.split(/\s+/).length
+    const styleSignal = /style|vibe|setup|premium|cozy|minimal|modern|look/i.test(trimmedQuery)
+    const useSentenceQuery = wordCount >= 3 || styleSignal
+
+    const commonFilters = {
+      categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
+      brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
+      minPrice: priceRange[0],
+      maxPrice: priceRange[1],
+      inStock,
+      sortBy,
+      limit: 100,
+      offset: 0,
+    }
+
+    const applyClientFilters = (items) => {
+      if (!Array.isArray(items)) return []
+      let filtered = items
+      if (minRating > 0) {
+        filtered = filtered.filter((p) => Number(p.rating_avg || 0) >= minRating)
+      }
+      if (selectedBrands.length > 1) {
+        const allowedBrands = new Set(selectedBrands.map((b) => (b || '').toLowerCase()))
+        filtered = filtered.filter((p) => allowedBrands.has(String(p.brand || '').toLowerCase()))
+      }
+      // Apply AI-based facet filters
+      if (selectedColorTones.length > 0) {
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''} ${p.brand || ''}`.toLowerCase()
+          return selectedColorTones.some((tone) => combined.includes(tone.toLowerCase()))
+        })
+      }
+      if (selectedStyles.length > 0) {
+        const allowedStyles = new Set(selectedStyles.map((s) => s.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+          return selectedStyles.some((style) => combined.includes(style.toLowerCase()))
+        })
+      }
+      if (selectedMaterials.length > 0) {
+        const allowedMaterials = new Set(selectedMaterials.map((m) => m.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+          return selectedMaterials.some((mat) => combined.includes(mat.toLowerCase()))
+        })
+      }
+      if (selectedMoods.length > 0) {
+        const allowedMoods = new Set(selectedMoods.map((m) => m.toLowerCase()))
+        filtered = filtered.filter((p) => {
+          const combined = `${p.title || ''} ${p.short_description || ''}`.toLowerCase()
+          return selectedMoods.some((mood) => combined.includes(mood.toLowerCase()))
+        })
+      }
+      
+      // Apply sorting
+      switch (sortBy) {
+        case 'price_asc':
+          filtered = [...filtered].sort((a, b) => Number(a.price || 0) - Number(b.price || 0))
+          break
+        case 'price_desc':
+          filtered = [...filtered].sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
+          break
+        case 'rating_desc':
+          filtered = [...filtered].sort((a, b) => {
+            const ratingDiff = Number(b.rating_avg || 0) - Number(a.rating_avg || 0)
+            if (ratingDiff !== 0) return ratingDiff
+            return Number(b.rating_count || 0) - Number(a.rating_count || 0)
+          })
+          break
+        case 'newest':
+          filtered = [...filtered].sort((a, b) => {
+            const dateA = new Date(a.updated_at || 0).getTime()
+            const dateB = new Date(b.updated_at || 0).getTime()
+            return dateB - dateA
+          })
+          break
+        case 'relevance':
+        default:
+          // Keep API order
+          break
+      }
+      
+      return filtered
+    }
+
     if (useSentenceQuery) {
-      extractSearchIntent(searchQuery.trim())
+      extractSearchIntent(trimmedQuery)
         .then((intentRes) => {
           const intent = intentRes.data?.payload
           setIntentData(intent)
-          
-          // Use intent path for retrieval (backend auto-detects sentence queries)
-          return searchProducts({
-            q: searchQuery.trim(),
-            categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-            brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-            minPrice: priceRange[0],
-            maxPrice: priceRange[1],
-            inStock,
-            sortBy,
-            limit: 100,
-            offset: 0,
-          }).then((res) => ({ res, intent }))
+          return searchProducts({ q: trimmedQuery, ...commonFilters }).then((res) => ({ res, intent }))
         })
         .then(async ({ res, intent }) => {
           let items = res.data?.items || []
           let count = res.data?.total_count || 0
 
-          // Retry with extracted intent keywords when sentence query has zero lexical matches.
           if (!count && intent?.keywords?.length) {
             const fallbackQuery = intent.keywords
               .filter((k) => typeof k === 'string' && k.trim())
               .slice(0, 4)
               .join(' ')
-
-            if (fallbackQuery && fallbackQuery.toLowerCase() !== searchQuery.trim().toLowerCase()) {
-              const fallbackRes = await searchProducts({
-                q: fallbackQuery,
-                categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-                brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-                minPrice: priceRange[0],
-                maxPrice: priceRange[1],
-                inStock,
-                sortBy,
-                limit: 100,
-                offset: 0,
-              })
+            if (fallbackQuery && fallbackQuery.toLowerCase() !== trimmedQuery.toLowerCase()) {
+              const fallbackRes = await searchProducts({ q: fallbackQuery, ...commonFilters })
               items = fallbackRes.data?.items || []
               count = fallbackRes.data?.total_count || 0
             }
           }
 
-          setResults(items)
-          setTotalCount(count)
+          if (!count && sortBy !== 'relevance') {
+            const retryRes = await searchProducts({ q: trimmedQuery, ...commonFilters, sortBy: 'relevance' })
+            items = retryRes.data?.items || []
+            count = retryRes.data?.total_count || 0
+          }
+
+          const filtered = applyClientFilters(items)
+          setResults(filtered)
+          setTotalCount(filtered.length)
           setAiAssistedSearch(true)
-          // Log search with intent + user identity
           logSearchQuery({
-            query_text: searchQuery.trim(),
+            query_text: trimmedQuery,
             intent: intent?.intent || null,
             user_id: getCurrentUserId(),
             session_id: getSessionId(),
-            result_count: count,
+            result_count: filtered.length,
           }).catch(() => {})
-          // Fire-and-forget mascot generation (intent path)
-          setMascotData(null)
-          generateMascot(searchQuery.trim())
-            .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
-            .catch(() => {})
+          requestMascot(trimmedQuery)
         })
         .catch(() => {
           setResults([])
@@ -154,38 +328,30 @@ export default function SearchResults({ onAddToCart }) {
         })
         .finally(() => setLoading(false))
     } else {
-      // Short keyword queries use regular lexical search
-      searchProducts({
-        q: searchQuery.trim(),
-        categoryId: selectedCategory ? parseInt(selectedCategory) : undefined,
-        brand: selectedBrands.length > 0 ? selectedBrands[0] : undefined,
-        minPrice: priceRange[0],
-        maxPrice: priceRange[1],
-        inStock,
-        sortBy,
-        limit: 100,
-        offset: 0,
-      })
-        .then((res) => {
-          const items = res.data?.items || []
-          const count = res.data?.total_count || 0
-          setResults(items)
-          setTotalCount(count)
+      searchProducts({ q: trimmedQuery, ...commonFilters })
+        .then(async (res) => {
+          let items = res.data?.items || []
+          let count = res.data?.total_count || 0
+
+          if (!count && sortBy !== 'relevance') {
+            const retryRes = await searchProducts({ q: trimmedQuery, ...commonFilters, sortBy: 'relevance' })
+            items = retryRes.data?.items || []
+            count = retryRes.data?.total_count || 0
+          }
+
+          const filtered = applyClientFilters(items)
+          setResults(filtered)
+          setTotalCount(filtered.length)
           setAiAssistedSearch(false)
-          // Log search (no intent for keyword queries)
           logSearchQuery({
-            query_text: searchQuery.trim(),
+            query_text: trimmedQuery,
             intent: null,
             user_id: getCurrentUserId(),
             session_id: getSessionId(),
-            result_count: count,
+            result_count: filtered.length,
           }).catch(() => {})
-          // Fire-and-forget mascot generation
-          if (searchQuery.trim().length >= 3) {
-            setMascotData(null)
-            generateMascot(searchQuery.trim())
-              .then((res) => { if (res.data?.character_name) setMascotData(res.data) })
-              .catch(() => {})
+          if (trimmedQuery.length >= 3) {
+            requestMascot(trimmedQuery)
           }
         })
         .catch(() => {
@@ -194,7 +360,7 @@ export default function SearchResults({ onAddToCart }) {
         })
         .finally(() => setLoading(false))
     }
-  }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory])
+  }, [searchQuery, sortBy, selectedBrands, priceRange, inStock, selectedCategory, minRating, selectedColorTones, selectedStyles, selectedMaterials, selectedMoods])
 
   const handleSelectProduct = async (productId) => {
     setDetailLoading(true)
@@ -231,7 +397,7 @@ export default function SearchResults({ onAddToCart }) {
 
   if (!searchQuery.trim()) {
     return (
-      <main className="hm010-main">
+      <main className="hm010-main hm010-main--search">
         <section className="hm010-section" style={{ textAlign: 'center', padding: '60px 40px' }}>
           <h2>Start searching to find products</h2>
           <p style={{ color: '#666', marginBottom: '40px' }}>Use the search bar above to find furniture and home decor items</p>
@@ -278,7 +444,7 @@ export default function SearchResults({ onAddToCart }) {
   }
 
   return (
-    <main className="hm010-main" style={{ display: 'flex' }}>
+    <main className="hm010-main hm010-main--search" style={{ display: 'flex' }}>
       {/* Sidebar filters */}
       <aside style={{
         width: '280px',
@@ -425,6 +591,106 @@ export default function SearchResults({ onAddToCart }) {
           ))}
         </div>
 
+        {/* COLOR TONE FILTER */}
+        {colorTones.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>🎨 Color Tone</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {colorTones.slice(0, 8).map((tone) => (
+                <label key={tone} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedColorTones.includes(tone)}
+                    onChange={(e) => {
+                      setSelectedColorTones(e.target.checked 
+                        ? [...selectedColorTones, tone]
+                        : selectedColorTones.filter(t => t !== tone)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {(() => { const s = String(tone || ''); return s.charAt(0).toUpperCase() + s.slice(1) })()}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* STYLE FILTER */}
+        {styles.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Style</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {styles.slice(0, 8).map((style) => (
+                <label key={style} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedStyles.includes(style)}
+                    onChange={(e) => {
+                      setSelectedStyles(e.target.checked 
+                        ? [...selectedStyles, style]
+                        : selectedStyles.filter(s => s !== style)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {style}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MATERIAL FILTER */}
+        {materials.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Material</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {materials.slice(0, 8).map((material) => (
+                <label key={material} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedMaterials.includes(material)}
+                    onChange={(e) => {
+                      setSelectedMaterials(e.target.checked 
+                        ? [...selectedMaterials, material]
+                        : selectedMaterials.filter(m => m !== material)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {material}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MOOD FILTER */}
+        {moods.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Mood</label>
+            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
+              {moods.slice(0, 8).map((mood) => (
+                <label key={mood} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedMoods.includes(mood)}
+                    onChange={(e) => {
+                      setSelectedMoods(e.target.checked 
+                        ? [...selectedMoods, mood]
+                        : selectedMoods.filter(m => m !== mood)
+                      )
+                    }}
+                    style={{ marginRight: '8px', cursor: 'pointer' }}
+                  />
+                  {mood}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* CLEAR FILTERS */}
         <button
           onClick={() => {
@@ -434,6 +700,10 @@ export default function SearchResults({ onAddToCart }) {
             setInStock(false)
             setSelectedCategory('')
             setMinRating(0)
+            setSelectedColorTones([])
+            setSelectedStyles([])
+            setSelectedMaterials([])
+            setSelectedMoods([])
           }}
           style={{
             width: '100%',
@@ -514,10 +784,14 @@ export default function SearchResults({ onAddToCart }) {
         onAddToCart={onAddToCart}
       />
 
-      {mascotData && (
+      {(mascotData || mascotLoading) && (
         <MascotSticker
           data={mascotData}
-          onClose={() => setMascotData(null)}
+          loading={mascotLoading}
+          onClose={() => {
+            setMascotData(null)
+            setMascotLoading(false)
+          }}
         />
       )}
     </main>

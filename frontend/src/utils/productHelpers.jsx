@@ -13,6 +13,29 @@ function ProductCartIcon() {
   )
 }
 
+// Cache for signed URLs to avoid repeated API calls
+let signedUrlCache = {}
+
+// Function to fetch signed URLs from backend
+export async function fetchCategoryImageSignedUrls(filenames) {
+  try {
+    // Must use /product-api/ prefix — nginx routes /api to user-service, not product-service
+    const response = await fetch('/product-api/api/v1/categories/images/signed-urls', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filenames })
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const data = await response.json()
+    // Cache the results
+    signedUrlCache = { ...signedUrlCache, ...data.signed_urls }
+    return data.signed_urls
+  } catch (error) {
+    console.error('Failed to fetch signed category image URLs:', error)
+    return {}
+  }
+}
+
 export const fallbackCategories = [
   'Bed', 'Sofa', 'Home Appliances', 'Lighting', 'Curtains', 'Table', 'Mattress',
   'Chair', 'Cushions and Covers', 'Kitchen Tools and Cookware', 'Carpets and Rugs',
@@ -35,15 +58,94 @@ export const fallbackImageBySlug = {
 export const inlineCategoryFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><rect width='100%' height='100%' fill='%23ececec'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23777777' font-size='24' font-family='Arial'>Category</text></svg>"
 export const inlineProductFallback = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><rect width='100%' height='100%' fill='%23f2f2f2'/><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' fill='%23808080' font-size='28' font-family='Arial'>No Image</text></svg>"
 
-export function getCategoryThumb(category) {
-  return category.thumbnail_url || fallbackImageBySlug[category.slug] || inlineCategoryFallback
+// Map of category keys to image filenames for backend signing
+const curatedCategoryImageByKey = {
+  'care & clean': 'care-clean.png',
+  'dream space': 'dream-space.png',
+  'lounge living': 'lounge-living.png',
+  'sit & relax': 'sit-relax.png',
+  'work & dine': 'work-dine.png',
+  'bright living': 'bright-living.png',
+  'style & decor': 'style-decor.png',
+  'cook & serve': 'cook-serve.png',
+  'smart kitchens': 'smart-kitchens.png',
+  'festive picks': 'festive-picks.png',
+  'garden & patio': 'garden-patio.png',
+  'pet essentials': 'pet-essentials.png',
+  'cozy fabrics': 'cozy-fabrics.png',
+  'light control': 'light-control.png',
+  'organize lite': 'organize-lite.png',
+  'care-clean': 'care-clean.png',
+  'dream-space': 'dream-space.png',
+  'lounge-living': 'lounge-living.png',
+  'sit-relax': 'sit-relax.png',
+  'work-dine': 'work-dine.png',
+  'bright-living': 'bright-living.png',
+  'style-decor': 'style-decor.png',
+  'cook-serve': 'cook-serve.png',
+  'smart-kitchens': 'smart-kitchens.png',
+  'festive-picks': 'festive-picks.png',
+  'garden-patio': 'garden-patio.png',
+  'pet-essentials': 'pet-essentials.png',
+  'cozy-fabrics': 'cozy-fabrics.png',
+  'light-control': 'light-control.png',
+  'organize-lite': 'organize-lite.png',
 }
 
-export function currencyFormat(value, currency = 'INR') {
+export function getCategoryThumb(category) {
+  const keyByTitle = (category?.title || '').trim().toLowerCase()
+  const keyBySlug = (category?.slug || '').trim().toLowerCase()
+  
+  // First, check if we have a signed URL in cache
+  const filenameByTitle = curatedCategoryImageByKey[keyByTitle]
+  const filenameBySlug = curatedCategoryImageByKey[keyBySlug]
+  
+  if (filenameByTitle && signedUrlCache[filenameByTitle]) {
+    return signedUrlCache[filenameByTitle]
+  }
+  if (filenameBySlug && signedUrlCache[filenameBySlug]) {
+    return signedUrlCache[filenameBySlug]
+  }
+  
+  // Fallback to database thumbnail or SVG placeholders
+  return (
+    category.thumbnail_url
+    || fallbackImageBySlug[category.slug]
+    || inlineCategoryFallback
+  )
+}
+
+// Render star rating (e.g., 4.5 → ★★★★☆)
+export function StarRating({ rating, count, showCount = true }) {
+  const numRating = Number(rating || 0)
+  const fullStars = Math.floor(numRating)
+  const hasHalfStar = numRating % 1 >= 0.5
+  const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0)
+  
+  return (
+    <span className="star-rating" title={`${numRating.toFixed(1)} stars (${count} reviews)`}>
+      {'★'.repeat(fullStars)}
+      {hasHalfStar && '⯨'}
+      {'☆'.repeat(emptyStars)}
+      {showCount && count > 0 && <span className="star-count"> ({count})</span>}
+    </span>
+  )
+}
+
+export function currencyFormat(value, currency = 'JPY') {
   const numeric = Number(value || 0)
-  return new Intl.NumberFormat('en-IN', {
+  const normalizedCurrency = (currency || 'JPY').toUpperCase()
+  const localeByCurrency = {
+    JPY: 'ja-JP',
+    INR: 'en-IN',
+    USD: 'en-US',
+    EUR: 'de-DE',
+    GBP: 'en-GB',
+  }
+  const locale = localeByCurrency[normalizedCurrency] || 'en-US'
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
-    currency,
+    currency: normalizedCurrency,
     maximumFractionDigits: 0,
   }).format(numeric)
 }
@@ -56,6 +158,10 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
     similar_to_recent: 'Similar to your recent activity',
   }
   const recommendationLabel = product.reason_text || (product.reason ? (reasonLabelMap[product.reason] || 'Recommended for you') : null)
+  const whyText = (product.ai_reason || recommendationLabel || '').trim()
+  const intentKeywordText = Array.isArray(product.intent_keywords) && product.intent_keywords.length
+    ? ` Keywords: ${product.intent_keywords.slice(0, 5).join(', ')}`
+    : ''
 
   const handleSelect = () => {
     const userId = getCurrentUserId()
@@ -100,8 +206,24 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
         loading="lazy"
       />
       <p className="hm010-product-name">{product.title}</p>
+      {product.rating_avg > 0 && (
+        <p className="hm010-product-rating">
+          <StarRating rating={product.rating_avg} count={product.rating_count} />
+        </p>
+      )}
       {recommendationLabel && (
         <p className="hm010-reco-badge" title={recommendationLabel}>{recommendationLabel}</p>
+      )}
+      {whyText && (
+        <p className="hm010-why-wrap">
+          <span
+            className="hm010-why-pill"
+            title={`${whyText}.${intentKeywordText}`}
+            aria-label="Why this product"
+          >
+            Why this product
+          </span>
+        </p>
       )}
       <div className="hm010-product-row">
         <strong>{currencyFormat(product.price, product.currency)}</strong>
@@ -123,10 +245,31 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
 
 export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar, onAddToCart }) {
   const [quantity, setQuantity] = useState(1)
+  const [reviews, setReviews] = useState([])
+  const [reviewsLoading, setReviewsLoading] = useState(false)
+  const [showReviews, setShowReviews] = useState(false)
 
   useEffect(() => {
     setQuantity(1)
+    setShowReviews(false)
+    setReviews([])
   }, [product?.id])
+
+  // Import getProductReviews dynamically to avoid circular dependency
+  const fetchReviews = async () => {
+    if (showReviews || !product?.id) return
+    try {
+      setReviewsLoading(true)
+      const { getProductReviews } = await import('../services/api')
+      const res = await getProductReviews(product.id, 10, 0)
+      setReviews(res.data?.reviews || [])
+      setShowReviews(true)
+    } catch (err) {
+      console.error('Failed to fetch reviews:', err)
+    } finally {
+      setReviewsLoading(false)
+    }
+  }
 
   const decreaseQuantity = () => {
     setQuantity((current) => Math.max(1, current - 1))
@@ -159,6 +302,18 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
           />
           <h4>{product.title}</h4>
           <p className="hm010-drawer-price">{currencyFormat(product.price, product.currency)}</p>
+          
+          {product.rating_avg > 0 && (
+            <button
+              type="button"
+              className="hm010-drawer-rating-btn"
+              onClick={fetchReviews}
+              title="Click to view reviews"
+            >
+              <StarRating rating={product.rating_avg} count={product.rating_count} />
+            </button>
+          )}
+          
           <div className="hm010-drawer-quantity" aria-label="Quantity">
             <button
               type="button"
@@ -191,8 +346,32 @@ export function ProductDetailDrawer({ product, loading, onClose, onSelectSimilar
             <span>Category: {product.category_name || '-'}</span>
             <span>Brand: {product.brand || '-'}</span>
             <span>Stock: {product.stock_qty}</span>
-            <span>Rating: {product.rating_avg} ({product.rating_count})</span>
           </div>
+
+          {showReviews && (
+            <div className="hm010-reviews-section">
+              <h5>Customer Reviews ({reviews.length})</h5>
+              {reviewsLoading && <p className="hm010-drawer-loading">Loading reviews...</p>}
+              {!reviewsLoading && reviews.length === 0 && <p className="hm010-reviews-empty">No reviews yet.</p>}
+              <div className="hm010-reviews-list">
+                {reviews.map((review) => (
+                  <div key={review.id} className="hm010-review-item">
+                    <div className="hm010-review-header">
+                      <span className="hm010-review-rating">
+                        {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+                      </span>
+                      {review.is_verified_purchase && <span className="hm010-verified-badge">✓ Verified</span>}
+                    </div>
+                    {review.title && <h6>{review.title}</h6>}
+                    {review.review_text && <p className="hm010-review-text">{review.review_text}</p>}
+                    <small className="hm010-review-meta">
+                      {new Date(review.created_at).toLocaleDateString()} · Helpful: {review.helpful_count}
+                    </small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="hm010-similar-wrap">
             <h5>Similar Products</h5>
