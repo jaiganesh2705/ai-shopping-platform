@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+#image has been updated to use the new base image with copy support
 FROM infyartifactory.jfrog.io/rai-jp/base_python:24-copy
 
 ARG http_proxy
@@ -38,4 +39,6 @@ EXPOSE 8000
 # Version label — update on each release
 LABEL version="1.0.0" service="user-service"
 
+# Runtime: start User API service
+# Migration is handled separately via Kubernetes Job manifest.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
