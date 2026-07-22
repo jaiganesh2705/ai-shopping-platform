@@ -30,17 +30,30 @@ const hasValidAuthToken = (token) => {
   return normalized !== 'null' && normalized !== 'undefined'
 }
 
-const mapCartItems = (items = []) => items.map((item) => ({
-  id: item.cart_item_id,
-  productId: item.product_id,
-  name: item.product_name,
-  price: Number(item.unit_price || 0),
-  currency: item.currency || 'JPY',
-  quantity: item.quantity || 1,
-  image: item.product_image_url || null,
-  sellerName: item.seller_name || 'HomeDeco',
-  shippingLabel: item.shipping_label || 'FREE delivery Tomorrow 5AM - 1PM',
-}))
+// A GCS signed URL contains X-Goog-Signature / X-Goog-Expires query params
+// and stops working after ~30 min. When the cart is loaded days later the
+// stored URL would flash as a broken image before hydrateCartImages()
+// overlays a fresh one — so we null it out here and let the placeholder
+// show during the brief hydrate window instead.
+const looksLikeStaleSignedUrl = (url) => {
+  if (!url || typeof url !== 'string') return false
+  return url.includes('X-Goog-Signature') || url.includes('X-Goog-Expires')
+}
+
+const mapCartItems = (items = []) => items.map((item) => {
+  const rawImage = item.product_image_url || null
+  return {
+    id: item.cart_item_id,
+    productId: item.product_id,
+    name: item.product_name,
+    price: Number(item.unit_price || 0),
+    currency: item.currency || 'JPY',
+    quantity: item.quantity || 1,
+    image: looksLikeStaleSignedUrl(rawImage) ? null : rawImage,
+    sellerName: item.seller_name || 'HomeDeco',
+    shippingLabel: item.shipping_label || 'FREE delivery Tomorrow 5AM - 1PM',
+  }
+})
 
 // Cart images stored on the cart line are signed GCS URLs with a short TTL
 // (~30 min). Re-hydrate them from product-service on every cart response so
