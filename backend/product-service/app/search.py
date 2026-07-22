@@ -4,7 +4,8 @@ Handles advanced product search with synonym expansion, filters, and relevance s
 """
 
 import re
-from typing import Optional
+import hashlib
+from typing import Any, Optional
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
@@ -186,6 +187,7 @@ def build_search_query(
     # Text search with synonym expansion
     if search_term:
         search_terms = get_synonym_variations(db, search_term)
+        search_terms = enhance_search_terms_with_keywords(db, search_terms, max_terms=24)
         
         # Build OR conditions for title, description, and brand
         text_filters = []
@@ -443,6 +445,186 @@ def _calculate_intent_score(product: Product, original_query: str, terms: list[s
     return score
 
 
+def _tokenize_for_similarity(text: str) -> set[str]:
+    normalized = normalize_search_term(text or "")
+    if not normalized:
+        return set()
+    return {
+        token
+        for token in normalized.split()
+        if len(token) >= 3 and token not in _STOPWORDS
+    }
+
+
+def _safe_float(value: object) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _jaccard_similarity(left: set[str], right: set[str]) -> float:
+    if not left or not right:
+        return 0.0
+    union = left | right
+    if not union:
+        return 0.0
+    return len(left & right) / len(union)
+
+
+def _price_tone_score(price: float, sorted_prices: list[float], price_hint: str) -> float:
+    if not sorted_prices:
+        return 0.5
+
+    if len(sorted_prices) == 1:
+        percentile = 0.5
+    else:
+        index = 0
+        for i, p in enumerate(sorted_prices):
+            if p <= price:
+                index = i
+            else:
+                break
+        percentile = index / (len(sorted_prices) - 1)
+
+    if price_hint == "budget":
+        return 1.0 - percentile
+    if price_hint == "premium":
+        return percentile
+    if price_hint == "mid":
+        return max(0.0, 1.0 - abs(percentile - 0.5) * 2.0)
+    return 0.5
+
+
+def rerank_products_with_ai_signals(
+    products: list[Product],
+    original_query: str,
+    intent_payload: dict,
+    seed: str = "",
+    embedding_similarity_by_product: Optional[dict[int, float]] = None,
+    ranking_weights: Optional[dict[str, float]] = None,
+) -> list[dict]:
+    """
+    Re-rank candidate products using an explainable AI-inspired ensemble score.
+
+    Final score = intent_match + lexical_similarity + price_tone + deterministic_seed_tiebreak.
+    """
+    if not products:
+        return []
+
+    query_terms = _clean_terms([original_query] + (intent_payload.get("keywords") or []), max_terms=16)
+    query_token_set = _tokenize_for_similarity(" ".join(query_terms + [original_query]))
+    category_terms = _clean_terms(intent_payload.get("categories") or [], max_terms=6)
+    price_hint = str(intent_payload.get("price_hint") or "unspecified").lower()
+
+    prices = sorted(_safe_float(product.price) for product in products)
+    embedding_similarity_by_product = embedding_similarity_by_product or {}
+
+    effective_weights = {
+        "intent": 0.52,
+        "lexical": 0.33,
+        "embedding": 0.0,
+        "price": 0.15,
+    }
+    if ranking_weights:
+        for key in ("intent", "lexical", "embedding", "price"):
+            candidate = ranking_weights.get(key)
+            if isinstance(candidate, (int, float)) and candidate >= 0:
+                effective_weights[key] = float(candidate)
+
+    total_weight = sum(effective_weights.values())
+    if total_weight > 0:
+        effective_weights = {key: value / total_weight for key, value in effective_weights.items()}
+
+    raw_rows: list[dict] = []
+    max_intent = 0.0
+    for product in products:
+        intent_score_raw = _calculate_intent_score(product, original_query, query_terms, category_terms)
+        max_intent = max(max_intent, intent_score_raw)
+
+        product_text = " ".join(
+            [
+                product.title or "",
+                product.short_description or "",
+                product.description or "",
+                product.brand or "",
+                product.category.name if product.category and product.category.name else "",
+                product.category.slug if product.category and product.category.slug else "",
+            ]
+        )
+        product_tokens = _tokenize_for_similarity(product_text)
+        lexical_similarity = _jaccard_similarity(query_token_set, product_tokens)
+        matched_keywords = sorted(list(query_token_set & product_tokens))[:6]
+
+        price_signal = _price_tone_score(_safe_float(product.price), prices, price_hint)
+        embedding_similarity = max(0.0, float(embedding_similarity_by_product.get(product.id, 0.0)))
+
+        # Deterministic tie-breaker so same URL/state reproduces ordering exactly.
+        seed_key = f"{seed}:{product.id}".encode("utf-8")
+        seed_noise = (int(hashlib.sha256(seed_key).hexdigest()[:8], 16) % 1000) / 1_000_000.0
+
+        raw_rows.append(
+            {
+                "product": product,
+                "intent_score_raw": intent_score_raw,
+                "lexical_similarity": lexical_similarity,
+                "price_tone": price_signal,
+                "embedding_similarity": embedding_similarity,
+                "matched_keywords": matched_keywords,
+                "seed_noise": seed_noise,
+            }
+        )
+
+    normalization_base = max_intent if max_intent > 0 else 1.0
+
+    ranked_rows: list[dict] = []
+    for row in raw_rows:
+        intent_normalized = min(1.0, row["intent_score_raw"] / normalization_base)
+        lexical_similarity = row["lexical_similarity"]
+        price_tone = row["price_tone"]
+        embedding_similarity = row["embedding_similarity"]
+
+        final_score = (
+            effective_weights["intent"] * intent_normalized
+            + effective_weights["lexical"] * lexical_similarity
+            + effective_weights["embedding"] * embedding_similarity
+            + effective_weights["price"] * price_tone
+            + row["seed_noise"]
+        )
+
+        reasons: list[str] = []
+        if row["matched_keywords"]:
+            reasons.append(f"matches keywords: {', '.join(row['matched_keywords'][:3])}")
+        if price_hint != "unspecified":
+            reasons.append(f"aligned with {price_hint} price tone")
+        if row["product"].is_featured:
+            reasons.append("featured product quality signal")
+        if row["product"].stock_qty > 0:
+            reasons.append("currently in stock")
+
+        if not reasons:
+            reasons.append("strong blended intent and relevance fit")
+
+        ranked_rows.append(
+            {
+                "product": row["product"],
+                "score": round(final_score, 6),
+                "reason_short": reasons[0],
+                "reason_text": "; ".join(reasons),
+                "signals": {
+                    "intent_match": round(intent_normalized, 4),
+                    "similarity": round(lexical_similarity, 4),
+                    "embedding_similarity": round(embedding_similarity, 4),
+                    "price_tone": round(price_tone, 4),
+                },
+                "intent_keywords": row["matched_keywords"],
+            }
+        )
+
+    ranked_rows.sort(key=lambda x: x["score"], reverse=True)
+    return ranked_rows
+
+
 def search_products_with_intent(
     db: Session,
     original_query: str,
@@ -472,6 +654,7 @@ def search_products_with_intent(
     # Intentionally skip: intent_payload.get("categories") - these are semantic labels, not DB category names
 
     search_terms = _clean_terms(raw_terms)
+    search_terms = enhance_search_terms_with_keywords(db, search_terms, max_terms=24)
 
     query = db.query(Product).filter(Product.is_active.is_(True))
 
@@ -621,7 +804,7 @@ def get_available_filters(
 ) -> dict:
     """
     Get available filter options for current search
-    Useful for faceted search UI
+    Useful for faceted search UI with AI-inferred attributes
     
     Args:
         db: Database session
@@ -629,7 +812,7 @@ def get_available_filters(
         category_id: Current category filter (optional)
         
     Returns:
-        Dictionary with available filters (brands, price range, etc.)
+        Dictionary with available filters (brands, price range, AI attributes, etc.)
     """
     query = db.query(Product).filter(Product.is_active.is_(True))
     
@@ -665,10 +848,95 @@ def get_available_filters(
         .first()
     )
     
+    # Get available rating buckets (1-5 stars)
+    rating_buckets = {
+        "5_stars": query.filter(Product.rating_avg >= 4.5).with_entities(func.count(Product.id)).scalar() or 0,
+        "4_stars": query.filter(Product.rating_avg.between(3.5, 4.49)).with_entities(func.count(Product.id)).scalar() or 0,
+        "3_stars": query.filter(Product.rating_avg.between(2.5, 3.49)).with_entities(func.count(Product.id)).scalar() or 0,
+        "below_3_stars": query.filter(Product.rating_avg < 2.5).with_entities(func.count(Product.id)).scalar() or 0,
+    }
+    
+    # Extract AI-inferred color tones from product titles and descriptions
+    color_tones = _extract_ai_facets(db, query, "color_tone")
+    
+    # Extract AI-inferred styles from product titles and descriptions  
+    styles = _extract_ai_facets(db, query, "style")
+    
+    # Extract AI-inferred materials from product attributes/descriptions
+    materials = _extract_ai_facets(db, query, "material")
+    
+    # Extract AI-inferred moods/vibes
+    moods = _extract_ai_facets(db, query, "mood")
+    
+    # Get stock status distribution
+    stock_status = {
+        "in_stock": query.filter(Product.stock_qty > 0).with_entities(func.count(Product.id)).scalar() or 0,
+        "low_stock": query.filter(Product.stock_qty.between(1, 10)).with_entities(func.count(Product.id)).scalar() or 0,
+        "out_of_stock": query.filter(Product.stock_qty == 0).with_entities(func.count(Product.id)).scalar() or 0,
+    }
+    
     return {
         "brands": [b[0] for b in brands if b[0]],
         "price_range": {
             "min": float(price_stats.min_price) if price_stats.min_price else 0,
             "max": float(price_stats.max_price) if price_stats.max_price else 0,
         },
+        "ratings": rating_buckets,
+        "color_tones": color_tones,
+        "styles": styles,
+        "materials": materials,
+        "moods": moods,
+        "stock_status": stock_status,
     }
+
+
+def _extract_ai_facets(db: Session, query: Any, facet_type: str) -> list[dict]:
+    """
+    Extract AI-inferred facet values from products.
+    Maps product attributes to common facet categories.
+    """
+    facet_mapping = {
+        "color_tone": {
+            "keywords": ["white", "black", "grey", "brown", "natural", "beige", "dark", "light", "wood", "oak", "birch", "walnut", "bamboo", "rattan", "warm", "cool", "neutral"],
+            "pattern": r"(white|black|grey|gray|brown|natural|beige|dark|light|wood|oak|birch|walnut|bamboo|rattan|warm|cool|neutral|silver|gold|copper|cream|ivory)"
+        },
+        "style": {
+            "keywords": ["modern", "japandi", "minimalist", "traditional", "vintage", "scandinavian", "bohemian", "industrial", "contemporary", "rustic", "art deco"],
+            "pattern": r"(modern|japandi|minimalist|minimal|traditional|vintage|scandinavian|bohemian|boho|industrial|contemporary|rustic|art deco|midcentury)"
+        },
+        "material": {
+            "keywords": ["wood", "metal", "fabric", "leather", "glass", "plastic", "ceramic", "marble", "concrete", "bamboo", "rattan", "cotton"],
+            "pattern": r"(wood|metal|fabric|leather|glass|plastic|ceramic|marble|concrete|bamboo|rattan|cotton|wool|linen|velvet)"
+        },
+        "mood": {
+            "keywords": ["cozy", "elegant", "casual", "luxurious", "functional", "playful", "calm", "energetic", "sophisticated", "comfort", "warm"],
+            "pattern": r"(cozy|cosy|elegant|casual|luxurious|luxury|functional|playful|calm|energetic|sophisticated|comfort|warm|cool|sleek|chic)"
+        }
+    }
+    
+    if facet_type not in facet_mapping:
+        return []
+    
+    config = facet_mapping[facet_type]
+    facet_counts: dict[str, int] = {}
+    
+    try:
+        # Get all active products
+        products = query.limit(500).all()
+        for product in products:
+            # Search in title, description, brand
+            combined_text = f"{product.title or ''} {product.description or ''} {product.brand or ''}".lower()
+            for keyword in config["keywords"]:
+                if keyword.lower() in combined_text:
+                    facet_counts[keyword] = facet_counts.get(keyword, 0) + 1
+        
+        # Return plain label strings sorted by count (frontend expects strings, not dicts)
+        result = sorted(
+            [facet for facet, count in facet_counts.items() if count > 0],
+            key=lambda f: facet_counts[f],
+            reverse=True,
+        )
+        return result[:10]
+    except Exception:
+        # Return empty list on error for graceful degradation
+        return []

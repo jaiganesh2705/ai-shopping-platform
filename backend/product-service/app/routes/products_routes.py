@@ -6,12 +6,17 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.gcs_image_urls import resolve_image_url
-from app.models import Category, Product, ProductImage, RelatedProduct
+from app.models import Category, Product, ProductImage, RelatedProduct, ProductReview
 from app.schemas import (
     ProductDetailResponse,
+    ProductImageBatchItem,
+    ProductImageBatchRequest,
+    ProductImageBatchResponse,
     ProductImageResponse,
     ProductListItem,
     ProductListResponse,
+    ProductReviewItem,
+    ProductReviewResponse,
     SimilarProductItem,
 )
 
@@ -23,6 +28,21 @@ DEFAULT_CAROUSEL_FILES = [
     "Designer_3.png",
     "3d-rendering-for-interior-design-modern-1536x1536.webp",
     "3d-rendering-for-interior-design-luxury-1536x1536.webp",
+]
+
+DEFAULT_LANDING_BANNER_FILES = [
+    "Home Page 1.png",
+    "Home page 2.png",
+    "Home page 3.png",
+    "Home page 4.png",
+    "Home page 5.png",
+    "Home page 6.png",
+    "Home page 7.png",
+    "Home Page 8.png",
+    "Home Page 9.png",
+    "Home Page 10.png",
+    "Home Page 11.png",
+    "Home Page 12.png",
 ]
 
 
@@ -99,6 +119,56 @@ def get_carousel_images():
         "version": "v1",
         "items": items,
     }
+
+
+@router.get("/landing-banners")
+def get_landing_banner_images():
+    bucket = os.getenv("LANDING_BANNER_BUCKET", "cs-pcs-gcp-cr-10055-ecommerce-poc-assets").strip()
+    prefix = os.getenv("LANDING_BANNER_PREFIX", "Banners-Landing page").strip().strip("/")
+    file_names_raw = os.getenv("LANDING_BANNER_FILES", "")
+
+    file_names = [name.strip() for name in file_names_raw.split(",") if name.strip()]
+    if not file_names:
+        file_names = DEFAULT_LANDING_BANNER_FILES
+
+    items = []
+    for file_name in file_names:
+        object_path = f"{prefix}/{file_name}" if prefix else file_name
+        image_url = resolve_image_url(f"gs://{bucket}/{object_path}")
+        items.append({
+            "file_name": file_name,
+            "image_url": image_url,
+        })
+
+    return {
+        "version": "v1",
+        "items": items,
+    }
+
+
+@router.post("/images/batch", response_model=ProductImageBatchResponse)
+def refresh_product_images(
+    payload: ProductImageBatchRequest,
+    db: Session = Depends(get_db),
+):
+    """Return fresh (freshly-signed) primary image URLs for a batch of products.
+
+    Used by the cart to re-hydrate image URLs on every read, because the
+    URLs stored on cart lines are signed GCS URLs that expire after 30
+    minutes. Rebuilding them per cart response is what keeps cart
+    thumbnails from turning into broken "No Image" placeholders after
+    the signed URL TTL elapses.
+    """
+    unique_ids = list({pid for pid in payload.product_ids if isinstance(pid, int) and pid > 0})
+    if not unique_ids:
+        return ProductImageBatchResponse(items=[])
+    image_map = _get_primary_images_by_product(db, unique_ids)
+    return ProductImageBatchResponse(
+        items=[
+            ProductImageBatchItem(product_id=pid, image_url=image_map.get(pid))
+            for pid in unique_ids
+        ]
+    )
 
 
 @router.get("", response_model=ProductListResponse)
@@ -270,4 +340,74 @@ def get_product_detail(product_id: int, db: Session = Depends(get_db)):
         category_slug=product.category.slug if product.category else None,
         images=image_items,
         similar_products=similar_products,
+    )
+
+
+@router.get("/{product_id}/reviews", response_model=ProductReviewResponse)
+def get_product_reviews(
+    product_id: int,
+    db: Session = Depends(get_db),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """Fetch customer reviews for a product, sorted by helpful count and recency."""
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.is_active.is_(True))
+        .first()
+    )
+
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    reviews = (
+        db.query(ProductReview)
+        .filter(
+            ProductReview.product_id == product_id,
+            ProductReview.is_approved.is_(True),
+        )
+        .order_by(ProductReview.helpful_count.desc(), ProductReview.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    total_count = (
+        db.query(func.count(ProductReview.id))
+        .filter(
+            ProductReview.product_id == product_id,
+            ProductReview.is_approved.is_(True),
+        )
+        .scalar()
+    )
+
+    # Calculate average rating from all reviews (including non-displayed)
+    avg_rating = (
+        db.query(func.avg(ProductReview.rating))
+        .filter(
+            ProductReview.product_id == product_id,
+            ProductReview.is_approved.is_(True),
+        )
+        .scalar()
+    )
+
+    review_items = [
+        ProductReviewItem(
+            id=review.id,
+            rating=review.rating,
+            title=review.title,
+            review_text=review.review_text,
+            is_verified_purchase=review.is_verified_purchase,
+            helpful_count=review.helpful_count,
+            created_at=review.created_at,
+            user_id=review.user_id,
+        )
+        for review in reviews
+    ]
+
+    return ProductReviewResponse(
+        product_id=product_id,
+        reviews=review_items,
+        total_count=total_count,
+        average_rating=float(avg_rating) if avg_rating else 0.0,
     )

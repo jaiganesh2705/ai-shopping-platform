@@ -132,6 +132,54 @@
   65%        { transform: translateY(-4px) rotate(2deg); }
 }
 
+/* -------- Loading skeleton (shown while Gemini call is in flight) -------- */
+.hm010-mascot-skeleton-avatar {
+  width: 144px;
+  height: 144px;
+  border-radius: 50%;
+  background: linear-gradient(
+    100deg,
+    rgba(0, 0, 0, 0.06) 30%,
+    rgba(0, 0, 0, 0.12) 50%,
+    rgba(0, 0, 0, 0.06) 70%
+  );
+  background-size: 200% 100%;
+  animation: mascot-shimmer 1.4s ease-in-out infinite;
+}
+.hm010-mascot-skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  margin: 6px auto;
+  background: linear-gradient(
+    100deg,
+    rgba(0, 0, 0, 0.06) 30%,
+    rgba(0, 0, 0, 0.12) 50%,
+    rgba(0, 0, 0, 0.06) 70%
+  );
+  background-size: 200% 100%;
+  animation: mascot-shimmer 1.4s ease-in-out infinite;
+}
+.hm010-mascot-skeleton-line.name  { width: 65%; height: 14px; }
+.hm010-mascot-skeleton-line.tag-1 { width: 90%; }
+.hm010-mascot-skeleton-line.tag-2 { width: 70%; }
+
+.hm010-mascot-loading-label {
+  position: absolute;
+  bottom: 8px;
+  right: 12px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--mascot-accent, #0058a3);
+  opacity: 0.85;
+  text-transform: uppercase;
+}
+
+@keyframes mascot-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* Mobile */
 @media (max-width: 560px) {
   .hm010-mascot {
