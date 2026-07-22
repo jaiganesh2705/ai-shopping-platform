@@ -31,6 +31,19 @@ class ProductImageResponse(BaseModel):
     is_primary: bool
 
 
+class ProductImageBatchRequest(BaseModel):
+    product_ids: list[int] = Field(..., min_length=1, max_length=200)
+
+
+class ProductImageBatchItem(BaseModel):
+    product_id: int
+    image_url: str | None = None
+
+
+class ProductImageBatchResponse(BaseModel):
+    items: list[ProductImageBatchItem]
+
+
 class ProductListItem(BaseModel):
     id: int
     sku: str

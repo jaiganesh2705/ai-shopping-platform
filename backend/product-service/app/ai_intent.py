@@ -534,7 +534,10 @@ SVG rules:
 
 Return ONLY the JSON, no markdown, no explanation."""
 
-    timeout_sec = max(5, int(os.getenv("VERTEX_AI_TIMEOUT_SECONDS", "20")))
+    # Mascot generation has a dedicated (shorter) timeout because the client
+    # shows a local instant fallback within a couple of seconds — a long wait
+    # here just delays the AI upgrade with no user benefit.
+    timeout_sec = max(3, int(os.getenv("MASCOT_VERTEX_TIMEOUT_SECONDS", os.getenv("VERTEX_AI_TIMEOUT_SECONDS", "8"))))
     try:
         response = model.generate_content(prompt, request_options={"timeout": timeout_sec})
     except TypeError:

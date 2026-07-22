@@ -99,6 +99,8 @@ export const getProducts = ({ categorySlug, limit = 20, offset = 0 } = {}) =>
   })
 
 export const getProductDetail = (productId) => productApi.get(`/products/${productId}`)
+export const refreshProductImages = (productIds = []) =>
+  productApi.post('/products/images/batch', { product_ids: productIds })
 export const getProductReviews = (productId, limit = 10, offset = 0) =>
   productApi.get(`/products/${productId}/reviews`, {
     params: { limit, offset },

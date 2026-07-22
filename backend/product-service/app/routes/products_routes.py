@@ -9,6 +9,9 @@ from app.gcs_image_urls import resolve_image_url
 from app.models import Category, Product, ProductImage, RelatedProduct, ProductReview
 from app.schemas import (
     ProductDetailResponse,
+    ProductImageBatchItem,
+    ProductImageBatchRequest,
+    ProductImageBatchResponse,
     ProductImageResponse,
     ProductListItem,
     ProductListResponse,
@@ -141,6 +144,31 @@ def get_landing_banner_images():
         "version": "v1",
         "items": items,
     }
+
+
+@router.post("/images/batch", response_model=ProductImageBatchResponse)
+def refresh_product_images(
+    payload: ProductImageBatchRequest,
+    db: Session = Depends(get_db),
+):
+    """Return fresh (freshly-signed) primary image URLs for a batch of products.
+
+    Used by the cart to re-hydrate image URLs on every read, because the
+    URLs stored on cart lines are signed GCS URLs that expire after 30
+    minutes. Rebuilding them per cart response is what keeps cart
+    thumbnails from turning into broken "No Image" placeholders after
+    the signed URL TTL elapses.
+    """
+    unique_ids = list({pid for pid in payload.product_ids if isinstance(pid, int) and pid > 0})
+    if not unique_ids:
+        return ProductImageBatchResponse(items=[])
+    image_map = _get_primary_images_by_product(db, unique_ids)
+    return ProductImageBatchResponse(
+        items=[
+            ProductImageBatchItem(product_id=pid, image_url=image_map.get(pid))
+            for pid in unique_ids
+        ]
+    )
 
 
 @router.get("", response_model=ProductListResponse)
