@@ -1,0 +1,28 @@
+cart-service,SQLAlchemy Model,Cart,carts,id,"user_id, session_id, status, currency, created_at, updated_at",backend/cart-service/app/models.py
+cart-service,SQLAlchemy Model,CartItem,cart_items,id,"cart_id, product_id, product_name, unit_price, quantity, is_active",backend/cart-service/app/models.py
+checkout-service,Pydantic DTO,DeliveryAddress,N/A,N/A,"name, postal_code, address_line",backend/checkout-service/app/schemas.py
+checkout-service,Pydantic DTO,PaymentMethod,N/A,N/A,"type, last4",backend/checkout-service/app/schemas.py
+checkout-service,Pydantic DTO,ShippingOption,N/A,N/A,"id, label, estimated_delivery, fee, selected",backend/checkout-service/app/schemas.py
+checkout-service,Pydantic DTO,CheckoutItem,N/A,N/A,"cart_item_id, product_id, product_name, unit_price, quantity, line_total",backend/checkout-service/app/schemas.py
+checkout-service,Pydantic DTO,CheckoutSummary,N/A,N/A,"items_total, shipping_fee, discount_amount, order_total",backend/checkout-service/app/schemas.py
+checkout-service,Pydantic DTO,CheckoutResponse,N/A,N/A,"cart_id, currency, items, delivery_address, payment_method, summary",backend/checkout-service/app/schemas.py
+checkout-service,Pydantic DTO,PlaceOrderResponse,N/A,N/A,"order_id, status, placed_at, checkout",backend/checkout-service/app/schemas.py
+product-service,SQLAlchemy Model,Category,categories,id,"parent_id, name, slug, is_active, sort_order",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,Product,products,id,"category_id, sku, title, brand, price, stock_qty, is_active",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,ProductImage,product_images,id,"product_id, image_url, alt_text, is_primary, display_order",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,ProductAttribute,product_attributes,id,"product_id, attr_key, attr_value, attr_group",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,RelatedProduct,related_products,id,"product_id, related_product_id, relation_type, score, source",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,ProductReview,product_reviews,id,"product_id, user_id, rating, title, is_verified_purchase, is_approved",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,ProductSynonym,product_synonyms,id,"term, normalized_term, synonym, language_code, priority, is_active",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,ProductKeyword,product_keywords,id,"product_id, keyword, priority, source, is_active",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,Inventory,inventory,id,"product_id, warehouse_id, warehouse_name, stock_qty, reorder_level",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,UserSearchHistory,user_search_history,id,"user_id, query_text, intent, result_count, clicked_product_id, session_id",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,SearchQuery,search_queries,id,"query_text, detected_intent, search_count, result_count_avg, click_through_rate, is_trending",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,UserRecentSearch,user_recent_searches,id,"user_id, session_id, query_text, intent, search_count, last_searched_at",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,UserRecentClick,user_recent_clicks,id,"user_id, session_id, product_id, click_count, last_clicked_at",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,ProductCooccurrence,product_cooccurrence,id,"product_a_id, product_b_id, cooccurrence_count, score, last_updated_at",backend/product-service/app/models.py
+product-service,SQLAlchemy Model,CartSignal,cart_signals,id,"user_id, session_id, product_id, event_type, quantity, signal_strength, occurred_at",backend/product-service/app/models.py
+user-service,SQLAlchemy Model,User,users,id,"name, email, password, phone, is_active, is_verified, last_login_at",backend/user-service/app/models.py
+user-service,SQLAlchemy Model,UserSession,user_sessions,id,"user_id, token_hash, refresh_token_hash, expires_at, is_revoked",backend/user-service/app/models.py
+user-service,SQLAlchemy Model,UserAddress,user_addresses,id,"user_id, address_type, line1, city, postal_code, country, is_default",backend/user-service/app/models.py
+user-service,SQLAlchemy Model,UserOtp,user_otps,id,"identifier, otp_hash, purpose, expires_at, is_used, attempts",backend/user-service/app/models.py

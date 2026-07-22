@@ -40,12 +40,19 @@ const ensureCartSessionId = () => {
   return next
 }
 
+// Create the guest session id eagerly at app startup so every cart request
+// (including the very first one) carries the same identifier. This is what
+// lets the backend merge the guest cart into the user cart the moment the
+// user logs in.
+try { ensureCartSessionId() } catch { /* localStorage disabled */ }
+
 const attachCartHeaders = (config) => {
-  const email = localStorage.getItem('userEmail')
+  const email = (localStorage.getItem('userEmail') || '').trim()
+  // Always send the session id (even after login) so the backend can merge
+  // any leftover guest cart items into the newly-authenticated user cart.
+  config.headers['X-Session-Id'] = ensureCartSessionId()
   if (email) {
     config.headers['X-User-Id'] = email
-  } else {
-    config.headers['X-Session-Id'] = ensureCartSessionId()
   }
   return config
 }
@@ -69,6 +76,16 @@ export const sendOtp = (identifier) =>
 export const sendLoginOtp = (identifier) =>
   api.post('/users/send-login-otp', { identifier })
 
+export const getThemePreference = () =>
+  api.get('/users/theme')
+
+export const updateThemePreference = ({ themeId, aiThemeName = '', aiThemeVars = {} } = {}) =>
+  api.put('/users/theme', {
+    theme_id: themeId,
+    ai_theme_name: aiThemeName,
+    ai_theme_vars: aiThemeVars,
+  })
+
 // Product Service — v1
 export const getCategories = () => productApi.get('/categories')
 
@@ -82,7 +99,17 @@ export const getProducts = ({ categorySlug, limit = 20, offset = 0 } = {}) =>
   })
 
 export const getProductDetail = (productId) => productApi.get(`/products/${productId}`)
+export const refreshProductImages = (productIds = []) =>
+  productApi.post('/products/images/batch', { product_ids: productIds })
+export const getProductReviews = (productId, limit = 10, offset = 0) =>
+  productApi.get(`/products/${productId}/reviews`, {
+    params: { limit, offset },
+  })
 export const getCarouselImages = () => productApi.get('/products/carousel')
+export const getLandingBanners = () => productApi.get('/products/landing-banners')
+
+export const getAiUsageSummary = (days = 14) =>
+  productApi.get('/ai/usage/summary', { params: { days } })
 
 // Cart Service — v1
 export const getCart = () => cartApi.get('/cart')
@@ -173,6 +200,15 @@ export const getPersonalizedRecommendations = ({ userId, sessionId, limit = 10 }
     },
   })
 
+export const getRecentlyViewedProducts = ({ userId, sessionId, limit = 10 } = {}) =>
+  productApi.get('/analytics/recently-viewed', {
+    params: {
+      user_id: userId ?? undefined,
+      session_id: sessionId ?? undefined,
+      limit,
+    },
+  })
+
 export const getProductRecommendations = (productId, limit = 10) =>
   productApi.get(`/analytics/recommendations/${productId}`, {
     params: { limit },
@@ -204,9 +240,96 @@ export const getSearchFilters = () =>
   productApi.get('/search/filters')
 
 export const generateAITheme = (description) =>
-  productApi.post('/search/generate-theme', { description })
+  productApi.post('/search/generate-theme', { description }, { timeout: 60000 })
 
 export const generateMascot = (query) =>
-  productApi.post('/search/generate-mascot', { query })
+  productApi.post('/search/generate-mascot', { query }, { timeout: 60000 })
+
+export const getAiCollection = ({
+  prompt,
+  heroTitle,
+  heroImageUrl,
+  seed,
+  limit = 20,
+} = {}) =>
+  productApi.get('/search/ai-collection', {
+    params: {
+      prompt,
+      hero_title: heroTitle || undefined,
+      hero_image_url: heroImageUrl || undefined,
+      seed: seed || 'default',
+      limit,
+    },
+  })
+
+export const getAiCollectionById = (collectionId) =>
+  productApi.get(`/search/ai-collection/${encodeURIComponent(collectionId)}`)
+
+export const getHomeAnnouncements = ({
+  userId,
+  sessionId,
+  limit = 3,
+  includeImages = true,
+} = {}) =>
+  productApi.get('/ads/home-announcements', {
+    params: {
+      user_id: userId ?? undefined,
+      session_id: sessionId ?? undefined,
+      limit,
+      include_images: includeImages,
+    },
+  })
+
+export const startBudgetGame = ({
+  userId,
+  sessionId,
+  roomType = 'living-room',
+  targetBudget = 40000,
+  rounds = 3,
+  optionsPerRound = 3,
+} = {}) =>
+  productApi.post('/ads/games/budget/start', {
+    user_id: userId ?? undefined,
+    session_id: sessionId ?? undefined,
+    room_type: roomType,
+    target_budget: targetBudget,
+    rounds,
+    options_per_round: optionsPerRound,
+  })
+
+export const submitBudgetGameRound = ({
+  gameSessionId,
+  roundNumber,
+  selectedProductId,
+} = {}) =>
+  productApi.post('/ads/games/budget/submit', {
+    game_session_id: gameSessionId,
+    round_number: roundNumber,
+    selected_product_id: selectedProductId,
+  })
+
+export const completeBudgetGame = ({ gameSessionId } = {}) =>
+  productApi.post('/ads/games/budget/complete', {
+    game_session_id: gameSessionId,
+  })
+
+export const logAiCollectionEvent = ({
+  collectionId,
+  productId,
+  eventType,
+  collectionItemId,
+  userId,
+  sessionId,
+  contextQuery,
+} = {}) =>
+  productApi.post('/analytics/ai-collection-event', {
+    collection_id: collectionId,
+    product_id: productId,
+    event_type: eventType,
+    collection_item_id: collectionItemId,
+    user_id: userId,
+    session_id: sessionId,
+    context_query: contextQuery,
+  })
 
 export default api

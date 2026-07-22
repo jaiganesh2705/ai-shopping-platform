@@ -9,7 +9,7 @@ const getStoredScratchPoints = () => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
-export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) {
+export default function CartPage({ cartItems, cartLoading = false, onUpdateQuantity, onRemoveItem }) {
   const navigate = useNavigate()
   const [selectedItemIds, setSelectedItemIds] = useState(() => new Set(cartItems.map((item) => item.id)))
   const [giftItemIds, setGiftItemIds] = useState(() => new Set())
@@ -126,7 +126,28 @@ export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) 
             <span>Price</span>
           </div>
 
-          {cartItems.length === 0 ? (
+          {cartLoading && cartItems.length === 0 ? (
+            <div className="cart-list" aria-busy="true" aria-live="polite">
+              {[0, 1, 2].map((idx) => (
+                <article className="cart-item cart-item--skeleton" key={`skeleton-${idx}`}>
+                  <div className="cart-item-select">
+                    <div className="cart-skel-box cart-skel-box--sm" />
+                  </div>
+                  <div className="cart-item-image">
+                    <div className="cart-skel-box cart-skel-box--image" />
+                  </div>
+                  <div className="cart-item-detail">
+                    <div className="cart-skel-line cart-skel-line--title" />
+                    <div className="cart-skel-line cart-skel-line--sub" />
+                    <div className="cart-skel-line cart-skel-line--sub" />
+                  </div>
+                  <div className="cart-item-price">
+                    <div className="cart-skel-line cart-skel-line--price" />
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : cartItems.length === 0 ? (
             <div className="cart-empty">
               <h2>Your cart is empty</h2>
               <p>Add items to continue shopping.</p>
@@ -148,10 +169,10 @@ export default function CartPage({ cartItems, onUpdateQuantity, onRemoveItem }) 
                     <img
                       src={item.image || inlineProductFallback}
                       alt={item.name}
-                      onError={(e) => {
-                        e.currentTarget.onerror = null
-                        e.currentTarget.src = inlineProductFallback
-                      }}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null
+                          e.currentTarget.src = inlineProductFallback
+                        }}
                     />
                   </div>
 

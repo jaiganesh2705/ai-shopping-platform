@@ -13,6 +13,8 @@ from app.routes.categories_routes import router as categories_router
 from app.routes.products_routes import router as products_router
 from app.routes.search_routes import router as search_router
 from app.routes.analytics_routes import router as analytics_router
+from app.routes.ads_routes import router as ads_router
+from app.routes.ai_usage_routes import router as ai_usage_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,6 +46,8 @@ app.include_router(categories_router)
 app.include_router(products_router)
 app.include_router(search_router)
 app.include_router(analytics_router)
+app.include_router(ads_router)
+app.include_router(ai_usage_router)
 
 # Serve local image folder when LOCAL_IMAGE_PATH is set (local dev only).
 # This explicit route is more robust on Windows paths with spaces and '&'.

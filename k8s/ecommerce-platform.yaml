@@ -34,6 +34,19 @@ stringData:
 
 ---
 apiVersion: v1
+kind: Secret
+metadata:
+  name: product-service-cache
+  namespace: default
+  labels:
+    app: product-app
+    component: cache
+type: Opaque
+stringData:
+  redis_url: "redis://redis:6379/0"
+
+---
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: product-service-config
@@ -191,7 +204,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: product-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:cart_recomendation-2
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:ai-changes-4
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8080"]
           ports:
@@ -204,6 +217,15 @@ spec:
                 secretKeyRef:
                   name: product-service-db
                   key: database_url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: product-service-cache
+                  key: redis_url
+            - name: AD_COPY_CACHE_NAMESPACE
+              value: "home-announcements"
+            - name: AD_COPY_CACHE_VERSION
+              value: "v1"
             - name: GCS_PUBLIC_BASE_URL
               valueFrom:
                 configMapKeyRef:
@@ -297,7 +319,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: user-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:cart_recomendation
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-1
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
           ports:
@@ -384,7 +406,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: cart-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/cart-service:cart_recomendation
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/cart-service:dev-1
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8081"]
           ports:
@@ -471,7 +493,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: checkout-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/checkout-service:cart_recomendation
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/checkout-service:dev-1
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "9000"]
           ports:
@@ -621,7 +643,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:cart_recomendation-2
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:ai-changes-4
           ports:
             - containerPort: 3000
               name: http
