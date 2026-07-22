@@ -486,6 +486,216 @@ export default function SearchResults({ onAddToCart }) {
     navigate(`/search?q=${encodeURIComponent(query)}`)
   }
 
+  // ---------- AI Smart Filters ----------
+  // Derives one-click filter chips from the Gemini intent extraction result
+  // (categories, keywords, price hint). Chips reflect the currently-active
+  // selection so users can toggle them on/off just like Amazon's dynamic
+  // "shopping ideas" or Flipkart's "For you" pills — but here they're
+  // powered by the LLM that already interpreted the query.
+  const priceHintPresets = {
+    budget:  { min: 0,     max: 5000,   label: 'Under \u00a55,000' },
+    mid:     { min: 5000,  max: 25000,  label: '\u00a55k \u2013 \u00a525k' },
+    premium: { min: 25000, max: 500000, label: 'Premium \u00a525k+' },
+  }
+
+  const aiSuggestedCategoryChips = () => {
+    if (!intentData?.categories?.length || !categories?.length) return []
+    const catBySlug = new Map()
+    const catByName = new Map()
+    categories.forEach((c) => {
+      if (c?.slug) catBySlug.set(String(c.slug).toLowerCase(), c)
+      if (c?.name) catByName.set(String(c.name).toLowerCase(), c)
+    })
+    const matched = []
+    intentData.categories.forEach((raw) => {
+      const key = String(raw || '').toLowerCase().trim()
+      if (!key) return
+      const hit = catBySlug.get(key) || catByName.get(key) || catByName.get(key.replace(/_/g, ' '))
+      if (hit && !matched.some((m) => m.id === hit.id)) matched.push(hit)
+    })
+    return matched.slice(0, 4)
+  }
+
+  const aiSuggestedKeywordChips = () => {
+    if (!intentData?.keywords?.length) return []
+    const options = new Set([
+      ...colorTones.map((s) => s.toLowerCase()),
+      ...styles.map((s) => s.toLowerCase()),
+      ...materials.map((s) => s.toLowerCase()),
+      ...moods.map((s) => s.toLowerCase()),
+    ])
+    const matches = []
+    intentData.keywords.forEach((kw) => {
+      const k = String(kw || '').toLowerCase().trim()
+      if (!k || matches.some((m) => m.value === k)) return
+      // Prefer keywords that map to a known facet, since those actually
+      // apply an existing filter when clicked.
+      const facet = colorTones.find((v) => v.toLowerCase() === k) ? 'colorTone'
+                  : styles.find((v) => v.toLowerCase() === k)     ? 'style'
+                  : materials.find((v) => v.toLowerCase() === k)  ? 'material'
+                  : moods.find((v) => v.toLowerCase() === k)      ? 'mood'
+                  : options.has(k)                                ? 'colorTone'
+                  : null
+      matches.push({ value: k, facet })
+    })
+    // Prioritise chips that map to a real facet.
+    return matches.sort((a, b) => (b.facet ? 1 : 0) - (a.facet ? 1 : 0)).slice(0, 5)
+  }
+
+  const isPriceHintActive = (hint) => {
+    const preset = priceHintPresets[hint]
+    if (!preset) return false
+    return priceRange[0] === preset.min && priceRange[1] === preset.max
+  }
+
+  const isKeywordChipActive = (chip) => {
+    if (!chip.facet) return false
+    const collections = {
+      colorTone: [selectedColorTones, setSelectedColorTones],
+      style:     [selectedStyles,     setSelectedStyles],
+      material:  [selectedMaterials,  setSelectedMaterials],
+      mood:      [selectedMoods,      setSelectedMoods],
+    }
+    const [selected] = collections[chip.facet] || [[], null]
+    return selected.some((s) => String(s).toLowerCase() === chip.value)
+  }
+
+  const toggleKeywordChip = (chip) => {
+    if (!chip.facet) return
+    const setterByFacet = {
+      colorTone: [selectedColorTones, setSelectedColorTones, colorTones],
+      style:     [selectedStyles,     setSelectedStyles,     styles],
+      material:  [selectedMaterials,  setSelectedMaterials,  materials],
+      mood:      [selectedMoods,      setSelectedMoods,      moods],
+    }
+    const entry = setterByFacet[chip.facet]
+    if (!entry) return
+    const [selected, setSelected, pool] = entry
+    // Match back to the original-cased facet value so downstream filtering
+    // (which compares lowercased) still works consistently.
+    const canonical = pool.find((v) => String(v).toLowerCase() === chip.value) || chip.value
+    setSelected(
+      selected.some((s) => String(s).toLowerCase() === chip.value)
+        ? selected.filter((s) => String(s).toLowerCase() !== chip.value)
+        : [...selected, canonical]
+    )
+  }
+
+  const applyPriceHint = (hint) => {
+    const preset = priceHintPresets[hint]
+    if (!preset) return
+    if (isPriceHintActive(hint)) {
+      setPriceRange([minPrice, maxPrice])
+    } else {
+      setPriceRange([preset.min, Math.min(preset.max, maxPrice || preset.max)])
+    }
+  }
+
+  const applyCategoryChip = (cat) => {
+    setSelectedCategory((prev) => (String(prev) === String(cat.id) ? '' : String(cat.id)))
+  }
+
+  const renderAiSuggestedFilters = () => {
+    if (!aiAssistedSearch || !intentData) return null
+    const catChips = aiSuggestedCategoryChips()
+    const kwChips  = aiSuggestedKeywordChips()
+    const priceHint = intentData.price_hint && intentData.price_hint !== 'unspecified'
+      ? intentData.price_hint
+      : null
+
+    if (catChips.length === 0 && kwChips.length === 0 && !priceHint) return null
+
+    const chipBase = {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '4px',
+      padding: '6px 10px',
+      borderRadius: '999px',
+      border: '1px solid #d0d7ff',
+      background: '#f5f7ff',
+      color: '#3b3f83',
+      fontSize: '11.5px',
+      fontWeight: 600,
+      cursor: 'pointer',
+      transition: 'all 150ms ease',
+      lineHeight: 1,
+    }
+    const chipActive = {
+      ...chipBase,
+      background: 'linear-gradient(120deg, #7c3aed, #0058a3)',
+      color: '#ffffff',
+      borderColor: 'transparent',
+      boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
+    }
+
+    return (
+      <div style={{
+        marginBottom: '22px',
+        padding: '12px 12px 10px',
+        borderRadius: '12px',
+        border: '1px dashed #c4c8ff',
+        background: 'linear-gradient(180deg, #f8f6ff 0%, #f2f7ff 100%)',
+      }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          fontSize: '11px',
+          fontWeight: 800,
+          letterSpacing: '0.4px',
+          color: '#5b4bd5',
+          textTransform: 'uppercase',
+          marginBottom: '8px',
+        }}>
+          <span>\u2728</span>
+          <span>AI Smart Filters</span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {catChips.map((cat) => {
+            const active = String(selectedCategory) === String(cat.id)
+            return (
+              <button
+                type="button"
+                key={`ai-cat-${cat.id}`}
+                style={active ? chipActive : chipBase}
+                onClick={() => applyCategoryChip(cat)}
+                title={active ? 'Click to remove this category filter' : `Filter by ${cat.name}`}
+              >
+                {cat.name}
+              </button>
+            )
+          })}
+          {priceHint && (
+            <button
+              type="button"
+              key={`ai-price-${priceHint}`}
+              style={isPriceHintActive(priceHint) ? chipActive : chipBase}
+              onClick={() => applyPriceHint(priceHint)}
+              title="Apply the price band suggested by the AI"
+            >
+              {priceHintPresets[priceHint].label}
+            </button>
+          )}
+          {kwChips.map((chip) => {
+            const active = isKeywordChipActive(chip)
+            return (
+              <button
+                type="button"
+                key={`ai-kw-${chip.value}`}
+                style={chip.facet ? (active ? chipActive : chipBase) : { ...chipBase, opacity: 0.75, cursor: 'default' }}
+                onClick={() => toggleKeywordChip(chip)}
+                disabled={!chip.facet}
+                title={chip.facet ? `AI suggested \u2014 click to ${active ? 'remove' : 'apply'}` : 'AI keyword hint'}
+              >
+                {chip.value}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   if (!searchQuery.trim()) {
     return (
       <main className="hm010-main hm010-main--search">
@@ -535,17 +745,30 @@ export default function SearchResults({ onAddToCart }) {
   }
 
   return (
-    <main className="hm010-main hm010-main--search" style={{ display: 'flex' }}>
-      {/* Sidebar filters */}
+    <main className="hm010-main hm010-main--search" style={{ display: 'flex', alignItems: 'flex-start' }}>
+      {/* Sidebar filters — sticky so users can adjust filters at any scroll
+          depth, exactly like Amazon / Flipkart / IKEA. `position: sticky`
+          keeps it pinned to the top of the viewport as the results grid
+          scrolls beneath it. */}
       <aside style={{
         width: '280px',
         padding: '20px',
         borderRight: '1px solid #e0e0e0',
         backgroundColor: '#f9f9f9',
-        maxHeight: '100vh',
+        height: '100vh',
         overflowY: 'auto',
+        position: 'sticky',
+        top: 0,
+        alignSelf: 'flex-start',
+        flexShrink: 0,
       }}>
-        <h3 style={{ marginTop: 0, marginBottom: '25px', fontSize: '16px', fontWeight: 'bold' }}>Filters</h3>
+        <h3 style={{ marginTop: 0, marginBottom: '18px', fontSize: '16px', fontWeight: 'bold' }}>Filters</h3>
+
+        {/* AI-suggested filters — chips derived from Gemini intent extraction.
+            Categories, keyword facets and price hint the model returned are
+            surfaced as one-click filter shortcuts so the shopper doesn't have
+            to scan every filter section manually. */}
+        {renderAiSuggestedFilters()}
 
         {/* SORT */}
         <div style={{ marginBottom: '25px' }}>
