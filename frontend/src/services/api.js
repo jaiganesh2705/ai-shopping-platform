@@ -40,12 +40,19 @@ const ensureCartSessionId = () => {
   return next
 }
 
+// Create the guest session id eagerly at app startup so every cart request
+// (including the very first one) carries the same identifier. This is what
+// lets the backend merge the guest cart into the user cart the moment the
+// user logs in.
+try { ensureCartSessionId() } catch { /* localStorage disabled */ }
+
 const attachCartHeaders = (config) => {
-  const email = localStorage.getItem('userEmail')
+  const email = (localStorage.getItem('userEmail') || '').trim()
+  // Always send the session id (even after login) so the backend can merge
+  // any leftover guest cart items into the newly-authenticated user cart.
+  config.headers['X-Session-Id'] = ensureCartSessionId()
   if (email) {
     config.headers['X-User-Id'] = email
-  } else {
-    config.headers['X-Session-Id'] = ensureCartSessionId()
   }
   return config
 }

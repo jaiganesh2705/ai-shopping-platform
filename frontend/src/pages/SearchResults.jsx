@@ -34,43 +34,100 @@ export default function SearchResults({ onAddToCart }) {
   const [intentData, setIntentData] = useState(null)
   const [aiAssistedSearch, setAiAssistedSearch] = useState(false)
   const [mascotData, setMascotData] = useState(null)
+  const [mascotLoading, setMascotLoading] = useState(false)
   const mascotCacheRef = useRef(new Map())
   const mascotInFlightRef = useRef(new Set())
   const lastMascotQueryRef = useRef('')
+
+  const MASCOT_LS_PREFIX = 'ai_mascot_v1:'
+  const MASCOT_LS_MAX_ENTRIES = 60
+
+  const readMascotFromLocalStorage = (key) => {
+    try {
+      const raw = window.localStorage?.getItem(MASCOT_LS_PREFIX + key)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (parsed && parsed.character_name) return parsed
+    } catch {
+      /* ignore quota / parse errors */
+    }
+    return null
+  }
+
+  const writeMascotToLocalStorage = (key, data) => {
+    try {
+      const ls = window.localStorage
+      if (!ls) return
+      // Evict oldest entries if we're over the soft cap.
+      const keys = []
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i)
+        if (k && k.startsWith(MASCOT_LS_PREFIX)) keys.push(k)
+      }
+      if (keys.length >= MASCOT_LS_MAX_ENTRIES) {
+        keys.slice(0, keys.length - MASCOT_LS_MAX_ENTRIES + 1).forEach((k) => ls.removeItem(k))
+      }
+      ls.setItem(MASCOT_LS_PREFIX + key, JSON.stringify(data))
+    } catch {
+      /* ignore quota errors */
+    }
+  }
 
   const requestMascot = (query) => {
     const key = String(query || '').trim().toLowerCase()
     if (key.length < 3) return
 
+    // 1. In-memory (this session).
     const cached = mascotCacheRef.current.get(key)
     if (cached) {
       setMascotData(cached)
+      setMascotLoading(false)
+      lastMascotQueryRef.current = key
+      return
+    }
+
+    // 2. localStorage (previous sessions / page reloads). Instant render.
+    const persisted = readMascotFromLocalStorage(key)
+    if (persisted) {
+      mascotCacheRef.current.set(key, persisted)
+      setMascotData(persisted)
+      setMascotLoading(false)
       lastMascotQueryRef.current = key
       return
     }
 
     if (mascotInFlightRef.current.has(key)) return
 
-    // Only clear when this is a new query with no cache. Avoid clearing mascot
-    // on filter/sort changes for the same search text.
+    // 3. New query — show loading skeleton immediately so the panel is
+    //    never blank while Gemini runs. Real e-commerce feel: something
+    //    always visible in the corner.
     if (lastMascotQueryRef.current !== key) {
       setMascotData(null)
       lastMascotQueryRef.current = key
     }
+    setMascotLoading(true)
 
     mascotInFlightRef.current.add(key)
     generateMascot(query)
       .then((res) => {
-        if (res.data?.character_name) {
-          mascotCacheRef.current.set(key, res.data)
-          setMascotData(res.data)
+        const data = res?.data
+        if (!data?.character_name) return
+
+        // Only persist successful AI-generated mascots. Fallbacks are still
+        // shown (so the user always sees a sticker), but we don't cache them
+        // so a later visit to the same query gets a fresh AI attempt.
+        if (data.source === 'gemini' && !data.fallback_used) {
+          mascotCacheRef.current.set(key, data)
+          writeMascotToLocalStorage(key, data)
         }
+        setMascotData(data)
       })
       .catch(() => {
         // Keep last successful mascot if this request fails.
       })
       .finally(() => {
         mascotInFlightRef.current.delete(key)
+        setMascotLoading(false)
       })
   }
 
@@ -129,6 +186,7 @@ export default function SearchResults({ onAddToCart }) {
       setIntentData(null)
       setAiAssistedSearch(false)
       setMascotData(null)
+      setMascotLoading(false)
       lastMascotQueryRef.current = ''
       return
     }
@@ -726,10 +784,14 @@ export default function SearchResults({ onAddToCart }) {
         onAddToCart={onAddToCart}
       />
 
-      {mascotData && (
+      {(mascotData || mascotLoading) && (
         <MascotSticker
           data={mascotData}
-          onClose={() => setMascotData(null)}
+          loading={mascotLoading}
+          onClose={() => {
+            setMascotData(null)
+            setMascotLoading(false)
+          }}
         />
       )}
     </main>

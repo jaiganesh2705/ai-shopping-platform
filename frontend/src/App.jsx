@@ -47,6 +47,7 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [isAuthReady, setIsAuthReady] = useState(false)
   const [cartItems, setCartItems] = useState([])
+  const [cartLoading, setCartLoading] = useState(true)
   const [cartMessage, setCartMessage] = useState('')
 
   useEffect(() => {
@@ -79,22 +80,58 @@ export default function App() {
     }
   }, [])
 
-  const refreshCart = async () => {
-    const res = await getCart()
-    setCartItems(mapCartItems(res.data?.items || []))
+  const refreshCart = async ({ retries = 2, silent = false } = {}) => {
+    if (!silent) setCartLoading(true)
+    let lastError = null
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      try {
+        const res = await getCart()
+        setCartItems(mapCartItems(res.data?.items || []))
+        setCartLoading(false)
+        return
+      } catch (err) {
+        lastError = err
+        // Exponential backoff for transient GKE / network hiccups so a single
+        // failed request doesn't leave the cart looking empty forever.
+        if (attempt < retries) {
+          await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)))
+        }
+      }
+    }
+    setCartLoading(false)
+    throw lastError
   }
 
   useEffect(() => {
     refreshCart().catch(() => {
-      setCartItems([])
-      setCartMessage('Cart service is unavailable.')
+      // Keep whatever items were already shown (usually empty on first load)
+      // and let the periodic refresh below recover automatically.
+      setCartMessage('Cart service is unavailable. Retrying…')
     })
+  }, [])
+
+  // Re-sync the cart when the tab regains focus so cross-tab changes (add
+  // from another window, checkout in another tab) show up immediately.
+  useEffect(() => {
+    const onFocus = () => {
+      refreshCart({ silent: true }).catch(() => {})
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') onFocus()
+    })
+    return () => {
+      window.removeEventListener('focus', onFocus)
+    }
   }, [])
 
   const handleLogin = (email) => {
     setUserEmail(email)
     setIsLoggedIn(true)
     localStorage.setItem('userEmail', email)
+    // On login the backend automatically merges the guest cart into the user
+    // cart (because we now always send X-Session-Id). Refresh with retries
+    // so the merged view lands in the UI reliably.
     refreshCart().catch(() => setCartMessage('Cart service is unavailable.'))
   }
 
@@ -103,6 +140,10 @@ export default function App() {
     setIsLoggedIn(false)
     localStorage.removeItem('userEmail')
     localStorage.removeItem('access_token')
+    // Rotate the guest session id on logout so the next guest session
+    // doesn't inherit the previous user's cart identifier.
+    localStorage.removeItem('cart_session_id')
+    setCartItems([])
     refreshCart().catch(() => setCartMessage('Cart service is unavailable.'))
   }
 
@@ -179,6 +220,7 @@ export default function App() {
             element={(
               <CartPage
                 cartItems={cartItems}
+                cartLoading={cartLoading}
                 onUpdateQuantity={handleUpdateCartQuantity}
                 onRemoveItem={handleRemoveCartItem}
               />
@@ -189,6 +231,7 @@ export default function App() {
             element={(
               <CheckoutPage
                 cartItems={cartItems}
+                cartLoading={cartLoading}
                 onUpdateQuantity={handleUpdateCartQuantity}
                 onRemoveItem={handleRemoveCartItem}
               />

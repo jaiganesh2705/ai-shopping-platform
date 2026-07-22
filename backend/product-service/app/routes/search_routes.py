@@ -4,13 +4,16 @@ Advanced search with synonym expansion, filters, and autocomplete
 """
 
 import logging
+import os
+import re
+import threading
 import time
 import json
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Any, Optional
 
 from app.ai_intent import extract_search_intent, generate_theme_palette, generate_mascot_sticker
 from app.ai_rerank import compute_prompt_product_embedding_similarities, generate_collection_storytelling
@@ -719,18 +722,197 @@ def generate_theme_endpoint(payload: GenerateThemeRequest, background_tasks: Bac
     )
 
 
+# ============================================================================
+# AI Mascot cache (Redis-backed, in-process fallback, single-flight)
+# ----------------------------------------------------------------------------
+# Production-grade caching so the mascot sticker feels like a real e-commerce
+# feature: deterministic per query, instant on repeat searches (even across
+# users), and never re-hits Gemini for the same normalized query while a call
+# is already in flight.
+# ============================================================================
+
+_MASCOT_REDIS_CLIENT: Any = None
+_MASCOT_REDIS_INIT = False
+_MASCOT_MEM_CACHE: dict[str, dict[str, Any]] = {}
+_MASCOT_MEM_LOCK = threading.Lock()
+_MASCOT_MEM_MAX_KEYS = 1000
+_MASCOT_INFLIGHT_LOCKS: dict[str, threading.Lock] = {}
+_MASCOT_INFLIGHT_REGISTRY_LOCK = threading.Lock()
+
+
+def _normalize_mascot_key(query: str) -> str:
+    """Collapse whitespace, lowercase, strip — so 'Chair', ' chair ', and
+    'chair' all share the same cached mascot."""
+    return re.sub(r"\s+", " ", (query or "").strip().lower())[:200]
+
+
+def _mascot_ttl_success() -> int:
+    raw = os.getenv("MASCOT_CACHE_TTL_SEC", "604800").strip()  # 7 days default
+    try:
+        return max(60, int(raw))
+    except ValueError:
+        return 604800
+
+
+def _mascot_ttl_fallback() -> int:
+    raw = os.getenv("MASCOT_CACHE_TTL_FALLBACK_SEC", "60").strip()  # 1 min default
+    try:
+        return max(10, int(raw))
+    except ValueError:
+        return 60
+
+
+def _get_mascot_redis():
+    global _MASCOT_REDIS_CLIENT, _MASCOT_REDIS_INIT
+    if _MASCOT_REDIS_INIT:
+        return _MASCOT_REDIS_CLIENT
+
+    _MASCOT_REDIS_INIT = True
+    redis_url = os.getenv("REDIS_URL", "").strip()
+    if not redis_url:
+        return None
+
+    try:
+        import redis  # type: ignore
+        client = redis.Redis.from_url(redis_url, decode_responses=True, socket_timeout=1.5)
+        client.ping()
+        _MASCOT_REDIS_CLIENT = client
+        logger.info("mascot cache backend initialized: redis")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Redis unavailable for mascot cache, using in-memory: %s", exc)
+        _MASCOT_REDIS_CLIENT = None
+    return _MASCOT_REDIS_CLIENT
+
+
+def _mascot_redis_key(normalized: str) -> str:
+    return f"mascot:v1:{normalized}"
+
+
+def _read_mascot_cache(normalized: str) -> Optional[dict[str, Any]]:
+    if not normalized:
+        return None
+
+    client = _get_mascot_redis()
+    if client is not None:
+        try:
+            raw = client.get(_mascot_redis_key(normalized))
+            if raw:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    return parsed
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mascot redis read failed: %s", exc)
+
+    now = time.time()
+    with _MASCOT_MEM_LOCK:
+        row = _MASCOT_MEM_CACHE.get(normalized)
+        if not row:
+            return None
+        if row["expires_at"] <= now:
+            _MASCOT_MEM_CACHE.pop(normalized, None)
+            return None
+        return row["payload"]
+
+
+def _write_mascot_cache(normalized: str, payload: dict[str, Any], ttl_seconds: int) -> None:
+    if not normalized:
+        return
+
+    client = _get_mascot_redis()
+    if client is not None:
+        try:
+            client.setex(_mascot_redis_key(normalized), ttl_seconds, json.dumps(payload))
+            return
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mascot redis write failed, falling back to memory: %s", exc)
+
+    now = time.time()
+    with _MASCOT_MEM_LOCK:
+        if len(_MASCOT_MEM_CACHE) >= _MASCOT_MEM_MAX_KEYS:
+            stale = [k for k, v in _MASCOT_MEM_CACHE.items() if v["expires_at"] <= now]
+            for k in stale[:100]:
+                _MASCOT_MEM_CACHE.pop(k, None)
+            if len(_MASCOT_MEM_CACHE) >= _MASCOT_MEM_MAX_KEYS:
+                oldest = min(_MASCOT_MEM_CACHE.items(), key=lambda x: x[1]["expires_at"])[0]
+                _MASCOT_MEM_CACHE.pop(oldest, None)
+        _MASCOT_MEM_CACHE[normalized] = {
+            "expires_at": now + ttl_seconds,
+            "payload": payload,
+        }
+
+
+def _get_mascot_lock(normalized: str) -> threading.Lock:
+    with _MASCOT_INFLIGHT_REGISTRY_LOCK:
+        lock = _MASCOT_INFLIGHT_LOCKS.get(normalized)
+        if lock is None:
+            lock = threading.Lock()
+            _MASCOT_INFLIGHT_LOCKS[normalized] = lock
+            # Bound the lock registry so it can't grow unbounded on random
+            # long-tail queries. LRU-ish trim: drop half when we hit 2000.
+            if len(_MASCOT_INFLIGHT_LOCKS) > 2000:
+                for k in list(_MASCOT_INFLIGHT_LOCKS.keys())[:1000]:
+                    _MASCOT_INFLIGHT_LOCKS.pop(k, None)
+        return lock
+
+
 @router.post("/generate-mascot", response_model=GenerateMascotResponse)
 def generate_mascot_endpoint(payload: GenerateMascotRequest, background_tasks: BackgroundTasks):
     """
     Generate a fun SVG mascot sticker for any search query using Vertex AI Gemini.
     Returns character name, emoji, tagline, accent color, and a complete SVG drawing.
+
+    Uses a Redis-backed cache (with in-process fallback) keyed by the
+    normalized query so repeated searches — even across users — return the
+    same mascot instantly and never re-hit Gemini. Concurrent requests for
+    the same query are coalesced via a single-flight lock so we make at most
+    one Gemini call per query at a time.
     """
+    normalized_key = _normalize_mascot_key(payload.query)
     started = time.perf_counter()
-    character_name, emoji, tagline, accent_color, svg_code, source, fallback_used = generate_mascot_sticker(payload.query)
-    latency_ms = (time.perf_counter() - started) * 1000
+
+    cached = _read_mascot_cache(normalized_key)
+    if cached is not None:
+        logger.info(
+            "generate_mascot cache=hit query=%s source=%s",
+            payload.query[:80], cached.get("source"),
+        )
+        return GenerateMascotResponse(**cached)
+
+    # Single-flight: coalesce concurrent identical requests so we only call
+    # Gemini once per normalized query at a time.
+    lock = _get_mascot_lock(normalized_key)
+    with lock:
+        cached = _read_mascot_cache(normalized_key)
+        if cached is not None:
+            logger.info(
+                "generate_mascot cache=hit-after-wait query=%s", payload.query[:80],
+            )
+            return GenerateMascotResponse(**cached)
+
+        character_name, emoji, tagline, accent_color, svg_code, source, fallback_used = generate_mascot_sticker(payload.query)
+        latency_ms = (time.perf_counter() - started) * 1000
+
+        response_payload = {
+            "character_name": character_name,
+            "emoji": emoji,
+            "tagline": tagline,
+            "accent_color": accent_color,
+            "svg_code": svg_code,
+            "source": source,
+            "fallback_used": fallback_used,
+        }
+
+        # Cache successful Gemini responses for a long time (deterministic UX).
+        # Cache fallbacks only briefly so we recover automatically when Gemini
+        # is healthy again — this is what keeps the mascot from getting
+        # "stuck" on the emoji-only fallback.
+        if source == "gemini" and not fallback_used:
+            _write_mascot_cache(normalized_key, response_payload, _mascot_ttl_success())
+        else:
+            _write_mascot_cache(normalized_key, response_payload, _mascot_ttl_fallback())
 
     logger.info(
-        "generate_mascot source=%s fallback=%s latency_ms=%.2f query=%s",
+        "generate_mascot cache=miss source=%s fallback=%s latency_ms=%.2f query=%s",
         source, fallback_used, latency_ms, payload.query[:80],
     )
 
@@ -745,12 +927,4 @@ def generate_mascot_endpoint(payload: GenerateMascotRequest, background_tasks: B
         latency_ms=latency_ms,
     )
 
-    return GenerateMascotResponse(
-        character_name=character_name,
-        emoji=emoji,
-        tagline=tagline,
-        accent_color=accent_color,
-        svg_code=svg_code,
-        source=source,
-        fallback_used=fallback_used,
-    )
+    return GenerateMascotResponse(**response_payload)
