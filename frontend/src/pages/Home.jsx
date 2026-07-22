@@ -787,9 +787,9 @@ export default function Home({ onAddToCart }) {
           </div>
         </section>
 
-        <section className="hm010-section hm010-section--budget-game" aria-label="Room Budget Challenge">
+        <section className="hm010-section hm010-section--budget-game" aria-label="Affordable Luxury Challenge">
           <div className="hm010-budget-headline">
-            <h2>Room Budget Challenge</h2>
+            <h2>Affordable Luxury Challenge</h2>
             <p>Pick one item each round and finish the setup under JPY 40,000 to unlock up to 20% offer.</p>
           </div>
 
