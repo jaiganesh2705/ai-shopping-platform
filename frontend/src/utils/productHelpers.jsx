@@ -195,6 +195,18 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
         }
       }}
     >
+      {/* Deal / editor badge — small ribbon at the top-left of the image */}
+      {product.deal_kind === 'discount' && product.discount_pct > 0 && (
+        <span className="hm010-deal-ribbon hm010-deal-ribbon--discount" aria-label={`${product.discount_pct}% off`}>
+          -{product.discount_pct}%
+        </span>
+      )}
+      {product.deal_kind === 'editors_pick' && (
+        <span className="hm010-deal-ribbon hm010-deal-ribbon--editor" aria-label="Editor's pick">
+          ★ Editor
+        </span>
+      )}
+
       <img
         className="hm010-product-image"
         src={product.primary_image_url || inlineProductFallback}
@@ -226,7 +238,14 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
         </p>
       )}
       <div className="hm010-product-row">
-        <strong>{currencyFormat(product.price, product.currency)}</strong>
+        <div className="hm010-product-price-block">
+          <strong>{currencyFormat(product.price, product.currency)}</strong>
+          {product.deal_kind === 'discount' && product.compare_at_price > 0 && (
+            <span className="hm010-product-compare-price">
+              {currencyFormat(product.compare_at_price, product.currency)}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           className="hm010-cart-btn"

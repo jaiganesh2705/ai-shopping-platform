@@ -158,6 +158,15 @@ export const extractSearchIntent = (query = '') =>
     query,
   })
 
+// Conversational AI shopping concierge — one turn of chat.
+export const sendChatMessage = ({ message, history = [], sessionId = null, context = {} } = {}) =>
+  productApi.post('/search/ai-chat', {
+    message,
+    history,
+    session_id: sessionId,
+    context,
+  })
+
 // ─── Identity helpers ────────────────────────────────────────────────────────
 
 // Returns numeric user_id from stored JWT payload, or null if not logged in.

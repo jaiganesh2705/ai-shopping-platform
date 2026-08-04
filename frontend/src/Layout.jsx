@@ -345,9 +345,9 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
 
         <nav className="hm010-header-nav" aria-label="Primary navigation">
           <button type="button" className="hm010-category-menu" onClick={() => navigate('/')}>Products</button>
-          <button type="button">New at HomeDeco</button>
+          <button type="button" onClick={() => navigate('/#todays-deals')}>Today's Deals</button>
           <button type="button">Offers</button>
-          <button type="button">Support</button>
+          <button type="button" onClick={() => navigate('/help')}>Support</button>
         </nav>
       </header>
 

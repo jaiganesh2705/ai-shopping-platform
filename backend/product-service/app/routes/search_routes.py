@@ -16,12 +16,20 @@ from sqlalchemy.orm import Session
 from typing import Any, Optional
 
 from app.ai_intent import extract_search_intent, generate_theme_palette, generate_mascot_sticker
+from app.ai_chat import run_concierge_turn
 from app.ai_rerank import compute_prompt_product_embedding_similarities, generate_collection_storytelling
 from app.ai_usage import log_ai_usage
 from app.database import SessionLocal, get_db
 from app.gcs_image_urls import resolve_image_url
+from app.intent_category_map import resolve_intent_to_categories
 from app.models import ProductImage, AiCollection, AiCollectionItem, AiRankingWeight
-from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, GenerateMascotRequest, GenerateMascotResponse, ProductListItem, ProductListResponse
+from app.schemas import (
+    AiIntentRequest, AiIntentResponse,
+    AiChatRequest, AiChatResponse, AiChatChip, AiChatProduct,
+    GenerateThemeRequest, GenerateThemeResponse,
+    GenerateMascotRequest, GenerateMascotResponse,
+    ProductListItem, ProductListResponse,
+)
 from app.search import (
     get_available_filters,
     get_search_suggestions,
@@ -436,29 +444,176 @@ def get_available_search_filters(
 
 
 @router.post("/intent", response_model=AiIntentResponse)
-def extract_search_intent_endpoint(payload: AiIntentRequest):
+def extract_search_intent_endpoint(
+    payload: AiIntentRequest,
+    db: Session = Depends(get_db),
+):
     """
     Convert natural language shopping query into a normalized intent payload.
 
     This endpoint uses Vertex Gemini when available and falls back to deterministic
-    local parsing if AI is unavailable or returns invalid output.
+    local parsing if AI is unavailable or returns invalid output. The response
+    also includes ``resolved_categories`` — the actual DB category display names
+    the AI's semantic labels were grounded to — so the UI banner can advertise
+    the same categories users see on product cards.
     """
     started = time.perf_counter()
     normalized_payload, source, fallback_used = extract_search_intent(payload.query)
+
+    # Ground the semantic labels in the real taxonomy so the banner shows
+    # DB categories, not free-form AI tags.
+    try:
+        _, resolved_names = resolve_intent_to_categories(db, normalized_payload)
+        normalized_payload["resolved_categories"] = resolved_names
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("intent_query resolve_categories failed: %s", exc)
+        normalized_payload.setdefault("resolved_categories", [])
+
     latency_ms = (time.perf_counter() - started) * 1000
 
     logger.info(
-        "intent_query source=%s fallback=%s latency_ms=%.2f intent=%s query=%s",
+        "intent_query source=%s fallback=%s latency_ms=%.2f intent=%s resolved=%s query=%s",
         source,
         fallback_used,
         latency_ms,
         normalized_payload.get("intent"),
+        normalized_payload.get("resolved_categories"),
         payload.query[:180],
     )
 
     return AiIntentResponse(
         query=payload.query,
         payload=normalized_payload,
+        source=source,
+        fallback_used=fallback_used,
+        latency_ms=round(latency_ms, 2),
+    )
+
+
+@router.post("/ai-chat", response_model=AiChatResponse)
+def ai_shopping_concierge(
+    payload: AiChatRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """
+    Conversational AI shopping concierge.
+
+    Maintains conversation state on the client and invokes Gemini to:
+      * Generate a natural-language reply.
+      * Suggest quick-reply chips for the next turn.
+      * Decide when the intent is concrete enough to search.
+      * Extract structured filters (budget, categories, style).
+
+    When ``ready_to_search`` is true the endpoint additionally runs an
+    intent-aware product search and attaches the top items to the response
+    so the frontend can render them inline in the chat.
+    """
+    started = time.perf_counter()
+
+    history = [m.model_dump() for m in payload.history]
+    context = payload.context or {}
+
+    concierge_payload, source, fallback_used = run_concierge_turn(
+        message=payload.message,
+        history=history,
+        context=context,
+    )
+
+    products_out: list[AiChatProduct] = []
+    show_products = False
+
+    if concierge_payload.get("search_query"):
+        filters = concierge_payload.get("filters") or {}
+        try:
+            intent_payload, _, _ = extract_search_intent(concierge_payload["search_query"])
+            products, _ = search_products_with_intent(
+                db,
+                original_query=concierge_payload["search_query"],
+                intent_payload=intent_payload,
+                min_price=filters.get("min_price"),
+                max_price=filters.get("max_price"),
+                limit=6,
+                offset=0,
+                sort_by="relevance",
+            )
+
+            if not products:
+                # Lexical fallback so the chat never dead-ends with zero items.
+                products, _ = search_products(
+                    db,
+                    search_term=concierge_payload["search_query"],
+                    min_price=filters.get("min_price"),
+                    max_price=filters.get("max_price"),
+                    limit=6,
+                    offset=0,
+                    sort_by="relevance",
+                )
+
+            product_ids = [p.id for p in products]
+            image_map = _get_primary_images_by_product(db, product_ids)
+
+            keyword_hints = [str(k) for k in (intent_payload.get("keywords") or [])][:3]
+            for p in products:
+                reason_bits: list[str] = []
+                if keyword_hints:
+                    reason_bits.append(f"Matches {', '.join(keyword_hints)}")
+                if filters.get("max_price"):
+                    reason_bits.append(f"within ¥{int(filters['max_price']):,}")
+                if p.category and p.category.name:
+                    reason_bits.append(f"from {p.category.name}")
+                ai_reason = " · ".join(reason_bits) if reason_bits else None
+
+                products_out.append(
+                    AiChatProduct(
+                        id=p.id,
+                        title=p.title,
+                        brand=p.brand,
+                        currency=p.currency,
+                        price=float(p.price),
+                        primary_image_url=image_map.get(p.id),
+                        category_name=p.category.name if p.category else None,
+                        ai_reason=ai_reason,
+                    )
+                )
+            show_products = bool(products_out)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("ai_chat product search failed: %s", exc)
+
+    session_id = payload.session_id or f"chat_{uuid.uuid4().hex[:16]}"
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    logger.info(
+        "ai_chat source=%s fallback=%s intent=%s ready=%s products=%s latency_ms=%.2f msg=%s",
+        source,
+        fallback_used,
+        concierge_payload.get("intent"),
+        bool(concierge_payload.get("search_query")),
+        len(products_out),
+        latency_ms,
+        payload.message[:180],
+    )
+
+    # Log AI usage in the background so it never delays the response.
+    background_tasks.add_task(
+        _safe_log_ai_usage_bg,
+        feature="ai_chat",
+        request_text=payload.message[:2000],
+        response_text=json.dumps(concierge_payload, ensure_ascii=False)[:2000],
+        source=source,
+        fallback_used=fallback_used,
+        latency_ms=latency_ms,
+    )
+
+    return AiChatResponse(
+        session_id=session_id,
+        reply=concierge_payload.get("reply") or "",
+        chips=[AiChatChip(**c) for c in (concierge_payload.get("chips") or [])],
+        products=products_out,
+        show_products=show_products,
+        intent=concierge_payload.get("intent"),
+        detected_filters=concierge_payload.get("filters") or {},
+        search_query=concierge_payload.get("search_query"),
         source=source,
         fallback_used=fallback_used,
         latency_ms=round(latency_ms, 2),
