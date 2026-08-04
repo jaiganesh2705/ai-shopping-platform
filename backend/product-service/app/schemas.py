@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 from datetime import datetime
 
 from pydantic import BaseModel, Field
@@ -147,6 +147,61 @@ class AiIntentResponse(BaseModel):
     payload: AiIntentPayload
     source: Literal["gemini", "fallback"]
     fallback_used: bool = False
+    latency_ms: float
+
+
+# ============================================================================
+# AI Shopping Concierge (chat) schemas
+# ============================================================================
+
+class AiChatMessage(BaseModel):
+    """One turn in the conversation history."""
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class AiChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=1000)
+    history: list[AiChatMessage] = Field(default_factory=list, max_length=20)
+    session_id: str | None = None
+    # User-selected filters carried across turns (budget, style, categories, etc.).
+    context: dict[str, Any] = Field(default_factory=dict)  # type: ignore[name-defined]
+
+
+class AiChatChip(BaseModel):
+    """A quick-reply chip suggested by the assistant."""
+
+    id: str
+    label: str
+    kind: Literal["scenario", "category", "budget", "style", "action", "clarify"] = "clarify"
+
+
+class AiChatProduct(BaseModel):
+    """Product surfaced in the chat with AI reasoning."""
+
+    id: int
+    title: str
+    brand: str | None = None
+    currency: str
+    price: float
+    primary_image_url: str | None = None
+    category_name: str | None = None
+    ai_reason: str | None = None
+
+
+class AiChatResponse(BaseModel):
+    version: str = "v1"
+    session_id: str
+    reply: str
+    chips: list[AiChatChip] = Field(default_factory=list)
+    products: list[AiChatProduct] = Field(default_factory=list)
+    show_products: bool = False
+    intent: str | None = None
+    detected_filters: dict[str, Any] = Field(default_factory=dict)  # type: ignore[name-defined]
+    search_query: str | None = None
+    source: Literal["gemini", "fallback"] = "fallback"
+    fallback_used: bool = True
     latency_ms: float
 
 

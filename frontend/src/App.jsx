@@ -21,6 +21,7 @@ import OrderHistoryPage from './pages/OrderHistoryPage'
 import { ThemeProvider } from './utils/ThemeContext'
 import AemPopupMessage from './components/AemPopupMessage'
 import EngagementPopups from './components/EngagementPopups'
+import AiConcierge from './components/AiConcierge'
 import './components/AemPopupMessage.css'
 import './components/EngagementPopups.css'
 
@@ -331,6 +332,8 @@ export default function App() {
         userEmail={userEmail}
         cartItems={cartItems}
       />
+
+      <AiConcierge onAddToCart={handleAddToCart} />
     </BrowserRouter>
     </ThemeProvider>
   )
