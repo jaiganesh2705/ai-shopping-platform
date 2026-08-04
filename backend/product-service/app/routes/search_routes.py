@@ -20,6 +20,7 @@ from app.ai_rerank import compute_prompt_product_embedding_similarities, generat
 from app.ai_usage import log_ai_usage
 from app.database import SessionLocal, get_db
 from app.gcs_image_urls import resolve_image_url
+from app.intent_category_map import resolve_intent_to_categories
 from app.models import ProductImage, AiCollection, AiCollectionItem, AiRankingWeight
 from app.schemas import AiIntentRequest, AiIntentResponse, GenerateThemeRequest, GenerateThemeResponse, GenerateMascotRequest, GenerateMascotResponse, ProductListItem, ProductListResponse
 from app.search import (
@@ -436,23 +437,40 @@ def get_available_search_filters(
 
 
 @router.post("/intent", response_model=AiIntentResponse)
-def extract_search_intent_endpoint(payload: AiIntentRequest):
+def extract_search_intent_endpoint(
+    payload: AiIntentRequest,
+    db: Session = Depends(get_db),
+):
     """
     Convert natural language shopping query into a normalized intent payload.
 
     This endpoint uses Vertex Gemini when available and falls back to deterministic
-    local parsing if AI is unavailable or returns invalid output.
+    local parsing if AI is unavailable or returns invalid output. The response
+    also includes ``resolved_categories`` — the actual DB category display names
+    the AI's semantic labels were grounded to — so the UI banner can advertise
+    the same categories users see on product cards.
     """
     started = time.perf_counter()
     normalized_payload, source, fallback_used = extract_search_intent(payload.query)
+
+    # Ground the semantic labels in the real taxonomy so the banner shows
+    # DB categories, not free-form AI tags.
+    try:
+        _, resolved_names = resolve_intent_to_categories(db, normalized_payload)
+        normalized_payload["resolved_categories"] = resolved_names
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("intent_query resolve_categories failed: %s", exc)
+        normalized_payload.setdefault("resolved_categories", [])
+
     latency_ms = (time.perf_counter() - started) * 1000
 
     logger.info(
-        "intent_query source=%s fallback=%s latency_ms=%.2f intent=%s query=%s",
+        "intent_query source=%s fallback=%s latency_ms=%.2f intent=%s resolved=%s query=%s",
         source,
         fallback_used,
         latency_ms,
         normalized_payload.get("intent"),
+        normalized_payload.get("resolved_categories"),
         payload.query[:180],
     )
 

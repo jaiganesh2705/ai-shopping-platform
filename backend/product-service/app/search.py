@@ -643,57 +643,84 @@ def search_products_with_intent(
     """
     Intent-aware search retrieval and ranking.
 
-    Uses intent keywords to improve recall for natural-language queries.
-    Combines original query + keywords from AI intent extraction.
-    Note: AI-returned categories are semantic labels (e.g. "packing", "storage")
-    and don't directly map to database category names, so we use keyword matching instead.
+    Uses intent keywords to improve recall AND the intent-derived category
+    mapping (see ``app.intent_category_map``) to constrain retrieval to the
+    correct taxonomy branches — so a "living room decor" intent no longer
+    leaks kitchen towels that happen to match a keyword.
+
+    The category filter is skipped when:
+      * the caller passed an explicit ``category_id`` (their choice wins), or
+      * the mapping resolves to no categories (falls back to keyword-only
+        recall, preserving today's behaviour).
+
+    Also: if the category-constrained query returns zero products we
+    automatically retry without the constraint so demos and long-tail
+    queries never dead-end.
     """
-    # Combine original query + AI-extracted keywords (skip intent category names as they don't map to DB)
+    # Combine original query + AI-extracted keywords for text recall.
     raw_terms: list[str] = [original_query]
     raw_terms.extend(intent_payload.get("keywords") or [])
-    # Intentionally skip: intent_payload.get("categories") - these are semantic labels, not DB category names
+    # Note: intent_payload["categories"] are semantic labels, not DB names.
+    # We consume them via app.intent_category_map to add a *taxonomic*
+    # filter instead of mixing them into free-text recall.
 
     search_terms = _clean_terms(raw_terms)
     search_terms = enhance_search_terms_with_keywords(db, search_terms, max_terms=24)
 
-    query = db.query(Product).filter(Product.is_active.is_(True))
+    # ── Resolve semantic intent → real DB category IDs ──────────────────
+    from app.intent_category_map import resolve_intent_to_categories
 
-    # Build intent-aware text recall query using only keywords (not category names)
-    recall_filters = []
-    for term in search_terms:
-        recall_filters.append(func.lower(Product.title).contains(term))
-        recall_filters.append(func.lower(Product.short_description).contains(term))
-        recall_filters.append(func.lower(Product.description).contains(term))
-        recall_filters.append(func.lower(Product.brand).contains(term))
+    resolved_ids: list[int] = []
+    if category_id is None:
+        # Only auto-apply when the caller hasn't already picked a category.
+        # Display names are surfaced separately via the /search/intent
+        # endpoint, so we only need the IDs here for filtering.
+        resolved_ids, _ = resolve_intent_to_categories(db, intent_payload)
 
-    if recall_filters:
-        query = query.filter(or_(*recall_filters))
-    else:
-        # Fallback: if no recall filters generated, use regular search on original query
-        query = build_search_query(
-            db,
-            search_term=original_query,
-            category_id=category_id,
-            brand=brand,
-            min_price=min_price,
-            max_price=max_price,
-            in_stock_only=in_stock_only,
-        )
+    def _apply_common_filters(q):
+        """Filters that apply regardless of the recall strategy."""
+        if category_id:
+            q = q.filter(Product.category_id == category_id)
+        if brand:
+            q = q.filter(func.lower(Product.brand) == brand.lower())
+        if min_price is not None:
+            q = q.filter(Product.price >= min_price)
+        if max_price is not None:
+            q = q.filter(Product.price <= max_price)
+        if in_stock_only:
+            q = q.filter(Product.stock_qty > 0)
+        return q
 
-    if category_id:
-        query = query.filter(Product.category_id == category_id)
+    def _build_query(apply_taxonomy: bool):
+        q = db.query(Product).filter(Product.is_active.is_(True))
+        recall_filters = []
+        for term in search_terms:
+            recall_filters.append(func.lower(Product.title).contains(term))
+            recall_filters.append(func.lower(Product.short_description).contains(term))
+            recall_filters.append(func.lower(Product.description).contains(term))
+            recall_filters.append(func.lower(Product.brand).contains(term))
 
-    if brand:
-        query = query.filter(func.lower(Product.brand) == brand.lower())
+        if recall_filters:
+            q = q.filter(or_(*recall_filters))
+        else:
+            # No usable text signal — fall back to lexical search entirely.
+            q = build_search_query(
+                db,
+                search_term=original_query,
+                category_id=category_id,
+                brand=brand,
+                min_price=min_price,
+                max_price=max_price,
+                in_stock_only=in_stock_only,
+            )
 
-    if min_price is not None:
-        query = query.filter(Product.price >= min_price)
+        if apply_taxonomy and resolved_ids:
+            q = q.filter(Product.category_id.in_(resolved_ids))
 
-    if max_price is not None:
-        query = query.filter(Product.price <= max_price)
+        return _apply_common_filters(q)
 
-    if in_stock_only:
-        query = query.filter(Product.stock_qty > 0)
+    # First attempt: text recall AND (when available) taxonomy constraint.
+    query = _build_query(apply_taxonomy=True)
 
     if attr_key and attr_value:
         attr_product_ids = search_products_by_attribute(db, attr_key, attr_value)
@@ -703,6 +730,19 @@ def search_products_with_intent(
             return [], 0
 
     total_count = query.with_entities(func.count(Product.id)).scalar() or 0
+
+    # Graceful fallback: if the taxonomy constraint over-filtered, retry
+    # without it so long-tail queries never dead-end.
+    if total_count == 0 and resolved_ids:
+        query = _build_query(apply_taxonomy=False)
+        if attr_key and attr_value:
+            attr_product_ids = search_products_by_attribute(db, attr_key, attr_value)
+            if attr_product_ids:
+                query = query.filter(Product.id.in_(attr_product_ids))
+            else:
+                return [], 0
+        total_count = query.with_entities(func.count(Product.id)).scalar() or 0
+
     if total_count == 0:
         return [], 0
 

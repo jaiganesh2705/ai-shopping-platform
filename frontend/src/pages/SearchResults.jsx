@@ -499,7 +499,13 @@ export default function SearchResults({ onAddToCart }) {
   }
 
   const aiSuggestedCategoryChips = () => {
-    if (!intentData?.categories?.length || !categories?.length) return []
+    // Prefer the backend-resolved DB category names — they match a real
+    // ``Category.name`` exactly, so the chip actually applies a category
+    // filter that returns products. Raw AI labels are the fallback.
+    const source = (intentData?.resolved_categories?.length
+      ? intentData.resolved_categories
+      : intentData?.categories) || []
+    if (!source.length || !categories?.length) return []
     const catBySlug = new Map()
     const catByName = new Map()
     categories.forEach((c) => {
@@ -507,7 +513,7 @@ export default function SearchResults({ onAddToCart }) {
       if (c?.name) catByName.set(String(c.name).toLowerCase(), c)
     })
     const matched = []
-    intentData.categories.forEach((raw) => {
+    source.forEach((raw) => {
       const key = String(raw || '').toLowerCase().trim()
       if (!key) return
       const hit = catBySlug.get(key) || catByName.get(key) || catByName.get(key.replace(/_/g, ' '))
@@ -1047,7 +1053,16 @@ export default function SearchResults({ onAddToCart }) {
           </h2>
           {aiAssistedSearch && intentData && (
             <p style={{ margin: '5px 0 0 0', color: '#0073e6', fontSize: '12px', fontWeight: '500' }}>
-              🤖 AI-assisted search: intent={intentData.intent} | categories=[{intentData.categories.join(', ')}]
+              {(() => {
+                // Prefer the *resolved* DB category names — these match the
+                // categories users see on product cards, so the banner and the
+                // grid stay in sync. Fall back to the raw AI labels when the
+                // resolver couldn't find any (e.g. a novel query).
+                const resolved = intentData.resolved_categories || []
+                const raw = intentData.categories || []
+                const shown = resolved.length ? resolved : raw
+                return `🤖 AI-assisted search: intent=${intentData.intent} | categories=[${shown.join(', ')}]`
+              })()}
             </p>
           )}
           {loading && <p style={{ margin: '5px 0 0 0', color: '#666', fontSize: '14px' }}>Loading...</p>}

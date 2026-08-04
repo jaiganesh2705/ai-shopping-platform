@@ -132,6 +132,11 @@ class AiIntentRequest(BaseModel):
 class AiIntentPayload(BaseModel):
     intent: str
     categories: list[str] = Field(default_factory=list)
+    # Real DB category display names the semantic labels resolved to.
+    # Empty when no confident mapping was found; the frontend should prefer
+    # this list over ``categories`` for the AI-assisted search banner so
+    # what the shopper sees on cards matches the banner.
+    resolved_categories: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
     price_hint: Literal["budget", "mid", "premium", "unspecified"] = "unspecified"
 
