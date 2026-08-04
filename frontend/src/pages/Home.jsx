@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import './Home.css'
 import {
   getCarouselImages,
@@ -98,6 +98,7 @@ const fallbackLandingBanners = landingBannerFiles.map((fileName, index) => ({
 
 export default function Home({ onAddToCart }) {
   const navigate = useNavigate()
+  const location = useLocation()
   // Don't use search params on home page anymore - search goes to /search page
 
   const [categoryItems, setCategoryItems] = useState([])
@@ -431,6 +432,23 @@ export default function Home({ onAddToCart }) {
   useEffect(() => {
     setFeaturedOffset(0)
   }, [allProducts.length])
+
+  // Scroll to a section when navigated with a hash (e.g. header "Today's Deals"
+  // link fires navigate('/#todays-deals')). We wait until dealsProducts have
+  // loaded so the section has real height before scrolling.
+  useEffect(() => {
+    if (!location.hash) return
+    const targetId = location.hash.replace('#', '')
+    if (!targetId) return
+    // Delay so images/products can layout first.
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(targetId)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [location.hash, location.key, dealsProducts.length])
 
   // Reset recommendation reel offset when recommendation data changes
   useEffect(() => {
@@ -925,7 +943,7 @@ export default function Home({ onAddToCart }) {
         </section>
 
         {/* TODAY'S DEALS & EDITOR'S PICKS */}
-        <section className="hm010-section hm010-section--product-reel">
+        <section id="todays-deals" className="hm010-section hm010-section--product-reel">
           <div className="hm010-section-header">
             <div className="hm010-reco-headline">
               <h2>Today's Deals</h2>
