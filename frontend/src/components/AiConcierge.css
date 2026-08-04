@@ -5,7 +5,7 @@
 /* ── Floating trigger button ──────────────────────────────────────────────── */
 .aic-fab {
   position: fixed;
-  bottom: 88px;
+  bottom: 140px;   /* clears the cart toast at bottom: 24-40px */
   right: 24px;
   z-index: 300;
   display: inline-flex;

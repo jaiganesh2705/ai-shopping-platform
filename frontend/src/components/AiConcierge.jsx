@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { sendChatMessage } from '../services/api'
 import './AiConcierge.css'
 
@@ -125,6 +125,7 @@ function MessageBubble({ msg, onChipSelect, onAddToCart, onOpenProduct }) {
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function AiConcierge({ onAddToCart }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [inputText, setInputText] = useState('')
@@ -188,6 +189,14 @@ export default function AiConcierge({ onAddToCart }) {
   }, [messages.length])
 
   const closeConcierge = useCallback(() => setOpen(false), [])
+
+  // ── External open trigger — the Home hero "HomeDeco AI" pill (and any
+  // other place that dispatches the event) opens the concierge globally.
+  useEffect(() => {
+    const handler = () => openConcierge()
+    window.addEventListener('open-ai-concierge', handler)
+    return () => window.removeEventListener('open-ai-concierge', handler)
+  }, [openConcierge])
 
   // ── Reset conversation ────────────────────────────────────────────────────
   const resetConversation = useCallback(() => {
@@ -357,10 +366,16 @@ export default function AiConcierge({ onAddToCart }) {
   const voiceSupported = typeof window !== 'undefined'
     && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
 
+  // On the home route the hero-overlaid "HomeDeco AI" pill acts as the
+  // primary trigger, so we hide the floating FAB to avoid duplication and
+  // to keep it clear of the cart pop-up. FAB stays available on every other
+  // route.
+  const isHomeRoute = location.pathname === '/' || location.pathname === ''
+
   return (
     <>
-      {/* Floating trigger */}
-      {!open && (
+      {/* Floating trigger — hidden on home so it doesn't collide with cart popup */}
+      {!open && !isHomeRoute && (
         <button
           type="button"
           className="aic-fab"

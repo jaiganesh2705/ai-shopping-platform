@@ -338,6 +338,35 @@ export default function Home({ onAddToCart }) {
   const fallbackRecommendedProducts = nonFeaturedFallback.length > 0 ? nonFeaturedFallback : filteredProducts
   const recommendedPool = recommendedProducts.length > 0 ? recommendedProducts : fallbackRecommendedProducts
   const recentlyViewedPool = recentlyViewedProducts
+
+  // Today's Deals — surface products that offer real value first:
+  //   1. Actually discounted (compare_at_price > price)
+  //   2. Highly rated & featured (editor's picks)
+  //   3. Fallback to any featured product so the section is never empty.
+  const dealsProducts = useMemo(() => {
+    const withDiscount = filteredProducts
+      .filter((p) => {
+        const cap = Number(p.compare_at_price || 0)
+        const price = Number(p.price || 0)
+        return cap > 0 && price > 0 && cap > price
+      })
+      .map((p) => {
+        const cap = Number(p.compare_at_price)
+        const price = Number(p.price)
+        const pct = Math.round(((cap - price) / cap) * 100)
+        return { ...p, deal_kind: 'discount', discount_pct: pct }
+      })
+      .sort((a, b) => (b.discount_pct || 0) - (a.discount_pct || 0))
+
+    if (withDiscount.length >= 4) return withDiscount
+
+    const editorsPicks = filteredProducts
+      .filter((p) => p.is_featured && !withDiscount.some((d) => d.id === p.id))
+      .sort((a, b) => Number(b.rating_avg || 0) - Number(a.rating_avg || 0))
+      .map((p) => ({ ...p, deal_kind: 'editors_pick' }))
+
+    return [...withDiscount, ...editorsPicks]
+  }, [filteredProducts])
   const announcementCards = useMemo(() => {
     if (remoteAnnouncements.length) {
       return remoteAnnouncements.map((item, idx) => ({
@@ -394,7 +423,7 @@ export default function Home({ onAddToCart }) {
   }, [allProducts, categories, featuredProducts, recommendedPool, remoteAnnouncements])
 
   // reelSize is now dynamically calculated based on screen width
-  const featuredVisible = featuredProducts.slice(featuredOffset, featuredOffset + reelSize)
+  const featuredVisible = dealsProducts.slice(featuredOffset, featuredOffset + reelSize)
   const recommendedVisible = recommendedPool.slice(recommendedOffset, recommendedOffset + reelSize)
   const recentlyViewedVisible = recentlyViewedPool.slice(recentlyViewedOffset, recentlyViewedOffset + reelSize)
 
@@ -662,6 +691,20 @@ export default function Home({ onAddToCart }) {
       <main className="hm010-main">
         {/* HERO CAROUSEL — peek carousel showing adjacent slides on both sides */}
         <section className="hm010-section hm010-section--hero">
+          {/* Overlaid AI concierge trigger — dispatches a global event that the
+              AiConcierge widget listens for. Placed here (instead of a
+              bottom-right FAB) so it never collides with the cart popup. */}
+          <button
+            type="button"
+            className="hm010-hero-ai-pill"
+            onClick={() => window.dispatchEvent(new CustomEvent('open-ai-concierge'))}
+            aria-label="Open HomeDeco AI shopping assistant"
+          >
+            <span className="hm010-hero-ai-pill-star" aria-hidden="true">✦</span>
+            <span className="hm010-hero-ai-pill-text">HomeDeco AI</span>
+            <span className="hm010-hero-ai-pill-dot" aria-hidden="true" />
+          </button>
+
           <div ref={carouselRef} className="hm010-carousel-outer" aria-label="Home hero carousel">
             <div
               className="hm010-carousel-track"
@@ -881,16 +924,19 @@ export default function Home({ onAddToCart }) {
           </div>
         </section>
 
-        {/* FEATURED ITEMS */}
+        {/* TODAY'S DEALS & EDITOR'S PICKS */}
         <section className="hm010-section hm010-section--product-reel">
           <div className="hm010-section-header">
-            <h2>Featured Items</h2>
-            {featuredProducts.length > reelSize && (
+            <div className="hm010-reco-headline">
+              <h2>Today's Deals</h2>
+              <span className="hm010-reco-source">Hand-picked value · limited time</span>
+            </div>
+            {dealsProducts.length > reelSize && (
               <div className="hm010-reel-controls">
                 <button
                   className="hm010-reel-arrow-btn"
                   type="button"
-                  aria-label="Previous featured products"
+                  aria-label="Previous deals"
                   disabled={featuredOffset === 0}
                   onClick={() => setFeaturedOffset((p) => Math.max(0, p - reelSize))}
                 >
@@ -899,8 +945,8 @@ export default function Home({ onAddToCart }) {
                 <button
                   className="hm010-reel-arrow-btn"
                   type="button"
-                  aria-label="Next featured products"
-                  disabled={featuredOffset + reelSize >= featuredProducts.length}
+                  aria-label="Next deals"
+                  disabled={featuredOffset + reelSize >= dealsProducts.length}
                   onClick={() => setFeaturedOffset((p) => p + reelSize)}
                 >
                   <span aria-hidden="true">&#x203A;</span>
@@ -911,13 +957,13 @@ export default function Home({ onAddToCart }) {
           {featuredVisible.length > 0 ? (
             <div className="hm010-recommended-row">
               {featuredVisible.map((p) => (
-                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} onAddToCart={onAddToCart} trackingContext="home-featured" />
+                <ProductCard key={p.id} product={p} onSelect={handleSelectProduct} onAddToCart={onAddToCart} trackingContext="home-deals" />
               ))}
             </div>
           ) : homeProductsLoading ? (
-            <p className="hm010-loading">Loading featured items...</p>
+            <p className="hm010-loading">Loading today's deals...</p>
           ) : (
-            <p className="hm010-loading">No featured items right now.</p>
+            <p className="hm010-loading">No deals right now — check back soon!</p>
           )}
         </section>
 

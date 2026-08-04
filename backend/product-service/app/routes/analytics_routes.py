@@ -1371,6 +1371,61 @@ def get_personalized_recommendations(
         product_map = {p.id: p for p in products}
         image_map = _get_primary_images_by_product(db, ordered_ids)
 
+        # Build seed category / token index so we can pick a *relevant* seed for
+        # each recommendation's reason text. Without this, cross-category noise
+        # (e.g. a "Resealable bag" click surfacing "Bedroom furniture set of 4"
+        # via weak cooccurrence) shows misleading "Because you viewed X" copy.
+        seed_index_by_id: dict[int, dict[str, Any]] = {}
+        for sp in seed_products:
+            seed_index_by_id[sp.id] = {
+                "title": sp.title,
+                "category_id": sp.category_id,
+                "tokens": _tokenize_text(sp.title or "") | _tokenize_text(sp.brand or ""),
+            }
+
+        def _pick_reason_seed(candidate: Product) -> tuple[str | None, str]:
+            """Return (seed_title, match_quality) where match_quality is one of
+            'category', 'token', 'weak'. 'weak' means no meaningful overlap —
+            caller should fall back to a generic reason."""
+            candidate_tokens = _tokenize_text(candidate.title or "") | _tokenize_text(candidate.brand or "")
+
+            # Fast path — the seed that drove the cooccurrence score is trusted
+            # only if it also shares a category with the candidate.
+            top_seed_id = (behavior_seed_by_candidate.get(candidate.id) or (None,))[0]
+            if top_seed_id is not None:
+                top_seed_info = seed_index_by_id.get(top_seed_id)
+                if (
+                    top_seed_info
+                    and candidate.category_id is not None
+                    and top_seed_info["category_id"] == candidate.category_id
+                ):
+                    return top_seed_info["title"], "category"
+
+            # Otherwise scan all seeds and prefer category match, then token overlap.
+            category_seed: str | None = None
+            token_seed: str | None = None
+            best_token_overlap = 0
+            for seed_id, seed_info in seed_index_by_id.items():
+                if seed_id == candidate.id:
+                    continue
+                if (
+                    candidate.category_id is not None
+                    and seed_info["category_id"] == candidate.category_id
+                ):
+                    if category_seed is None:
+                        category_seed = seed_info["title"]
+                    continue
+                overlap = len(seed_info["tokens"] & candidate_tokens)
+                if overlap > best_token_overlap:
+                    best_token_overlap = overlap
+                    token_seed = seed_info["title"]
+
+            if category_seed:
+                return category_seed, "category"
+            if token_seed:
+                return token_seed, "token"
+            return None, "weak"
+
         recommendations: list[RecommendationItem] = []
         for candidate_id in ordered_ids:
             product = product_map.get(candidate_id)
@@ -1379,20 +1434,33 @@ def get_personalized_recommendations(
             behavior_score = component_map[candidate_id].get("behavior", 0.0)
             semantic_score = component_map[candidate_id].get("semantic", 0.0)
             cart_score = component_map[candidate_id].get("cart", 0.0)
+
             if cart_score > 0 and cart_score >= behavior_score and cart_score >= semantic_score:
                 reason_code = "because_in_your_cart"
             elif behavior_score >= semantic_score:
                 reason_code = "because_you_clicked"
             else:
                 reason_code = "similar_to_recent"
-            seed_info = behavior_seed_by_candidate.get(candidate_id)
-            seed_title = seed_title_by_id.get(seed_info[0]) if seed_info else None
+
+            # Pick a seed whose category / tokens actually match the candidate.
+            picked_title, match_quality = _pick_reason_seed(product)
+
             if reason_code == "because_in_your_cart":
                 reason_text = "Because it's in your cart"
-            elif reason_code == "because_you_clicked":
-                reason_text = _format_reason_text(seed_title)
+            elif reason_code == "because_you_clicked" and match_quality in ("category", "token"):
+                reason_text = _format_reason_text(picked_title)
+            elif reason_code == "similar_to_recent" and match_quality in ("category", "token"):
+                reason_text = _format_reason_text(picked_title)
             else:
-                reason_text = latest_search_reason_text
+                # No trustworthy seed link — use a generic, honest reason
+                # instead of a misleading "Because you viewed <unrelated>".
+                if product.category and product.category.name:
+                    reason_text = f"Popular in {product.category.name}"
+                elif latest_search_reason_text:
+                    reason_text = latest_search_reason_text
+                else:
+                    reason_text = "Recommended for you"
+
             recommendations.append(
                 RecommendationItem(
                     product_id=product.id,
