@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 const POPUP_API_URL = '/aem-api/bin/wknd/popup'
-const MAX_SPINS_PER_USER = 3
 const FALLBACK_WHEEL_OFFERS_EN = [
   { label: '10% OFF', code: 'SPIN10' },
   { label: '15% OFF', code: 'SPIN15' },
@@ -59,11 +58,8 @@ const hasValidAuthToken = (token) => {
   return normalized !== 'null' && normalized !== 'undefined'
 }
 
-const getSpinStorageKey = (popupId, isLoggedIn) => `wknd-spin-count:${popupId}:${isLoggedIn ? 'signedin' : 'guest'}`
-
 export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupFragmentPath }) {
   const location = useLocation()
-  const navigate = useNavigate()
   const [tokenSnapshot, setTokenSnapshot] = useState(() => localStorage.getItem('access_token'))
   const query = useMemo(() => new URLSearchParams(location.search), [location.search])
   const popupUserOverride = query.get('popupUser')
@@ -166,9 +162,7 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
         setSelectedOffer(null)
         setIsSpinning(false)
         setSpinRotation(0)
-        const storageKey = getSpinStorageKey(popupId, isLoggedInPopup)
-        const storedCount = Number.parseInt(localStorage.getItem(storageKey) || '0', 10)
-        setSpinCount(Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0)
+        setSpinCount(0)
         setVisible(true)
       })
       .catch((error) => {
@@ -181,14 +175,11 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
           fallbackWheelOffers,
           popupPath: effectivePopupPath,
         })
-        const storageKey = getSpinStorageKey(fallbackConfig.id, isLoggedInUser)
-        const storedCount = Number.parseInt(localStorage.getItem(storageKey) || '0', 10)
-
         setConfig(fallbackConfig)
         setSelectedOffer(null)
         setIsSpinning(false)
         setSpinRotation(0)
-        setSpinCount(Number.isFinite(storedCount) ? Math.max(0, storedCount) : 0)
+        setSpinCount(0)
         setVisible(fallbackConfig.enabled !== false)
 
         if (import.meta.env.DEV) {
@@ -209,7 +200,7 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
   }
 
   const handleSpin = () => {
-    if (isSpinning || spinCount >= MAX_SPINS_PER_USER) return
+    if (isSpinning) return
 
     const activeOffers = config?.wheelOffers || []
     if (activeOffers.length === 0) return
@@ -229,18 +220,16 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
     })
 
     window.setTimeout(() => {
-      setSelectedOffer(activeOffers[randomIndex])
+      const wonOffer = activeOffers[randomIndex]
+      setSelectedOffer(wonOffer)
       setIsSpinning(false)
 
-      const popupId = config?.id || 'wknd-popup-default'
-      const nextCount = Math.min(spinCount + 1, MAX_SPINS_PER_USER)
-      setSpinCount(nextCount)
-      localStorage.setItem(getSpinStorageKey(popupId, isLoggedIn), String(nextCount))
-
-      if (isLoggedIn && nextCount >= MAX_SPINS_PER_USER) {
-        setVisible(false)
-        navigate('/search')
+      // Save won code so CartPage can pre-fill the promo input
+      if (wonOffer?.code) {
+        sessionStorage.setItem('wknd-spin-won-code', wonOffer.code)
       }
+
+      setSpinCount((prev) => prev + 1)
     }, 4200)
   }
 
@@ -287,7 +276,7 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
               type="button"
               className="aem-wheel-center-btn"
               onClick={handleSpin}
-              disabled={isSpinning || spinCount >= MAX_SPINS_PER_USER}
+              disabled={isSpinning}
               aria-label={copy.spinAriaLabel}
             >
               {isSpinning ? copy.spinningLabel : copy.spinLabel}
@@ -296,12 +285,6 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
         </div>
 
         <div className="aem-popup-spin-actions">
-          {spinCount >= MAX_SPINS_PER_USER && !isLoggedIn && (
-            <p className="aem-popup-post-spin-status">Spin limit reached. Sign in to claim your offer.</p>
-          )}
-          {spinCount >= MAX_SPINS_PER_USER && isLoggedIn && (
-            <p className="aem-popup-post-spin-status">Spin limit reached for this offer.</p>
-          )}
           {selectedOffer && (
             <>
               <p className="aem-popup-win">
