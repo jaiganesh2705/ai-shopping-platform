@@ -1,7 +1,7 @@
 import './CheckoutPage.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getCheckout, placeOrder } from '../services/api'
+import { getCheckout, getCheckoutQuote, getMyCoupons, placeOrder } from '../services/api'
 import { inlineProductFallback } from '../utils/productHelpers'
 import { SCRATCH_POINTS_STORAGE_KEY } from '../components/AemCartScratchBanner'
 
@@ -15,6 +15,21 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   const navigate = useNavigate()
   const [checkoutData, setCheckoutData] = useState(null)
   const [checkoutMessage, setCheckoutMessage] = useState('')
+  const [couponCodeInput, setCouponCodeInput] = useState('')
+  const [pointsInput, setPointsInput] = useState('0')
+  const [quoteData, setQuoteData] = useState(null)
+  const [quoteLoading, setQuoteLoading] = useState(false)
+  const [quoteMessage, setQuoteMessage] = useState('')
+  const [quoteDirty, setQuoteDirty] = useState(false)
+  const [placeOrderLoading, setPlaceOrderLoading] = useState(false)
+  const [appliedReward, setAppliedReward] = useState({ couponCode: '', points: 0 })
+  const [availableCoupons, setAvailableCoupons] = useState([])
+  const [couponLoading, setCouponLoading] = useState(false)
+  const [couponLoadError, setCouponLoadError] = useState('')
+  const [couponTouched, setCouponTouched] = useState(false)
+  const [autoCouponCode, setAutoCouponCode] = useState('')
+  const [couponServerDiscounts, setCouponServerDiscounts] = useState({})
+  const [couponRankingLoading, setCouponRankingLoading] = useState(false)
   const [scratchBonusPoints, setScratchBonusPoints] = useState(() => {
     const parsed = Number.parseInt(localStorage.getItem(SCRATCH_POINTS_STORAGE_KEY) || '0', 10)
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
@@ -34,10 +49,103 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   const orderTotal = checkoutSummary?.order_total ?? (checkoutItems.length ? productTotal + shippingFee : 0)
   const pointsToEarn = checkoutSummary?.points_to_earn ?? (checkoutItems.length ? Math.floor(productTotal / 100) : 0)
   const availablePoints = checkoutSummary?.available_points ?? 4180
+  const effectiveCouponDiscount = quoteData?.coupon_discount ?? 0
+  const effectivePointsDiscount = quoteData?.points_discount ?? 0
+  const effectiveOrderTotal = quoteData?.order_total ?? orderTotal
+  const effectivePointsRedeemed = quoteData?.points_redeemed ?? 0
   const deliveryAddress = checkoutData?.delivery_address
   const paymentMethod = checkoutData?.payment_method
   const shippingOptions = checkoutData?.shipping_options || []
   const deliveryDate = 'Jul 2, 2026'
+  const selectedCoupon = availableCoupons.find((item) => item.coupon_code === couponCodeInput.trim()) || null
+
+  const estimateCouponDiscount = (coupon) => {
+    const itemsTotal = Number(productTotal || 0)
+    const shipping = Number(shippingFee || 0)
+    const value = Number(coupon.discount_value || 0)
+    const maxDiscount = coupon.max_discount_amount != null ? Number(coupon.max_discount_amount) : null
+
+    if (coupon.discount_type === 'PERCENT') {
+      const raw = itemsTotal * (value / 100)
+      return maxDiscount != null ? Math.min(raw, maxDiscount) : raw
+    }
+    if (coupon.discount_type === 'FIXED') {
+      return Math.min(value, itemsTotal)
+    }
+    if (coupon.discount_type === 'FREE_SHIPPING') {
+      return Math.max(shipping, 0)
+    }
+    return 0
+  }
+
+  const couponWallet = useMemo(() => {
+    const now = Date.now()
+    return availableCoupons.map((coupon) => {
+      const minOrder = Number(coupon.min_order_amount || 0)
+      const expiresAtMs = coupon.expires_at ? Date.parse(coupon.expires_at) : null
+      const isExpired = Number.isFinite(expiresAtMs) ? expiresAtMs <= now : false
+      const minOrderMet = Number(productTotal || 0) >= minOrder
+      const reason = isExpired
+        ? 'Expired'
+        : (!minOrderMet ? `Minimum order ${formatPrice(minOrder, currency)} required` : '')
+      const isEligible = !isExpired && minOrderMet
+      const estimatedDiscount = isEligible ? estimateCouponDiscount(coupon) : 0
+
+      return {
+        ...coupon,
+        isEligible,
+        reason,
+        estimatedDiscount,
+      }
+    })
+  }, [availableCoupons, currency, productTotal, shippingFee])
+
+  const getRankedCouponDiscount = (coupon) => {
+    const serverDiscount = couponServerDiscounts[coupon.coupon_code]
+    if (Number.isFinite(serverDiscount)) return Number(serverDiscount)
+    return Number(coupon.estimatedDiscount || 0)
+  }
+
+  const bestCouponSuggestion = useMemo(() => {
+    const eligible = couponWallet.filter((coupon) => coupon.isEligible)
+    if (!eligible.length) return null
+
+    const withServerScore = eligible.filter((coupon) => Number.isFinite(couponServerDiscounts[coupon.coupon_code]))
+    if (withServerScore.length > 0) {
+      return withServerScore.reduce((best, current) => {
+        if (!best) return current
+        if (couponServerDiscounts[current.coupon_code] > couponServerDiscounts[best.coupon_code]) return current
+        return best
+      }, null)
+    }
+
+    return eligible.reduce((best, current) => {
+      if (!best) return current
+      if (current.estimatedDiscount > best.estimatedDiscount) return current
+      return best
+    }, null)
+  }, [couponServerDiscounts, couponWallet])
+
+  const formatCouponOption = (coupon) => {
+    const value = Number(coupon.discount_value || 0)
+    if (coupon.discount_type === 'PERCENT') {
+      return `${coupon.coupon_code} · ${value}% OFF`
+    }
+    if (coupon.discount_type === 'FIXED') {
+      return `${coupon.coupon_code} · ${formatPrice(value, currency)} OFF`
+    }
+    if (coupon.discount_type === 'FREE_SHIPPING') {
+      return `${coupon.coupon_code} · Free Shipping`
+    }
+    return coupon.coupon_code
+  }
+
+  const formatCouponExpiry = (iso) => {
+    if (!iso) return 'No expiry'
+    const parsed = Date.parse(iso)
+    if (!Number.isFinite(parsed)) return 'No expiry'
+    return `Expires ${new Date(parsed).toLocaleDateString('en-CA')}`
+  }
 
   useEffect(() => {
     let isMounted = true
@@ -53,6 +161,104 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
       })
     return () => { isMounted = false }
   }, [cartItems])
+
+  useEffect(() => {
+    let isMounted = true
+    setCouponLoading(true)
+    setCouponLoadError('')
+    getMyCoupons('ISSUED')
+      .then((res) => {
+        if (!isMounted) return
+        const list = Array.isArray(res?.data?.items) ? res.data.items : []
+        setAvailableCoupons(list)
+      })
+      .catch(() => {
+        if (!isMounted) return
+        setAvailableCoupons([])
+        setCouponLoadError('Could not load your coupon wallet right now.')
+      })
+      .finally(() => {
+        if (!isMounted) return
+        setCouponLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const eligible = couponWallet.filter((coupon) => coupon.isEligible)
+    if (eligible.length === 0 || checkoutItems.length === 0) {
+      setCouponServerDiscounts({})
+      return
+    }
+
+    let cancelled = false
+    setCouponRankingLoading(true)
+
+    Promise.all(
+      eligible.map(async (coupon) => {
+        try {
+          const res = await getCheckoutQuote({
+            coupon_code: coupon.coupon_code,
+            points_to_redeem: 0,
+          })
+          const quote = res?.data || null
+          const discount = Number(quote?.coupon_discount || 0)
+          return [coupon.coupon_code, Number.isFinite(discount) ? discount : 0]
+        } catch {
+          return [coupon.coupon_code, null]
+        }
+      })
+    )
+      .then((rows) => {
+        if (cancelled) return
+        const next = {}
+        rows.forEach(([code, discount]) => {
+          next[code] = discount
+        })
+        setCouponServerDiscounts(next)
+      })
+      .finally(() => {
+        if (cancelled) return
+        setCouponRankingLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [checkoutItems.length, couponWallet])
+
+  useEffect(() => {
+    if (couponTouched) return
+    if (!bestCouponSuggestion) return
+    if (couponCodeInput.trim()) return
+    if (checkoutItems.length === 0) return
+
+    setAutoCouponCode(bestCouponSuggestion.coupon_code)
+    setCouponCodeInput(bestCouponSuggestion.coupon_code)
+  }, [bestCouponSuggestion, checkoutItems.length, couponCodeInput, couponTouched])
+
+  useEffect(() => {
+    if (!autoCouponCode) return
+    if (couponCodeInput.trim() !== autoCouponCode) return
+
+    applyRewardsQuote({ silent: true }).then((result) => {
+      if (result?.ok && result?.quote) {
+        setQuoteMessage(`Best coupon auto-applied: ${autoCouponCode} saved ${formatPrice(result.quote.coupon_discount || 0, currency)}.`)
+      }
+      setAutoCouponCode('')
+    })
+  }, [autoCouponCode, couponCodeInput, currency])
+
+  useEffect(() => {
+    const currentCoupon = couponCodeInput.trim()
+    const currentPoints = Math.max(0, Number.parseInt(pointsInput || '0', 10) || 0)
+    if (currentCoupon !== appliedReward.couponCode || currentPoints !== appliedReward.points) {
+      setQuoteDirty(true)
+    }
+  }, [appliedReward, couponCodeInput, pointsInput])
 
   useEffect(() => {
     const syncScratchPoints = () => {
@@ -82,13 +288,87 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
     onRemoveItem(id)
   }
 
+  const applyRewardsQuote = async ({ silent = false } = {}) => {
+    const couponCode = couponCodeInput.trim()
+    const requestedPoints = Math.max(0, Number.parseInt(pointsInput || '0', 10) || 0)
+
+    if (!couponCode && requestedPoints <= 0) {
+      setQuoteData(null)
+      setAppliedReward({ couponCode: '', points: 0 })
+      setQuoteDirty(false)
+      if (!silent) setQuoteMessage('Rewards reset. Add a coupon or points to get a quote.')
+      return { ok: true, payload: { couponCode: '', points: 0 }, quote: null }
+    }
+
+    setQuoteLoading(true)
+    if (!silent) setQuoteMessage('')
+    try {
+      const res = await getCheckoutQuote({
+        coupon_code: couponCode || null,
+        points_to_redeem: requestedPoints,
+      })
+      const quote = res?.data || null
+      if (!quote) {
+        if (!silent) setQuoteMessage('Could not calculate quote. Please try again.')
+        return { ok: false }
+      }
+
+      setQuoteData(quote)
+      const applied = {
+        couponCode: quote.coupon_code || '',
+        points: Number.isFinite(quote.points_redeemed) ? quote.points_redeemed : 0,
+      }
+      setAppliedReward(applied)
+      setQuoteDirty(false)
+
+      if (!silent) {
+        const parts = []
+        if ((quote.coupon_discount || 0) > 0) parts.push(`Coupon saved ${formatPrice(quote.coupon_discount, currency)}`)
+        if ((quote.points_discount || 0) > 0) parts.push(`Points saved ${formatPrice(quote.points_discount, currency)}`)
+        setQuoteMessage(parts.length ? `${parts.join(' · ')}.` : 'No reward discount was applied.')
+      }
+      return { ok: true, payload: applied, quote }
+    } catch {
+      if (!silent) setQuoteMessage('Could not calculate quote. Please try again.')
+      return { ok: false }
+    } finally {
+      setQuoteLoading(false)
+    }
+  }
+
   const handlePlaceOrder = async () => {
+    if (placeOrderLoading) return
+
+    setPlaceOrderLoading(true)
+    setCheckoutMessage('')
+
+    let payload = {
+      couponCode: appliedReward.couponCode,
+      points: appliedReward.points,
+    }
+
+    if (quoteDirty || (!quoteData && (couponCodeInput.trim() || Number.parseInt(pointsInput || '0', 10) > 0))) {
+      const quoteResult = await applyRewardsQuote({ silent: true })
+      if (!quoteResult.ok) {
+        setCheckoutMessage('Could not place order because quote validation failed.')
+        setPlaceOrderLoading(false)
+        return
+      }
+      payload = quoteResult.payload
+    }
+
     let orderId = `ORD-${Date.now().toString(36).toUpperCase()}`
     try {
-      const res = await placeOrder()
+      const res = await placeOrder({
+        coupon_code: payload.couponCode || null,
+        points_to_redeem: payload.points || 0,
+        idempotency_key: `web-checkout-${Date.now()}`,
+      })
       if (res?.data?.order_id) orderId = res.data.order_id
     } catch {
-      // Ignore order-service errors so the demo checkout still completes.
+      setCheckoutMessage('Order placement failed. Your coupon/points were safely released. Please retry.')
+      setPlaceOrderLoading(false)
+      return
     }
 
     // Persist a snapshot of this order for the Order History page.
@@ -107,7 +387,11 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
         })),
         productTotal,
         shippingFee,
-        orderTotal,
+        orderTotal: effectiveOrderTotal,
+        couponDiscount: effectiveCouponDiscount,
+        pointsDiscount: effectivePointsDiscount,
+        couponCode: payload.couponCode || null,
+        pointsRedeemed: payload.points || 0,
       }
       const raw = localStorage.getItem('order_history')
       const existing = raw ? JSON.parse(raw) : []
@@ -124,6 +408,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
       // Ignore clear-cart errors; proceed to the confirmation page.
     }
 
+    setPlaceOrderLoading(false)
     navigate('/order-complete')
   }
 
@@ -152,10 +437,100 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
               <div>
                 <h2>Paying with {paymentMethod?.type || 'Visa'} {paymentMethod?.last4 || '8845'}</h2>
                 <p>Installments available (depending on your card)</p>
-                <button type="button" className="checkout-link-button">Use HomeDeco Points</button>
                 <p className="checkout-payment-points">{availablePoints.toLocaleString()} pt available</p>
                 {scratchBonusPoints > 0 && <p className="checkout-payment-points checkout-payment-points-bonus">Scratch bonus applied: +{scratchBonusPoints} pt</p>}
-                <button type="button" className="checkout-link-button">Use a gift card, voucher, or promo code</button>
+                <div className="checkout-reward-controls">
+                  <label htmlFor="checkout-coupon">Coupon code</label>
+                  <input
+                    id="checkout-coupon"
+                    type="text"
+                    value={couponCodeInput}
+                    onChange={(event) => {
+                      setCouponTouched(true)
+                      setCouponCodeInput(event.target.value.toUpperCase())
+                    }}
+                    placeholder="e.g. SPIN20-AB12CD"
+                  />
+                  <label htmlFor="checkout-coupon-wallet">Choose from your wallet</label>
+                  <select
+                    id="checkout-coupon-wallet"
+                    value={couponCodeInput.trim()}
+                    onChange={(event) => {
+                      setCouponTouched(true)
+                      setCouponCodeInput(event.target.value)
+                    }}
+                    disabled={couponLoading || couponWallet.length === 0}
+                  >
+                    <option value="">{couponLoading ? 'Loading coupons...' : 'Select a coupon'}</option>
+                    {couponWallet.map((coupon) => (
+                      <option key={coupon.coupon_code} value={coupon.coupon_code} disabled={!coupon.isEligible}>
+                        {coupon.isEligible ? formatCouponOption(coupon) : `${formatCouponOption(coupon)} · Not eligible: ${coupon.reason}`}
+                      </option>
+                    ))}
+                  </select>
+                  {couponLoadError && <p className="checkout-reward-message checkout-reward-message-error">{couponLoadError}</p>}
+                  {!!bestCouponSuggestion && !couponTouched && (
+                    <p className="checkout-reward-coupon-meta">
+                      Best suggestion: {bestCouponSuggestion.coupon_code} ({Number.isFinite(couponServerDiscounts[bestCouponSuggestion.coupon_code]) ? 'server-validated' : 'estimated'} save {formatPrice(getRankedCouponDiscount(bestCouponSuggestion), currency)})
+                    </p>
+                  )}
+                  {couponRankingLoading && (
+                    <p className="checkout-reward-coupon-meta">Refreshing server-validated coupon ranking...</p>
+                  )}
+                  {couponWallet.length > 0 && (
+                    <div className="checkout-coupon-wallet-list" aria-label="Coupon wallet options">
+                      {couponWallet.map((coupon) => (
+                        <button
+                          key={`wallet-${coupon.coupon_code}`}
+                          type="button"
+                          className={`checkout-coupon-wallet-item${couponCodeInput.trim() === coupon.coupon_code ? ' is-selected' : ''}`}
+                          disabled={!coupon.isEligible}
+                          onClick={() => {
+                            setCouponTouched(true)
+                            setCouponCodeInput(coupon.coupon_code)
+                          }}
+                        >
+                          <span className="checkout-coupon-wallet-code">{coupon.coupon_code}</span>
+                          <span className="checkout-coupon-wallet-title">{coupon.title}</span>
+                          <span className="checkout-coupon-wallet-badges">
+                            <span className="checkout-coupon-badge">{coupon.is_stackable ? 'Stackable' : 'Non-stackable'}</span>
+                            <span className="checkout-coupon-badge">{formatCouponExpiry(coupon.expires_at)}</span>
+                            <span className="checkout-coupon-badge">{Number.isFinite(couponServerDiscounts[coupon.coupon_code]) ? 'Server quote' : 'Estimated'}</span>
+                          </span>
+                          {coupon.isEligible ? (
+                            <span className="checkout-coupon-wallet-estimate">Save {formatPrice(getRankedCouponDiscount(coupon), currency)}</span>
+                          ) : (
+                            <span className="checkout-coupon-wallet-reason">Not eligible: {coupon.reason}</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {selectedCoupon && (
+                    <p className="checkout-reward-coupon-meta">
+                      Selected: {selectedCoupon.title} · Min order {formatPrice(selectedCoupon.min_order_amount || 0, currency)} · {selectedCoupon.is_stackable ? 'Stackable' : 'Non-stackable'} · {formatCouponExpiry(selectedCoupon.expires_at)}
+                    </p>
+                  )}
+                  <label htmlFor="checkout-points">Points to redeem</label>
+                  <input
+                    id="checkout-points"
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={pointsInput}
+                    onChange={(event) => setPointsInput(event.target.value)}
+                    placeholder="0"
+                  />
+                  <button
+                    type="button"
+                    className="checkout-reward-apply"
+                    onClick={() => applyRewardsQuote()}
+                    disabled={quoteLoading || checkoutItems.length === 0}
+                  >
+                    {quoteLoading ? 'Calculating...' : 'Apply rewards'}
+                  </button>
+                  {quoteMessage && <p className="checkout-reward-message">{quoteMessage}</p>}
+                </div>
               </div>
               <button type="button" className="checkout-link-button">Change</button>
             </section>
@@ -264,8 +639,8 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
           </div>
 
           <aside className="checkout-summary" aria-label="Payment details">
-            <button type="button" className="checkout-summary-save-button" disabled={checkoutItems.length === 0} onClick={handlePlaceOrder}>
-              Place your order
+            <button type="button" className="checkout-summary-save-button" disabled={checkoutItems.length === 0 || placeOrderLoading} onClick={handlePlaceOrder}>
+              {placeOrderLoading ? 'Placing order...' : 'Place your order'}
             </button>
 
             {checkoutMessage && <p className="checkout-service-message">{checkoutMessage}</p>}
@@ -288,6 +663,18 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
               <span>Total:</span>
               <strong>{formatPrice(productTotal + shippingFee, currency)}</strong>
             </div>
+            {effectiveCouponDiscount > 0 && (
+              <div className="checkout-summary-row checkout-shipping-discount">
+                <span>Coupon discount:</span>
+                <strong>-{formatPrice(effectiveCouponDiscount, currency)}</strong>
+              </div>
+            )}
+            {effectivePointsDiscount > 0 && (
+              <div className="checkout-summary-row checkout-shipping-discount">
+                <span>Points discount:</span>
+                <strong>-{formatPrice(effectivePointsDiscount, currency)}</strong>
+              </div>
+            )}
             {qualifiesForFreeShipping && (
               <div className="checkout-summary-row checkout-shipping-discount">
                 <span>Standard shipping is free for :</span>
@@ -297,12 +684,18 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
 
             <div className="checkout-summary-total">
               <span>Order total:</span>
-              <strong>{formatPrice(orderTotal, currency)}</strong>
+              <strong>{formatPrice(effectiveOrderTotal, currency)}</strong>
             </div>
 
             <div className="checkout-summary-points">
               <span>Points to be earned:</span>
               <strong>+{pointsToEarn} pt</strong>
+              {effectivePointsRedeemed > 0 && (
+                <>
+                  <span className="checkout-summary-points-line">Points redeemed:</span>
+                  <strong className="checkout-summary-points-line">-{effectivePointsRedeemed} pt</strong>
+                </>
+              )}
               {scratchBonusPoints > 0 && (
                 <>
                   <span className="checkout-summary-points-line">Scratch bonus:</span>

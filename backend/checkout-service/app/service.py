@@ -12,10 +12,10 @@ from app.schemas import (
     ShippingOption,
 )
 
-AVAILABLE_POINTS = int(os.getenv("AVAILABLE_POINTS", "4180"))
+DEFAULT_AVAILABLE_POINTS = int(os.getenv("AVAILABLE_POINTS", "4180"))
 
 
-def build_checkout_response(cart: dict) -> CheckoutResponse:
+def build_checkout_response(cart: dict, available_points: int | None = None) -> CheckoutResponse:
     cart_summary = cart.get("summary", {})
     items = [CheckoutItem(**item) for item in cart.get("items", [])]
     shipping_fee = float(cart_summary.get("shipping_fee", 0) or 0)
@@ -41,16 +41,26 @@ def build_checkout_response(cart: dict) -> CheckoutResponse:
             shipping_fee=shipping_fee,
             discount_amount=0,
             points_to_earn=int(cart_summary.get("points_to_earn", 0) or 0),
-            available_points=AVAILABLE_POINTS,
+            available_points=DEFAULT_AVAILABLE_POINTS if available_points is None else int(available_points),
             order_total=order_total,
         ),
     )
 
 
-def build_place_order_response(checkout: CheckoutResponse) -> PlaceOrderResponse:
+def build_place_order_response(
+    checkout: CheckoutResponse,
+    *,
+    order_id: str | None = None,
+    coupon_code: str | None = None,
+    coupon_discount: float = 0,
+    points_redeemed: int = 0,
+) -> PlaceOrderResponse:
     return PlaceOrderResponse(
-        order_id=f"ORD-{uuid4().hex[:12].upper()}",
+        order_id=order_id or f"ORD-{uuid4().hex[:12].upper()}",
         status="placed",
         placed_at=datetime.utcnow(),
         checkout=checkout,
+        coupon_code=coupon_code,
+        coupon_discount=float(coupon_discount),
+        points_redeemed=int(points_redeemed),
     )

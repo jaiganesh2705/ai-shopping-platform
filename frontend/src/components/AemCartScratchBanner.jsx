@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { claimScratchReward } from '../services/api'
 import './AemCartScratchBanner.css'
 
 const SCRATCH_API_URL = import.meta.env.VITE_AEM_SCRATCH_URL || '/aem-api/bin/wknd/cart-scratch'
@@ -49,8 +50,8 @@ export default function AemCartScratchBanner({ onPointsResolved = () => {} }) {
   const [revealed, setRevealed] = useState(false)
   const [scratchStarted, setScratchStarted] = useState(false)
   const [isDrawing, setIsDrawing] = useState(false)
+  const [isResolving, setIsResolving] = useState(false)
   const [result, setResult] = useState(null)
-  const outcomeRef = useRef(null)
   const canvasRef = useRef(null)
   const drawAreaRef = useRef(null)
 
@@ -114,10 +115,7 @@ export default function AemCartScratchBanner({ onPointsResolved = () => {} }) {
     return undefined
   }, [revealed, unlocked])
 
-  const ensureResult = () => {
-    if (result) return result
-    if (outcomeRef.current) return outcomeRef.current
-
+  const buildFallbackResult = () => {
     const won = Math.random() <= config.winProbability
     let points = 0
 
@@ -128,10 +126,7 @@ export default function AemCartScratchBanner({ onPointsResolved = () => {} }) {
       points = rolledSteps * POINT_STEP
     }
 
-    const nextResult = { won, points }
-    outcomeRef.current = nextResult
-    setResult(nextResult)
-    return nextResult
+    return { won, points }
   }
 
   const getRelativePosition = (event) => {
@@ -174,14 +169,10 @@ export default function AemCartScratchBanner({ onPointsResolved = () => {} }) {
     const point = getRelativePosition(event)
     if (!point) return
 
-    const currentResult = ensureResult()
-
     context.globalCompositeOperation = 'destination-out'
     context.beginPath()
     context.arc(point.x, point.y, SCRATCH_RADIUS, 0, 2 * Math.PI)
     context.fill()
-
-    if (!result) setResult(currentResult)
 
     const scratchRatio = getScratchRatio()
     if (scratchRatio >= REVEAL_THRESHOLD) {
@@ -210,7 +201,32 @@ export default function AemCartScratchBanner({ onPointsResolved = () => {} }) {
     setIsDrawing(false)
   }
 
-  const revealedResult = result || outcomeRef.current
+  useEffect(() => {
+    if (!revealed || result || isResolving) return
+
+    setIsResolving(true)
+    claimScratchReward({
+      campaignId: config.id,
+      sessionId: sessionStorage.getItem('search_session_id') || undefined,
+      idempotencyKey: `${config.id}:scratch:${new Date().toISOString().slice(0, 10)}`,
+    })
+      .then((res) => {
+        const data = res?.data || {}
+        if (data.outcome_type === 'POINTS' && Number.isFinite(data.points) && data.points > 0) {
+          setResult({ won: true, points: data.points })
+          return
+        }
+        setResult({ won: false, points: 0 })
+      })
+      .catch(() => {
+        setResult(buildFallbackResult())
+      })
+      .finally(() => {
+        setIsResolving(false)
+      })
+  }, [config.id, isResolving, result, revealed])
+
+  const revealedResult = result
 
   useEffect(() => {
     if (!revealed || !revealedResult) return
@@ -268,6 +284,7 @@ export default function AemCartScratchBanner({ onPointsResolved = () => {} }) {
         ref={drawAreaRef}
       >
         <div className="cart-scratch-result" aria-live="polite">
+          {revealed && isResolving && <strong>Checking reward...</strong>}
           {revealed && revealedResult?.won && (
             <>
               <strong>+{revealedResult.points} points</strong>

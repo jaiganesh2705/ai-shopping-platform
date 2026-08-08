@@ -10,6 +10,8 @@ import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Optional
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -44,6 +46,7 @@ _CACHE_MAX_KEYS = 500
 _GAME_LOCK = threading.Lock()
 _GAME_CACHE: dict[str, dict[str, Any]] = {}
 _GAME_TTL_SECONDS = 900
+LOYALTY_SERVICE_URL = os.getenv("LOYALTY_SERVICE_URL", "http://loyalty-service:8000").rstrip("/")
 
 _REDIS_CLIENT = None
 
@@ -247,6 +250,43 @@ def _mark_daily_reward_used(identity_key: str) -> None:
             "expires_at": now + ttl,
             "payload": {"value": "1"},
         }
+
+
+def _issue_loyalty_coupon(
+    *,
+    template_code: str,
+    issued_by: str,
+    issued_ref: str,
+    user_id: int | None,
+    session_id: str | None,
+    prefix: str,
+) -> str | None:
+    payload = json.dumps(
+        {
+            "template_code": template_code,
+            "issued_by": issued_by,
+            "issued_ref": issued_ref,
+            "user_id": user_id,
+            "session_id": session_id,
+            "prefix": prefix,
+        }
+    ).encode("utf-8")
+
+    request = Request(
+        f"{LOYALTY_SERVICE_URL}/api/v1/coupon/issue",
+        data=payload,
+        method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+
+    try:
+        with urlopen(request, timeout=4) as response:  # nosec - URL is configured internal service endpoint.
+            body = json.loads(response.read().decode("utf-8"))
+            if isinstance(body, dict) and body.get("coupon_code"):
+                return str(body["coupon_code"])
+            return None
+    except (HTTPError, URLError, TimeoutError, ValueError):
+        return None
 
 
 def _compute_budget_game_score(final_total: float, target_budget: float, selected_categories: set[str]) -> int:
@@ -530,7 +570,14 @@ def complete_budget_game(payload: BudgetGameCompleteRequest) -> BudgetGameComple
     reward = None
     identity_key = f"u:{game.get('user_id')}" if game.get("user_id") is not None else f"s:{game.get('session_id', 'anonymous')}"
     if is_within_budget and not game.get("reward_claimed", False) and not _is_daily_reward_used(identity_key):
-        coupon_code = f"BUDGET20-{uuid4().hex[:8].upper()}"
+        coupon_code = _issue_loyalty_coupon(
+            template_code="SPIN20",
+            issued_by="BUDGET_GAME",
+            issued_ref=payload.game_session_id,
+            user_id=game.get("user_id"),
+            session_id=game.get("session_id"),
+            prefix="BUDGET20",
+        ) or f"BUDGET20-{uuid4().hex[:8].upper()}"
         reward = BudgetGameReward(
             reward_type="coupon",
             reward_value="up_to_20_percent",

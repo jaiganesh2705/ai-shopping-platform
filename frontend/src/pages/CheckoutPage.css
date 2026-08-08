@@ -142,6 +142,148 @@
   color: #0f6d3a;
 }
 
+.checkout-reward-controls {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+  margin-top: 8px;
+}
+
+.checkout-reward-controls label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #333;
+}
+
+.checkout-reward-controls input {
+  height: 28px;
+  border: 1px solid #d5d9d9;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #111;
+}
+
+.checkout-reward-controls select {
+  height: 30px;
+  border: 1px solid #d5d9d9;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #111;
+  background: #fff;
+}
+
+.checkout-reward-controls input:focus {
+  outline: 2px solid rgba(37, 104, 173, 0.25);
+  border-color: #2568ad;
+}
+
+.checkout-reward-apply {
+  height: 30px;
+  border: 1px solid #d5d9d9;
+  border-radius: 999px;
+  background: #f7f7f7;
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.checkout-reward-apply:hover {
+  background: #efefef;
+}
+
+.checkout-reward-apply:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.checkout-reward-message {
+  margin: 0;
+  font-size: 11px;
+  color: #007600;
+}
+
+.checkout-reward-message-error {
+  color: #b12704;
+}
+
+.checkout-reward-coupon-meta {
+  margin: 0;
+  font-size: 11px;
+  color: #555;
+}
+
+.checkout-coupon-wallet-list {
+  display: grid;
+  gap: 6px;
+}
+
+.checkout-coupon-wallet-item {
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.checkout-coupon-wallet-item:hover {
+  border-color: #2568ad;
+}
+
+.checkout-coupon-wallet-item.is-selected {
+  border-color: #2568ad;
+  box-shadow: 0 0 0 2px rgba(37, 104, 173, 0.16);
+}
+
+.checkout-coupon-wallet-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.checkout-coupon-wallet-code {
+  font-size: 12px;
+  font-weight: 800;
+  color: #111;
+}
+
+.checkout-coupon-wallet-title {
+  font-size: 11px;
+  color: #333;
+}
+
+.checkout-coupon-wallet-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.checkout-coupon-badge {
+  font-size: 10px;
+  line-height: 1;
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: #eef3f8;
+  color: #2f4a66;
+  border: 1px solid #d6e0ea;
+}
+
+.checkout-coupon-wallet-estimate {
+  font-size: 11px;
+  color: #0f6d3a;
+  font-weight: 700;
+}
+
+.checkout-coupon-wallet-reason {
+  font-size: 11px;
+  color: #b12704;
+  font-weight: 700;
+}
+
 .checkout-shipping-card h2 {
   margin-bottom: 2px;
 }

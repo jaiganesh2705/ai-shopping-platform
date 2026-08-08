@@ -24,6 +24,11 @@ const checkoutApi = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+const loyaltyApi = axios.create({
+  baseURL: '/loyalty-api/api/v1',
+  headers: { 'Content-Type': 'application/json' },
+})
+
 // Attach JWT token to every request if available
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token')
@@ -59,6 +64,7 @@ const attachCartHeaders = (config) => {
 
 cartApi.interceptors.request.use(attachCartHeaders)
 checkoutApi.interceptors.request.use(attachCartHeaders)
+loyaltyApi.interceptors.request.use(attachCartHeaders)
 
 // User Service — v1
 export const registerUser = (data) => api.post('/users/register', data)
@@ -125,7 +131,44 @@ export const clearCart = () => cartApi.delete('/cart')
 // Checkout Service — v1
 export const getCheckout = () => checkoutApi.get('/checkout')
 
-export const placeOrder = () => checkoutApi.post('/checkout/place-order')
+export const getCheckoutQuote = (data = {}) => checkoutApi.post('/checkout/quote', data)
+
+export const placeOrder = (data = {}) => checkoutApi.post('/checkout/place-order', data)
+
+// Loyalty Service — v1
+export const getLoyaltyMe = () => loyaltyApi.get('/loyalty/me')
+
+export const getLoyaltyLedger = (limit = 20, offset = 0) =>
+  loyaltyApi.get('/loyalty/me/ledger', {
+    params: { limit, offset },
+  })
+
+export const getMyCoupons = (status = 'ISSUED') =>
+  loyaltyApi.get('/coupon/me', {
+    params: { status },
+  })
+
+export const claimSpinReward = ({
+  campaignId = 'home-wheel-2026-08',
+  sessionId,
+  idempotencyKey,
+} = {}) =>
+  loyaltyApi.post('/engagement/rewards/spin/claim', {
+    campaign_id: campaignId,
+    session_id: sessionId,
+    idempotency_key: idempotencyKey,
+  })
+
+export const claimScratchReward = ({
+  campaignId = 'cart-scratch-2026-08',
+  sessionId,
+  idempotencyKey,
+} = {}) =>
+  loyaltyApi.post('/engagement/rewards/scratch/claim', {
+    campaign_id: campaignId,
+    session_id: sessionId,
+    idempotency_key: idempotencyKey,
+  })
 
 // Search Service — v1
 export const searchProducts = ({

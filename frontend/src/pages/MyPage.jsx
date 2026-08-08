@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { THEMES, useTheme } from '../utils/ThemeContext'
-import { generateAITheme } from '../services/api'
+import { generateAITheme, getLoyaltyMe, getMyCoupons } from '../services/api'
 
 const accountItems = [
   {
@@ -106,6 +106,37 @@ export default function MyPage({ userEmail }) {
   const [aiInput, setAiInput] = useState('')
   const [aiLoading, setAiLoading] = useState(false)
   const [aiStatus, setAiStatus] = useState({ type: '', msg: '' })
+  const [loyaltySummary, setLoyaltySummary] = useState(null)
+  const [couponCount, setCouponCount] = useState(0)
+
+  useEffect(() => {
+    let isMounted = true
+
+    getLoyaltyMe()
+      .then((res) => {
+        if (!isMounted) return
+        setLoyaltySummary(res?.data || null)
+      })
+      .catch(() => {
+        if (!isMounted) return
+        setLoyaltySummary(null)
+      })
+
+    getMyCoupons('ISSUED')
+      .then((res) => {
+        if (!isMounted) return
+        const items = Array.isArray(res?.data?.items) ? res.data.items : []
+        setCouponCount(items.length)
+      })
+      .catch(() => {
+        if (!isMounted) return
+        setCouponCount(0)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const handleGenerateTheme = async () => {
     const desc = aiInput.trim()
@@ -133,6 +164,27 @@ export default function MyPage({ userEmail }) {
         {userEmail && (
           <p style={{ margin: '0 0 18px', color: '#565959', fontSize: '14px' }}>{userEmail}</p>
         )}
+
+        <div style={{
+          marginBottom: '18px',
+          padding: '14px 16px',
+          borderRadius: '10px',
+          border: '1px solid #d5d9d9',
+          backgroundColor: '#fff',
+          display: 'flex',
+          gap: '18px',
+          flexWrap: 'wrap',
+        }}>
+          <p style={{ margin: 0, color: '#111', fontWeight: 600 }}>
+            Loyalty tier: <span style={{ color: '#0058a3' }}>{loyaltySummary?.tier || 'SILVER'}</span>
+          </p>
+          <p style={{ margin: 0, color: '#111', fontWeight: 600 }}>
+            Available points: <span style={{ color: '#0058a3' }}>{(loyaltySummary?.current_points ?? 0).toLocaleString()} pt</span>
+          </p>
+          <p style={{ margin: 0, color: '#111', fontWeight: 600 }}>
+            Active coupons: <span style={{ color: '#0058a3' }}>{couponCount}</span>
+          </p>
+        </div>
 
         {/* THEME PICKER */}
         <div style={{
@@ -270,6 +322,7 @@ export default function MyPage({ userEmail }) {
               onClick={() => {
                 if (item.title === 'Personal Information') navigate('/mypage/personal-information')
                 else if (item.title === 'Order History') navigate('/mypage/order-history')
+                else if (item.title === 'Points & Coupons') navigate('/checkout')
                 else if (item.title === 'Contact Us') navigate('/help')
                 else if (item.title === 'AI Cost & Usage') navigate('/mypage/ai-cost')
               }}

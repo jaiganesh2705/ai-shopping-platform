@@ -27,6 +27,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/checkout-api/, ''),
       },
+      '/loyalty-api': {
+        target: 'http://localhost:8004',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/loyalty-api/, ''),
+      },
       '/aem-api': {
         target: 'http://localhost:4502',
         changeOrigin: true,

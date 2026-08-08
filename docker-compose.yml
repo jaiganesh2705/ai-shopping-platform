@@ -30,6 +30,7 @@ services:
       REDIS_URL: ${PRODUCT_REDIS_URL:-redis://redis:6379/0}
       AD_COPY_CACHE_NAMESPACE: ${AD_COPY_CACHE_NAMESPACE:-home-announcements}
       AD_COPY_CACHE_VERSION: ${AD_COPY_CACHE_VERSION:-v1}
+      LOYALTY_SERVICE_URL: http://loyalty-service:8000
     volumes:
       - ./backend/product-service:/app
     depends_on:
@@ -77,11 +78,27 @@ services:
       - "8003:8000"
     environment:
       CART_SERVICE_URL: http://cart-service:8000
+      LOYALTY_SERVICE_URL: http://loyalty-service:8000
       AVAILABLE_POINTS: "4180"
     volumes:
       - ./backend/checkout-service:/app
     depends_on:
       - cart-service
+      - loyalty-service
+    restart: unless-stopped
+
+  loyalty-service:
+    build:
+      context: ./backend/loyalty-service
+      dockerfile: Dockerfile
+    image: loyalty-service:v1.0.0
+    container_name: loyalty-service
+    ports:
+      - "8004:8000"
+    environment:
+      DATABASE_URL: sqlite:////app/loyalty.db
+    volumes:
+      - ./backend/loyalty-service:/app
     restart: unless-stopped
 
   frontend:
@@ -97,4 +114,5 @@ services:
       - user-service
       - cart-service
       - checkout-service
+      - loyalty-service
     restart: unless-stopped

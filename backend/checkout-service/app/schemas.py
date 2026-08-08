@@ -54,8 +54,37 @@ class CheckoutResponse(BaseModel):
     summary: CheckoutSummary
 
 
+class CheckoutQuoteRequest(BaseModel):
+    coupon_code: str | None = None
+    points_to_redeem: int = 0
+
+
+class CheckoutQuoteResponse(BaseModel):
+    cart_id: int
+    currency: str
+    items_total: float
+    shipping_fee: float
+    coupon_discount: float
+    points_discount: float
+    total_discount: float
+    order_total: float
+    coupon_code: str | None = None
+    points_redeemed: int = 0
+    points_to_earn: int
+    available_points: int
+
+
+class PlaceOrderRequest(BaseModel):
+    coupon_code: str | None = None
+    points_to_redeem: int = 0
+    idempotency_key: str | None = None
+
+
 class PlaceOrderResponse(BaseModel):
     order_id: str
     status: str
     placed_at: datetime
     checkout: CheckoutResponse
+    coupon_code: str | None = None
+    coupon_discount: float = 0
+    points_redeemed: int = 0
