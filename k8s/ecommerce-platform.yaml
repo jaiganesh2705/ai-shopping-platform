@@ -255,10 +255,18 @@ spec:
               value: "true"
             - name: GCS_SIGNED_URL_TTL_SECONDS
               value: "1800"
+            - name: HTTP_PROXY
+              value: ""
+            - name: HTTPS_PROXY
+              value: ""
+            - name: http_proxy
+              value: ""
+            - name: https_proxy
+              value: ""
             - name: NO_PROXY
-              value: "metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
+              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service,metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
             - name: no_proxy
-              value: "metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
+              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service,metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
             - name: VERTEX_INTENT_MODEL
               value: "gemini-3.5-flash"
             - name: VERTEX_LOCATION
@@ -521,6 +529,18 @@ spec:
                 secretKeyRef:
                   name: loyalty-service-db
                   key: database_url
+            - name: HTTP_PROXY
+              value: ""
+            - name: HTTPS_PROXY
+              value: ""
+            - name: http_proxy
+              value: ""
+            - name: https_proxy
+              value: ""
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service"
+            - name: no_proxy
+              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service"
           resources:
             requests:
               memory: "128Mi"
@@ -605,6 +625,18 @@ spec:
               value: "JPY"
             - name: LOYALTY_SERVICE_URL
               value: "http://loyalty-service"
+            - name: HTTP_PROXY
+              value: ""
+            - name: HTTPS_PROXY
+              value: ""
+            - name: http_proxy
+              value: ""
+            - name: https_proxy
+              value: ""
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service"
+            - name: no_proxy
+              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service"
           resources:
             requests:
               memory: "128Mi"
