@@ -695,9 +695,15 @@ data:
         proxy_set_header X-Real-IP $remote_addr;
       }
 
+      # Use kube-dns so upstream DNS is resolved at request time, not startup.
+      # This prevents nginx from crashing when optional upstreams like
+      # aem-publish-service are not reachable.
+      resolver kube-dns.kube-system.svc.cluster.local valid=30s ipv6=off;
+
       # Expected upstream is an in-cluster AEM publish service on port 4503.
       location /aem-api/ {
-        proxy_pass http://aem-publish-service:4503/;
+        set $aem_upstream "http://aem-publish-service:4503";
+        proxy_pass $aem_upstream/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
