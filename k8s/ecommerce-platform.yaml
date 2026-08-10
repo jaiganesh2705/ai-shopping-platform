@@ -86,6 +86,19 @@ stringData:
   database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/cart_db?sslmode=require"
 
 ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: loyalty-service-db
+  namespace: default
+  labels:
+    app: loyalty-app
+    component: database
+type: Opaque
+stringData:
+  database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/loyalty_coupon_db?sslmode=require"
+
+---
 
 
 # apiVersion: batch/v1
@@ -204,7 +217,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: product-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:main-1
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/product-service:main-points-1
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "8080"]
           ports:
@@ -250,6 +263,8 @@ spec:
               value: "gemini-3.5-flash"
             - name: VERTEX_LOCATION
               value: "asia-south1"
+            - name: LOYALTY_SERVICE_URL
+              value: "http://loyalty-service"
           resources:
             requests:
               memory: "512Mi"
@@ -473,6 +488,87 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: loyalty-app
+  namespace: default
+  labels:
+    app: loyalty-app
+    component: api-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loyalty-app
+  template:
+    metadata:
+      labels:
+        app: loyalty-app
+        component: api-server
+    spec:
+      imagePullSecrets:
+        - name: jfrog-secret
+      containers:
+        - name: loyalty-service
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/loyalty-service:main-points-1
+          command: ["uvicorn"]
+          args: ["app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: loyalty-service-db
+                  key: database_url
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /api/v1/loyalty/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/loyalty/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loyalty-service
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+  namespace: default
+  labels:
+    app: loyalty-app
+spec:
+  type: ClusterIP
+  selector:
+    app: loyalty-app
+  ports:
+    - port: 80
+      targetPort: 8000
+      protocol: TCP
+      name: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: checkout-app
   namespace: default
   labels:
@@ -493,7 +589,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: checkout-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/fromgithub/checkout-service:50
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/checkout-service:main-points-1
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "9000"]
           ports:
@@ -507,6 +603,8 @@ spec:
               value: "4180"
             - name: DEFAULT_CURRENCY
               value: "JPY"
+            - name: LOYALTY_SERVICE_URL
+              value: "http://loyalty-service"
           resources:
             requests:
               memory: "128Mi"
@@ -591,6 +689,12 @@ data:
         proxy_set_header X-Real-IP $remote_addr;
       }
 
+      location /loyalty-api/ {
+        proxy_pass http://loyalty-service:80/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+      }
+
       # Expected upstream is an in-cluster AEM publish service on port 4503.
       location /aem-api/ {
         proxy_pass http://aem-publish-service:4503/;
@@ -643,7 +747,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-2
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-1
           ports:
             - containerPort: 3000
               name: http
