@@ -12,6 +12,7 @@ import CheckoutPage from './pages/CheckoutPage'
 import OrderCompletePage from './pages/OrderCompletePage'
 import HelpPage from './pages/HelpPage'
 import MyPage from './pages/MyPage'
+import PointsCouponsPage from './pages/PointsCouponsPage'
 import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
@@ -284,6 +285,7 @@ export default function App() {
           <Route path="/search" element={<SearchResults onAddToCart={handleAddToCart} />} />
           <Route path="/ai-collection" element={<AiCollectionPage onAddToCart={handleAddToCart} />} />
           <Route path="/mypage" element={<MyPage userEmail={userEmail} />} />
+          <Route path="/mypage/points-coupons" element={<PointsCouponsPage />} />
           <Route path="/mypage/personal-information" element={<PersonalInformation />} />
           <Route path="/mypage/personal-information/:section" element={<PersonalInfoDetail />} />
           <Route path="/mypage/order-history" element={<OrderHistoryPage />} />

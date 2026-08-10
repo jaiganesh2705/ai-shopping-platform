@@ -1,6 +1,7 @@
 import './CheckoutPage.css'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { getCheckout, getCheckoutQuote, getMyCoupons, placeOrder } from '../services/api'
 import { inlineProductFallback } from '../utils/productHelpers'
 import { SCRATCH_POINTS_STORAGE_KEY } from '../components/AemCartScratchBanner'
@@ -13,6 +14,7 @@ const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', 
 
 export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem, onClearCart }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [checkoutData, setCheckoutData] = useState(null)
   const [checkoutMessage, setCheckoutMessage] = useState('')
   const [couponCodeInput, setCouponCodeInput] = useState('')
@@ -28,6 +30,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   const [couponLoadError, setCouponLoadError] = useState('')
   const [couponTouched, setCouponTouched] = useState(false)
   const [autoCouponCode, setAutoCouponCode] = useState('')
+  const [deepLinkCouponCode, setDeepLinkCouponCode] = useState('')
   const [couponServerDiscounts, setCouponServerDiscounts] = useState({})
   const [couponRankingLoading, setCouponRankingLoading] = useState(false)
   const [scratchBonusPoints, setScratchBonusPoints] = useState(() => {
@@ -146,6 +149,57 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
     if (!Number.isFinite(parsed)) return 'No expiry'
     return `Expires ${new Date(parsed).toLocaleDateString('en-CA')}`
   }
+
+  const clearDeepLinkCouponParam = () => {
+    const params = new URLSearchParams(location.search)
+    if (!params.has('coupon')) return
+
+    params.delete('coupon')
+    const nextSearch = params.toString()
+    navigate(
+      {
+        pathname: location.pathname,
+        search: nextSearch ? `?${nextSearch}` : '',
+      },
+      { replace: true }
+    )
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const linkedCoupon = (params.get('coupon') || '').trim().toUpperCase()
+    if (!linkedCoupon) return
+
+    setCouponTouched(true)
+    setCouponCodeInput(linkedCoupon)
+    setDeepLinkCouponCode(linkedCoupon)
+    setQuoteMessage(`Coupon ${linkedCoupon} pre-selected from your wallet. Validating now...`)
+  }, [location.search])
+
+  useEffect(() => {
+    if (!deepLinkCouponCode) return
+    if (couponCodeInput.trim() !== deepLinkCouponCode) return
+    if (quoteLoading) return
+
+    applyRewardsQuote({ silent: true }).then((result) => {
+      if (!result?.ok) {
+        setQuoteMessage(`Coupon ${deepLinkCouponCode} could not be validated right now.`)
+        clearDeepLinkCouponParam()
+        setDeepLinkCouponCode('')
+        return
+      }
+
+      const quote = result.quote || null
+      if (quote && Number(quote.coupon_discount || 0) > 0) {
+        setQuoteMessage(`Coupon ${deepLinkCouponCode} applied. You saved ${formatPrice(quote.coupon_discount || 0, currency)}.`)
+      } else {
+        const reason = quote?.coupon_message || 'This coupon is not eligible for your current cart.'
+        setQuoteMessage(`Coupon ${deepLinkCouponCode} not applied: ${reason}`)
+      }
+      clearDeepLinkCouponParam()
+      setDeepLinkCouponCode('')
+    })
+  }, [couponCodeInput, currency, deepLinkCouponCode, quoteLoading])
 
   useEffect(() => {
     let isMounted = true
@@ -325,7 +379,12 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
         const parts = []
         if ((quote.coupon_discount || 0) > 0) parts.push(`Coupon saved ${formatPrice(quote.coupon_discount, currency)}`)
         if ((quote.points_discount || 0) > 0) parts.push(`Points saved ${formatPrice(quote.points_discount, currency)}`)
-        setQuoteMessage(parts.length ? `${parts.join(' · ')}.` : 'No reward discount was applied.')
+        if (parts.length) {
+          setQuoteMessage(`${parts.join(' · ')}.`)
+        } else {
+          const reasons = [quote.coupon_message, quote.points_message].filter(Boolean)
+          setQuoteMessage(reasons.length ? reasons.join(' · ') : 'No reward discount was applied.')
+        }
       }
       return { ok: true, payload: applied, quote }
     } catch {

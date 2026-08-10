@@ -42,6 +42,8 @@ async def _build_quote(
     coupon_discount = 0.0
     points_discount = 0.0
     points_redeemed = 0
+    coupon_message = None
+    points_message = None
 
     if payload.coupon_code:
         coupon_quote = await quote_coupon(
@@ -54,6 +56,11 @@ async def _build_quote(
         )
         if coupon_quote and coupon_quote.get("valid"):
             coupon_discount = float(coupon_quote.get("discount_amount", 0) or 0)
+            coupon_message = str(coupon_quote.get("message") or "Coupon applied successfully")
+        elif coupon_quote:
+            coupon_message = str(coupon_quote.get("message") or "Coupon is not eligible for this cart")
+        else:
+            coupon_message = "Coupon validation is temporarily unavailable"
 
     subtotal_after_coupon = max(checkout.summary.items_total - coupon_discount, 0)
     if payload.points_to_redeem > 0:
@@ -68,6 +75,15 @@ async def _build_quote(
         if points_quote and points_quote.get("allowed"):
             points_redeemed = int(points_quote.get("redeemable_points", 0) or 0)
             points_discount = float(points_quote.get("discount_amount", 0) or 0)
+            points_message = "Points applied successfully"
+        elif points_quote:
+            notes = points_quote.get("rule_notes") or []
+            if isinstance(notes, list) and notes:
+                points_message = f"Points could not be applied: {', '.join(str(note) for note in notes)}"
+            else:
+                points_message = "Points could not be applied for this cart"
+        else:
+            points_message = "Points validation is temporarily unavailable"
 
     gross_total = checkout.summary.items_total + checkout.summary.shipping_fee
     total_discount = min(coupon_discount + points_discount, gross_total)
@@ -83,7 +99,9 @@ async def _build_quote(
         total_discount=round(total_discount, 2),
         order_total=round(order_total, 2),
         coupon_code=payload.coupon_code if coupon_discount > 0 else None,
+        coupon_message=coupon_message,
         points_redeemed=points_redeemed,
+        points_message=points_message,
         points_to_earn=int(checkout.summary.points_to_earn),
         available_points=int(checkout.summary.available_points),
     )

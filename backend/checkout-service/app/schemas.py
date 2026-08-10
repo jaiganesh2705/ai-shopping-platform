@@ -69,7 +69,9 @@ class CheckoutQuoteResponse(BaseModel):
     total_discount: float
     order_total: float
     coupon_code: str | None = None
+    coupon_message: str | None = None
     points_redeemed: int = 0
+    points_message: str | None = None
     points_to_earn: int
     available_points: int
 
