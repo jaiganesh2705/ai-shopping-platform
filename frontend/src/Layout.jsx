@@ -43,6 +43,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const hidePrimaryNav = location.pathname === '/mypage'
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [headerVisible, setHeaderVisible] = useState(true)
@@ -343,12 +344,14 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
           </div>
         </div>
 
-        <nav className="hm010-header-nav" aria-label="Primary navigation">
-          <button type="button" className="hm010-category-menu" onClick={() => navigate('/')}>Products</button>
-          <button type="button" onClick={() => navigate('/#todays-deals')}>Today's Deals</button>
-          <button type="button">Offers</button>
-          <button type="button" onClick={() => navigate('/help')}>Support</button>
-        </nav>
+        {!hidePrimaryNav && (
+          <nav className="hm010-header-nav" aria-label="Primary navigation">
+            <button type="button" className="hm010-category-menu" onClick={() => navigate('/')}>Products</button>
+            <button type="button" onClick={() => navigate('/#todays-deals')}>Today's Deals</button>
+            <button type="button">Offers</button>
+            <button type="button" onClick={() => navigate('/help')}>Support</button>
+          </nav>
+        )}
       </header>
 
       {/* Each page renders here — header and footer stay constant */}
