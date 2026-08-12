@@ -135,6 +135,8 @@ export const getCheckoutQuote = (data = {}) => checkoutApi.post('/checkout/quote
 
 export const placeOrder = (data = {}) => checkoutApi.post('/checkout/place-order', data)
 
+export const getOrderHistory = () => checkoutApi.get('/checkout/orders')
+
 // Loyalty Service — v1
 export const getLoyaltyMe = () => loyaltyApi.get('/loyalty/me')
 

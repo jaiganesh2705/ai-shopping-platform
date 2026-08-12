@@ -437,6 +437,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
         date: new Date().toISOString(),
         currency,
         items: checkoutItems.map((item) => ({
+          productId: item.productId,
           name: item.name,
           price: item.price,
           quantity: item.quantity,

@@ -1,8 +1,10 @@
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from sqlalchemy.orm import Session
 
-from app.cart_client import get_cart_from_cart_service
+from app.cart_client import clear_cart_after_order, get_cart_from_cart_service
+from app.database import get_db
 from app.loyalty_client import (
     commit_redeem_points,
     earn_order_points,
@@ -14,7 +16,8 @@ from app.loyalty_client import (
     release_coupon,
     release_redeemed_points,
 )
-from app.schemas import CheckoutQuoteRequest, CheckoutQuoteResponse, CheckoutResponse, PlaceOrderRequest, PlaceOrderResponse
+from app.models import Order, OrderItem
+from app.schemas import CheckoutQuoteRequest, CheckoutQuoteResponse, CheckoutResponse, OrderHistoryItem, OrderHistoryResponse, PlaceOrderRequest, PlaceOrderResponse
 from app.service import build_checkout_response, build_place_order_response
 
 router = APIRouter(prefix="/api/v1/checkout", tags=["Checkout"])
@@ -135,6 +138,7 @@ async def place_order(
     checkout: CheckoutResponse = Depends(checkout_from_cart),
     x_user_id: str | None = Header(default=None),
     x_session_id: str | None = Header(default=None),
+    db: Session | None = Depends(get_db),
 ):
     if not checkout.items:
         raise HTTPException(status_code=400, detail="Cannot place an order with an empty cart")
@@ -213,6 +217,44 @@ async def place_order(
             x_session_id=x_session_id,
         )
 
+        # Persist order to CloudSQL
+        if db is not None:
+            try:
+                db_order = Order(
+                    order_id=order_id,
+                    user_id=x_user_id,
+                    session_id=x_session_id,
+                    currency=checkout.currency,
+                    items_total=float(checkout.summary.items_total),
+                    shipping_fee=float(checkout.summary.shipping_fee),
+                    coupon_discount=float(quote.coupon_discount),
+                    points_discount=float(quote.points_discount),
+                    order_total=float(quote.order_total),
+                    coupon_code=quote.coupon_code,
+                    points_redeemed=int(quote.points_redeemed),
+                )
+                db.add(db_order)
+                db.flush()
+                for item in checkout.items:
+                    db.add(OrderItem(
+                        order_id=db_order.id,
+                        product_id=item.product_id,
+                        product_name=item.product_name,
+                        product_image_url=item.product_image_url,
+                        unit_price=float(item.unit_price),
+                        currency=item.currency,
+                        quantity=item.quantity,
+                        seller_name=item.seller_name,
+                    ))
+                db.commit()
+            except Exception as db_exc:  # noqa: BLE001
+                db.rollback()
+                import logging
+                logging.getLogger("checkout-service").warning("Order DB persist failed: %s", db_exc)
+
+        # Clear the cart on the backend — do not rely on the frontend to do this
+        await clear_cart_after_order(x_user_id=x_user_id, x_session_id=x_session_id)
+
         return response
     except Exception as exc:  # noqa: BLE001
         if points_committed and quote.points_redeemed > 0:
@@ -231,3 +273,49 @@ async def place_order(
                 x_session_id=x_session_id,
             )
         raise HTTPException(status_code=502, detail=f"Failed to place order transactionally: {exc}")
+
+
+@router.get("/orders", response_model=OrderHistoryResponse)
+async def get_order_history(
+    x_user_id: str | None = Header(default=None),
+    x_session_id: str | None = Header(default=None),
+    db: Session | None = Depends(get_db),
+):
+    """Return all past orders for the current user or session."""
+    if db is None:
+        return OrderHistoryResponse(orders=[])
+    query = db.query(Order)
+    if x_user_id:
+        query = query.filter(Order.user_id == x_user_id)
+    elif x_session_id:
+        query = query.filter(Order.session_id == x_session_id)
+    else:
+        return OrderHistoryResponse(orders=[])
+    rows = query.order_by(Order.placed_at.desc()).limit(50).all()
+    orders = []
+    for row in rows:
+        orders.append(OrderHistoryItem(
+            order_id=row.order_id,
+            placed_at=row.placed_at.isoformat() + "Z",
+            currency=row.currency,
+            items_total=row.items_total,
+            shipping_fee=row.shipping_fee,
+            coupon_discount=row.coupon_discount,
+            points_discount=row.points_discount,
+            order_total=row.order_total,
+            coupon_code=row.coupon_code,
+            points_redeemed=row.points_redeemed,
+            items=[
+                {
+                    "product_id": it.product_id,
+                    "name": it.product_name,
+                    "image": it.product_image_url,
+                    "unit_price": it.unit_price,
+                    "currency": it.currency,
+                    "quantity": it.quantity,
+                    "seller_name": it.seller_name,
+                }
+                for it in row.items
+            ],
+        ))
+    return OrderHistoryResponse(orders=orders)

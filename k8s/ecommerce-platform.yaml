@@ -99,6 +99,19 @@ stringData:
   database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/loyalty_coupon_db?sslmode=require"
 
 ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: checkout-service-db
+  namespace: default
+  labels:
+    app: checkout-app
+    component: database
+type: Opaque
+stringData:
+  database_url: "postgresql://ECOMMERCEPOC:Test%40Password2026@100.96.9.216:5432/checkout_db?sslmode=require"
+
+---
 
 
 # apiVersion: batch/v1
@@ -264,9 +277,9 @@ spec:
             - name: https_proxy
               value: ""
             - name: NO_PROXY
-              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service,metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
+              value: "localhost,127.0.0.1,169.254.169.254,metadata.google.internal,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service,storage.googleapis.com,iamcredentials.googleapis.com,oauth2.googleapis.com,aiplatform.googleapis.com,vertexai.googleapis.com"
             - name: no_proxy
-              value: "localhost,127.0.0.1,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service,metadata.google.internal,*.googleapis.com,iamcredentials.googleapis.com"
+              value: "localhost,127.0.0.1,169.254.169.254,metadata.google.internal,.svc,.svc.cluster.local,.default,.cluster.local,cart-service,checkout-service,product-service,user-service,loyalty-service,storage.googleapis.com,iamcredentials.googleapis.com,oauth2.googleapis.com,aiplatform.googleapis.com,vertexai.googleapis.com"
             - name: VERTEX_INTENT_MODEL
               value: "gemini-3.5-flash"
             - name: VERTEX_LOCATION
@@ -609,7 +622,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: checkout-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/checkout-service:main-points-1
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/checkout-service:main-points-2
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "9000"]
           ports:
@@ -619,6 +632,11 @@ spec:
           env:
             - name: CART_SERVICE_URL
               value: "http://cart-service"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: checkout-service-db
+                  key: database_url
             - name: AVAILABLE_POINTS
               value: "4180"
             - name: DEFAULT_CURRENCY
@@ -721,16 +739,17 @@ data:
         proxy_set_header X-Real-IP $remote_addr;
       }
 
-      location /loyalty-api/ {
-        proxy_pass http://loyalty-service:80/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-      }
-
       # Use kube-dns so upstream DNS is resolved at request time, not startup.
       # This prevents nginx from crashing when optional upstreams like
       # aem-publish-service are not reachable.
       resolver kube-dns.kube-system.svc.cluster.local valid=30s ipv6=off;
+
+      location /loyalty-api/ {
+        set $loyalty_upstream "http://loyalty-service:80";
+        proxy_pass $loyalty_upstream/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+      }
 
       # Expected upstream is an in-cluster AEM publish service on port 4503.
       location /aem-api/ {
@@ -785,7 +804,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-1
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-3
           ports:
             - containerPort: 3000
               name: http

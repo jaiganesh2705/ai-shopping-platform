@@ -4,6 +4,7 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.database import init_db
 from app.routes.checkout_routes import router as checkout_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [checkout-service] %(message)s")
@@ -24,6 +25,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+def on_startup():
+    try:
+        init_db()
+        logger.info("checkout-service: order tables ready")
+    except Exception as exc:
+        logger.warning("checkout-service: DB init failed (orders will not persist): %s", exc)
 
 app.include_router(checkout_router)
 

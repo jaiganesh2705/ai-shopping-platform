@@ -258,11 +258,8 @@ export default function App() {
   }
 
   const handleClearCart = async () => {
-    try {
-      await clearCart()
-    } catch {
-      // Ignore clear-cart errors; still empty the local cart state.
-    }
+    // Cart is cleared by checkout-service on the backend after order placement.
+    // This just resets local React state so the UI reflects an empty cart immediately.
     setCartItems([])
   }
 

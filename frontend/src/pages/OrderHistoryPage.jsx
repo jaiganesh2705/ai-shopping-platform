@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { getOrderHistory, refreshProductImages } from '../services/api'
 
 const ORDERS_STORAGE_KEY = 'order_history'
 
@@ -24,13 +25,64 @@ export default function OrderHistoryPage() {
   const [orders, setOrders] = useState([])
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(ORDERS_STORAGE_KEY)
-      const parsed = raw ? JSON.parse(raw) : []
-      setOrders(Array.isArray(parsed) ? parsed : [])
-    } catch {
-      setOrders([])
+    const load = async () => {
+      try {
+        // Fetch orders from CloudSQL via checkout-service API
+        const res = await getOrderHistory()
+        const apiOrders = (res?.data?.orders || []).map(order => ({
+          orderId: order.order_id,
+          date: order.placed_at,
+          currency: order.currency,
+          orderTotal: order.order_total,
+          items: (order.items || []).map(item => ({
+            productId: item.product_id,
+            name: item.name,
+            image: item.image,
+            price: item.unit_price,
+            quantity: item.quantity,
+            currency: item.currency || order.currency,
+            sellerName: item.seller_name,
+          }))
+        }))
+
+        if (apiOrders.length > 0) {
+          setOrders(apiOrders)
+          // Re-hydrate signed image URLs
+          const productIds = [...new Set(
+            apiOrders.flatMap(o => (o.items || []).map(i => Number(i.productId)).filter(id => Number.isInteger(id) && id > 0))
+          )]
+          if (productIds.length > 0) {
+            const imgRes = await refreshProductImages(productIds)
+            const freshByPid = new Map()
+            for (const row of imgRes?.data?.items || []) {
+              if (row?.product_id && row?.image_url) freshByPid.set(Number(row.product_id), row.image_url)
+            }
+            if (freshByPid.size > 0) {
+              setOrders(apiOrders.map(order => ({
+                ...order,
+                items: (order.items || []).map(item => {
+                  const fresh = freshByPid.get(Number(item.productId))
+                  return fresh ? { ...item, image: fresh } : item
+                })
+              })))
+            }
+          }
+          return
+        }
+      } catch {
+        // API unavailable — fall through to localStorage
+      }
+
+      // Fallback: legacy localStorage orders (for guest users or when API is down)
+      try {
+        const raw = localStorage.getItem(ORDERS_STORAGE_KEY)
+        const parsed = raw ? JSON.parse(raw) : []
+        setOrders(Array.isArray(parsed) ? parsed : [])
+      } catch {
+        setOrders([])
+      }
     }
+    load()
   }, [])
 
   return (
@@ -114,8 +166,9 @@ export default function OrderHistoryPage() {
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                       }}>
                         {item.image
-                          ? <img src={item.image} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          : <span style={{ fontSize: '22px' }}>🛍️</span>}
+                          ? <img src={item.image} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling.style.display = 'flex' }} />
+                          : null}
+                        <span style={{ fontSize: '22px', display: item.image ? 'none' : 'flex' }}>🛍️</span>
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: '15px', color: '#111', marginBottom: '2px' }}>{item.name}</div>

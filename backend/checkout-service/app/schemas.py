@@ -90,3 +90,21 @@ class PlaceOrderResponse(BaseModel):
     coupon_code: str | None = None
     coupon_discount: float = 0
     points_redeemed: int = 0
+
+
+class OrderHistoryItem(BaseModel):
+    order_id: str
+    placed_at: str
+    currency: str
+    items_total: float
+    shipping_fee: float
+    coupon_discount: float
+    points_discount: float
+    order_total: float
+    coupon_code: str | None = None
+    points_redeemed: int = 0
+    items: list[dict]
+
+
+class OrderHistoryResponse(BaseModel):
+    orders: list[OrderHistoryItem]
