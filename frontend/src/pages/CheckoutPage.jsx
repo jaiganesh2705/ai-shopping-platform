@@ -2,9 +2,11 @@ import './CheckoutPage.css'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLocation } from 'react-router-dom'
-import { getCheckout, getCheckoutQuote, getMyCoupons, placeOrder } from '../services/api'
+import { getCheckout, getCheckoutQuote, getMyCoupons, placeOrder, getCart } from '../services/api'
 import { inlineProductFallback } from '../utils/productHelpers'
 import { SCRATCH_POINTS_STORAGE_KEY } from '../components/AemCartScratchBanner'
+import Login from '../components/Login'
+import Register from '../components/Register'
 
 const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', {
   style: 'currency',
@@ -12,9 +14,21 @@ const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', 
   maximumFractionDigits: 0,
 }).format(price)
 
+const hasValidAuthToken = (token) => {
+  if (!token) return false
+  const normalized = String(token).trim().toLowerCase()
+  return normalized !== 'null' && normalized !== 'undefined'
+}
+
 export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem, onClearCart }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    const token = localStorage.getItem('access_token')
+    return hasValidAuthToken(token)
+  })
+  const [showAuthModal, setShowAuthModal] = useState(!isLoggedIn)
+  const [authStep, setAuthStep] = useState('choice') // 'choice', 'login', 'register'
   const [checkoutData, setCheckoutData] = useState(null)
   const [checkoutMessage, setCheckoutMessage] = useState('')
   const [couponCodeInput, setCouponCodeInput] = useState('')
@@ -164,6 +178,35 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
       { replace: true }
     )
   }
+
+  // Sync auth state and handle login success
+  useEffect(() => {
+    const syncAuth = () => {
+      const token = localStorage.getItem('access_token')
+      const loggedIn = hasValidAuthToken(token)
+      setIsLoggedIn(loggedIn)
+      if (loggedIn && showAuthModal) {
+        // User just logged in, close modal and refresh cart to trigger merge
+        setShowAuthModal(false)
+        setAuthStep('choice')
+        // Refresh cart to ensure guest items are merged
+        if (typeof getCart === 'function') {
+          getCart().catch(() => {
+            // Silent fail, cart will be loaded normally
+          })
+        }
+      }
+    }
+
+    syncAuth()
+    window.addEventListener('storage', syncAuth)
+    window.addEventListener('focus', syncAuth)
+
+    return () => {
+      window.removeEventListener('storage', syncAuth)
+      window.removeEventListener('focus', syncAuth)
+    }
+  }, [showAuthModal])
 
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -474,6 +517,72 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
 
   return (
     <main className="checkout-page">
+      {/* Auth Modal - shown if user is not logged in */}
+      {showAuthModal && (
+        <div className="checkout-auth-modal-overlay">
+          <div className="checkout-auth-modal">
+            {authStep === 'choice' && (
+              <div className="checkout-auth-choice">
+                <h2>Complete Your Order</h2>
+                <p>To checkout, please sign in to your account or create a new one.</p>
+                <div className="checkout-auth-options">
+                  <button
+                    type="button"
+                    className="checkout-auth-button checkout-auth-login"
+                    onClick={() => setAuthStep('login')}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    className="checkout-auth-button checkout-auth-register"
+                    onClick={() => setAuthStep('register')}
+                  >
+                    Create Account
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {authStep === 'login' && (
+              <div className="checkout-auth-form">
+                <button
+                  type="button"
+                  className="checkout-auth-back"
+                  onClick={() => setAuthStep('choice')}
+                  aria-label="Back to choices"
+                >
+                  ← Back
+                </button>
+                <Login
+                  onLogin={(userIdentifier) => {
+                    // Login success - modal will close automatically via useEffect
+                  }}
+                />
+              </div>
+            )}
+
+            {authStep === 'register' && (
+              <div className="checkout-auth-form">
+                <button
+                  type="button"
+                  className="checkout-auth-back"
+                  onClick={() => setAuthStep('choice')}
+                  aria-label="Back to choices"
+                >
+                  ← Back
+                </button>
+                <Register
+                  onRegister={(userIdentifier) => {
+                    // Register success - modal will close automatically via useEffect
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="checkout-container">
         <button
           type="button"

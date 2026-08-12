@@ -5,6 +5,7 @@ import {
   loginUser,
   sendLoginOtp,
   loginWithOtp,
+  getCart,
 } from '../services/api'
 import CreateAccount from './CreateAccount'
 import OtpCodeScreen from './OtpCodeScreen'
@@ -23,7 +24,17 @@ const countries = [
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate()
-  const handleLoginSuccess = (userIdentifier) => {
+  const handleLoginSuccess = async (userIdentifier) => {
+    // Store email/phone for cart requests
+    localStorage.setItem('userEmail', userIdentifier)
+    
+    // Refresh cart to trigger guest→user merge in backend
+    try {
+      await getCart()
+    } catch {
+      // Silent fail - cart will be loaded normally
+    }
+    
     if (onLogin) {
       onLogin(userIdentifier)
     }

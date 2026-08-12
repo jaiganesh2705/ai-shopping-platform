@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { registerUser, sendOtp } from '../services/api'
+import { registerUser, sendOtp, getCart } from '../services/api'
 
 const AUTO_SEND_DEDUPE_MS = 4000
 
@@ -94,6 +94,16 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
 
       if (res.data?.access_token) {
         localStorage.setItem('access_token', res.data.access_token)
+      }
+
+      // Store email/phone for cart requests
+      localStorage.setItem('userEmail', identifier)
+
+      // Refresh cart to trigger guest→user merge in backend
+      try {
+        await getCart()
+      } catch {
+        // Silent fail - cart will be loaded normally
       }
 
       onLogin?.(identifier)

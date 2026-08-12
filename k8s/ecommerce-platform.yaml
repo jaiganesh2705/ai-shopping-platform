@@ -355,7 +355,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: user-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/backend/user-service:dev-new-10
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/fromgithub/user-service:56
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
           ports:
@@ -745,8 +745,7 @@ data:
       resolver kube-dns.kube-system.svc.cluster.local valid=30s ipv6=off;
 
       location /loyalty-api/ {
-        set $loyalty_upstream "http://loyalty-service:80";
-        proxy_pass $loyalty_upstream/;
+        proxy_pass http://loyalty-service:80/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
       }
@@ -804,7 +803,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-3
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-4
           ports:
             - containerPort: 3000
               name: http
