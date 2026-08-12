@@ -964,10 +964,25 @@ export default function Home({ onAddToCart }) {
                   <button 
                     type="button" 
                     className="hm010-guest-promo-cta"
-                    onClick={() => navigate('/register')}\n                  >\n                    Sign Up Now\n                  </button>\n                  <button 
+                    onClick={() => navigate('/register')}
+                  >
+                    Sign Up Now
+                  </button>
+                  <button 
                     type="button" 
                     className="hm010-guest-promo-dismiss"
-                    onClick={handleDismissGuestPromo}\n                    aria-label="Dismiss promotion"\n                  >\n                    ✕\n                  </button>\n                </div>\n              </div>\n            </div>\n          </section>\n        )}\n\n        {/* CATEGORIES — clicking navigates to /category/:slug */}\n        <section className="hm010-section hm010-section--categories">\n          <h2>Category</h2>
+                    onClick={handleDismissGuestPromo}
+                    aria-label="Dismiss promotion"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* CATEGORIES — clicking navigates to /category/:slug */}\n        <section className="hm010-section hm010-section--categories">\n          <h2>Category</h2>
           <div className="hm010-category-grid">
             {categories.map((category) => (
               <article
