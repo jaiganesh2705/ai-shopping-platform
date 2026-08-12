@@ -24,6 +24,35 @@ export default function OrderHistoryPage() {
   const navigate = useNavigate()
   const [orders, setOrders] = useState([])
 
+  const pillButtonBase = {
+    border: '1px solid #c8d0d0',
+    backgroundColor: '#fff',
+    borderRadius: '999px',
+    height: '34px',
+    padding: '0 14px',
+    fontSize: '14px',
+    fontWeight: 600,
+    color: '#111',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  }
+
+  const handleBuyAgain = (item) => {
+    navigate(`/search?q=${encodeURIComponent(item?.name || '')}`)
+  }
+
+  const handleViewProduct = (item) => {
+    navigate(`/search?q=${encodeURIComponent(item?.name || '')}`)
+  }
+
+  const handleTrackOrder = (orderId) => {
+    window.alert(`注文番号 ${orderId} の配送状況は現在確認準備中です。`)
+  }
+
+  const handleWriteReview = (item) => {
+    window.alert(`「${item?.name || '商品'}」のレビュー機能は現在準備中です。`)
+  }
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -159,25 +188,63 @@ export default function OrderHistoryPage() {
 
                 <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   {(order.items || []).map((item, idx) => (
-                    <div key={`${order.orderId}-${idx}`} style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
-                      <div style={{
-                        width: '64px', height: '64px', borderRadius: '8px',
-                        backgroundColor: '#f7f7f7', flexShrink: 0, overflow: 'hidden',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      }}>
-                        {item.image
-                          ? <img src={item.image} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling.style.display = 'flex' }} />
-                          : null}
-                        <span style={{ fontSize: '22px', display: item.image ? 'none' : 'flex' }}>🛍️</span>
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '15px', color: '#111', marginBottom: '2px' }}>{item.name}</div>
-                        <div style={{ fontSize: '13px', color: '#565959' }}>
-                          Sold by {item.sellerName || 'HomeDeco'} · Qty: {item.quantity}
+                    <div key={`${order.orderId}-${idx}`} style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
+                        <div style={{
+                          width: '64px', height: '64px', borderRadius: '8px',
+                          backgroundColor: '#f7f7f7', flexShrink: 0, overflow: 'hidden',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                          {item.image
+                            ? <img src={item.image} alt={item.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling.style.display = 'flex' }} />
+                            : null}
+                          <span style={{ fontSize: '22px', display: item.image ? 'none' : 'flex' }}>🛍️</span>
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '15px', color: '#111', marginBottom: '2px' }}>{item.name}</div>
+                          <div style={{ fontSize: '13px', color: '#565959' }}>
+                            Sold by {item.sellerName || 'HomeDeco'} · Qty: {item.quantity}
+                          </div>
+                          <div style={{ fontSize: '15px', color: '#111', fontWeight: 600, whiteSpace: 'nowrap', marginTop: '6px' }}>
+                            {formatPrice(item.price * item.quantity, item.currency || order.currency)}
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleBuyAgain(item)}
+                              style={{
+                                ...pillButtonBase,
+                                backgroundColor: '#ffd814',
+                                borderColor: '#f0c14b',
+                              }}
+                            >
+                              Buy again
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleViewProduct(item)}
+                              style={pillButtonBase}
+                            >
+                              View product
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <div style={{ fontSize: '15px', color: '#111', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                        {formatPrice(item.price * item.quantity, item.currency || order.currency)}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '220px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleTrackOrder(order.orderId)}
+                          style={pillButtonBase}
+                        >
+                          Check delivery status
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWriteReview(item)}
+                          style={pillButtonBase}
+                        >
+                          Write a product review
+                        </button>
                       </div>
                     </div>
                   ))}

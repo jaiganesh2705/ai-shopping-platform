@@ -702,6 +702,26 @@ export default function SearchResults({ onAddToCart }) {
     )
   }
 
+  const getColorToneSwatch = (tone) => {
+    const t = String(tone || '').toLowerCase()
+    if (t.includes('white')) return '#f6f6f6'
+    if (t.includes('black')) return '#121212'
+    if (t.includes('grey') || t.includes('gray')) return '#9aa0a6'
+    if (t.includes('beige')) return '#d9c4a6'
+    if (t.includes('brown')) return '#8b5a3c'
+    if (t.includes('ivory')) return '#f8f4e3'
+    if (t.includes('red')) return '#c53a3a'
+    if (t.includes('orange')) return '#ee8b3a'
+    if (t.includes('yellow')) return '#e6c238'
+    if (t.includes('green')) return '#5b8f64'
+    if (t.includes('blue')) return '#4d78b3'
+    if (t.includes('purple')) return '#8862b3'
+    if (t.includes('pink')) return '#d38aa1'
+    if (t.includes('light')) return '#d5d5d5'
+    if (t.includes('dark')) return '#525252'
+    return '#b9b9b9'
+  }
+
   if (!searchQuery.trim()) {
     return (
       <main className="hm010-main hm010-main--search">
@@ -797,6 +817,65 @@ export default function SearchResults({ onAddToCart }) {
           </select>
         </div>
 
+        {/* COLOR PANEL */}
+        {colorTones.length > 0 && (
+          <div style={{ marginBottom: '25px' }}>
+            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '12px', fontSize: '14px' }}>Color</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px 8px' }}>
+              {colorTones.slice(0, 20).map((tone) => {
+                const isSelected = selectedColorTones.includes(tone)
+                const swatch = getColorToneSwatch(tone)
+                const displayTone = (() => {
+                  const s = String(tone || '')
+                  return s.charAt(0).toUpperCase() + s.slice(1)
+                })()
+                return (
+                  <label
+                    key={tone}
+                    title={displayTone}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontSize: '11px',
+                      lineHeight: 1.15,
+                      color: '#444',
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={(e) => {
+                        setSelectedColorTones(e.target.checked
+                          ? [...selectedColorTones, tone]
+                          : selectedColorTones.filter((t) => t !== tone)
+                        )
+                      }}
+                      style={{ display: 'none' }}
+                    />
+                    <span
+                      style={{
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: '50%',
+                        backgroundColor: swatch,
+                        border: isSelected ? '2px solid #111' : '1px solid #cbcbcb',
+                        boxShadow: isSelected
+                          ? '0 0 0 2px #f2f2f2'
+                          : 'inset 0 0 0 1px rgba(255,255,255,0.7)',
+                      }}
+                    />
+                    <span style={{ wordBreak: 'break-word' }}>{displayTone}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {/* PRICE RANGE */}
         <div style={{ marginBottom: '25px' }}>
           <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Price</label>
@@ -861,26 +940,6 @@ export default function SearchResults({ onAddToCart }) {
           </div>
         )}
 
-        {/* BRAND */}
-        {brands.length > 0 && (
-          <div style={{ marginBottom: '25px' }}>
-            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>Brand</label>
-            <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-              {brands.slice(0, 8).map((brand) => (
-                <label key={brand} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={selectedBrands.includes(brand)}
-                    onChange={() => handleBrandToggle(brand)}
-                    style={{ marginRight: '8px', cursor: 'pointer' }}
-                  />
-                  {brand}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-
         {/* IN STOCK */}
         <div style={{ marginBottom: '25px' }}>
           <label style={{ display: 'flex', alignItems: 'center', fontSize: '13px', cursor: 'pointer' }}>
@@ -910,31 +969,6 @@ export default function SearchResults({ onAddToCart }) {
             </label>
           ))}
         </div>
-
-        {/* COLOR TONE FILTER */}
-        {colorTones.length > 0 && (
-          <div style={{ marginBottom: '25px' }}>
-            <label style={{ display: 'block', fontWeight: 'bold', marginBottom: '10px', fontSize: '14px' }}>🎨 Color Tone</label>
-            <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
-              {colorTones.slice(0, 8).map((tone) => (
-                <label key={tone} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={selectedColorTones.includes(tone)}
-                    onChange={(e) => {
-                      setSelectedColorTones(e.target.checked 
-                        ? [...selectedColorTones, tone]
-                        : selectedColorTones.filter(t => t !== tone)
-                      )
-                    }}
-                    style={{ marginRight: '8px', cursor: 'pointer' }}
-                  />
-                  {(() => { const s = String(tone || ''); return s.charAt(0).toUpperCase() + s.slice(1) })()}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* STYLE FILTER */}
         {styles.length > 0 && (
