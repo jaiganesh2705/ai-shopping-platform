@@ -96,6 +96,12 @@ const fallbackLandingBanners = landingBannerFiles.map((fileName, index) => ({
   alt: `Promotion banner ${index + 1}`,
 }))
 
+const hasValidAuthToken = (token) => {
+  if (!token) return false
+  const normalized = String(token).trim().toLowerCase()
+  return normalized !== 'null' && normalized !== 'undefined'
+}
+
 export default function Home({ onAddToCart }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -126,6 +132,18 @@ export default function Home({ onAddToCart }) {
   const [budgetGameLoading, setBudgetGameLoading] = useState(false)
   const [budgetGameSubmitting, setBudgetGameSubmitting] = useState(false)
   const [budgetGameResult, setBudgetGameResult] = useState(null)
+  const [guestPromoBannerDismissed, setGuestPromoBannerDismissed] = useState(() => {
+    if (typeof localStorage === 'undefined') return false
+    const lastDismissed = localStorage.getItem('guest-promo-dismissed-at')
+    if (!lastDismissed) return false
+    const dismissedTime = Number(lastDismissed)
+    const hoursSinceDismissal = (Date.now() - dismissedTime) / (1000 * 60 * 60)
+    return hoursSinceDismissal < 24
+  })
+  const [isLoggedIn, setIsLoggedIn] = useState(() => {
+    const token = localStorage.getItem('access_token')
+    return hasValidAuthToken(token)
+  })
   const isFirstSlide = currentSlide === 0
   const isLastSlide = currentSlide === heroSlides.length - 1
 
@@ -163,6 +181,28 @@ export default function Home({ onAddToCart }) {
     window.addEventListener('resize', () => setReelSize(calculateReelSize()))
     return () => window.removeEventListener('resize', () => setReelSize(calculateReelSize()))
   }, [])
+
+  // Sync auth state from storage
+  useEffect(() => {
+    const syncAuth = () => {
+      const token = localStorage.getItem('access_token')
+      setIsLoggedIn(hasValidAuthToken(token))
+    }
+
+    syncAuth()
+    window.addEventListener('storage', syncAuth)
+    window.addEventListener('focus', syncAuth)
+
+    return () => {
+      window.removeEventListener('storage', syncAuth)
+      window.removeEventListener('focus', syncAuth)
+    }
+  }, [])
+
+  const handleDismissGuestPromo = () => {
+    localStorage.setItem('guest-promo-dismissed-at', String(Date.now()))
+    setGuestPromoBannerDismissed(true)
+  }
 
   // Load categories
   useEffect(() => {
@@ -907,9 +947,42 @@ export default function Home({ onAddToCart }) {
           )}
         </section>
 
-        {/* CATEGORIES — clicking navigates to /category/:slug */}
-        <section className="hm010-section hm010-section--categories">
-          <h2>Category</h2>
+        {/* GUEST LOYALTY PROMOTION BANNER */}
+        {!isLoggedIn && !guestPromoBannerDismissed && (
+          <section className="hm010-section hm010-section--guest-promo">
+            <div className="hm010-guest-promo-banner">
+              <div className="hm010-guest-promo-content">
+                <h3>🎉 Don't Miss Out!</h3>
+                <p>Join our Loyalty Program today and unlock:</p>
+                <ul className="hm010-guest-promo-benefits">
+                  <li>🎁 Earn points on every purchase</li>
+                  <li>🚚 Free shipping on orders over ¥3,000</li>
+                  <li>🎡 Exclusive spin-wheel rewards & coupons</li>
+                  <li>⭐ Exclusive member-only deals</li>
+                </ul>
+                <div className="hm010-guest-promo-actions">
+                  <button 
+                    type="button" 
+                    className="hm010-guest-promo-cta"
+                    onClick={() => navigate('/register')}
+                  >
+                    Sign Up Now
+                  </button>
+                  <button 
+                    type="button" 
+                    className="hm010-guest-promo-dismiss"
+                    onClick={handleDismissGuestPromo}
+                    aria-label="Dismiss promotion"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* CATEGORIES — clicking navigates to /category/:slug */}\n        <section className="hm010-section hm010-section--categories">\n          <h2>Category</h2>
           <div className="hm010-category-grid">
             {categories.map((category) => (
               <article
