@@ -1,4 +1,5 @@
-name: Trigger CI on Merge
+name: Trigger CI/CD on Merge
+run-name: Trigger CI/CD on Merge - ${{ github.event.pull_request.base.ref }}
 
 # This bridge workflow runs when a PR is merged into feature/cosmetic-aem-merge or main.
 # It detects changes and triggers the CI workflow on feature/cd-jfrog-gke-deploy
@@ -59,7 +60,7 @@ jobs:
 
             core.setOutput('service', service);
 
-      - name: Trigger CI workflow on feature/cd-jfrog-gke-deploy
+      - name: Trigger CI/CD workflow on feature/cd-jfrog-gke-deploy
         if: steps.detect.outputs.service != ''
         uses: actions/github-script@v7
         with:
@@ -72,7 +73,7 @@ jobs:
             github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              workflow_id: 'docker-build-push-jfrog.yml',
+              workflow_id: 'ci-docker-build-push.yml',
               ref: 'feature/cd-jfrog-gke-deploy',
               inputs: {
                 service: service,
