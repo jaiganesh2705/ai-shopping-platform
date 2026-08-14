@@ -9,6 +9,10 @@
   margin: 0 auto;
 }
 
+.pid-shell-delivery {
+  max-width: 1080px;
+}
+
 .pid-back {
   display: inline-flex;
   align-items: center;
@@ -262,4 +266,352 @@
 
 .pid-saved-remove:hover {
   text-decoration: underline;
+}
+
+.pid-note {
+  font-size: 11.5px;
+  color: #6f7575;
+  line-height: 1.35;
+}
+
+.pid-required {
+  color: #cf1b1b;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.pid-inline-link {
+  margin-top: 6px;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: #0058a3;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pid-inline-link:hover {
+  text-decoration: underline;
+}
+
+.pid-inline-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  color: #222;
+  font-size: 12.5px;
+}
+
+.pid-inline-check input {
+  margin-top: 2px;
+}
+
+.pid-segmented {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.pid-segmented-4 {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.pid-seg-input {
+  text-align: center;
+}
+
+.pid-radio-row {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #0f1111;
+}
+
+.pid-radio-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pid-actions-single {
+  justify-content: center;
+}
+
+.pid-btn-dark {
+  max-width: 260px;
+  background: #0f1111;
+  color: #fff;
+}
+
+.pid-btn-dark:hover {
+  opacity: 0.92;
+}
+
+.pid-delivery-wireframe {
+  background: #fff;
+  border: 1px solid #e3e6e6;
+  border-radius: 14px;
+  padding: 28px 24px 30px;
+}
+
+.pid-delivery-wireframe-title {
+  margin: 0 0 20px;
+  font-size: 34px;
+  line-height: 1.1;
+  color: #111;
+  font-weight: 800;
+}
+
+.pid-delivery-shell {
+  background: #fff;
+  border: 1px solid #e3e6e6;
+  border-radius: 14px;
+  padding: 38px 46px;
+  min-height: 430px;
+}
+
+.pid-delivery-title {
+  margin: 0 0 28px;
+  color: #111;
+  font-size: 42px;
+  line-height: 1.08;
+  font-weight: 800;
+}
+
+.pid-delivery-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.pid-delivery-add-card {
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: #fff;
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: #111;
+}
+
+.pid-delivery-add-card:hover {
+  border-color: #c8d0d0;
+}
+
+.pid-delivery-plus {
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 300;
+}
+
+.pid-delivery-add-text {
+  font-size: 31px;
+  line-height: 1.15;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pid-delivery-address-card {
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: #fff;
+  padding: 20px 22px;
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+}
+
+.pid-delivery-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pid-delivery-card-head h3 {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.08;
+  font-weight: 800;
+  color: #111;
+}
+
+.pid-delivery-card-head span {
+  color: #454545;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pid-delivery-address-card p {
+  margin: 0;
+  color: #111;
+  font-size: 31px;
+  line-height: 1.25;
+}
+
+.pid-delivery-change-btn {
+  margin-top: auto;
+  align-self: center;
+  min-width: 210px;
+  height: 58px;
+  border: none;
+  border-radius: 999px;
+  background: #0f1111;
+  color: #fff;
+  font-size: 31px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pid-delivery-form {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #eceff1;
+}
+
+.pid-credit-update-shell {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.pid-credit-update-title {
+  margin: 0;
+  color: #111;
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+
+.pid-credit-update-subtitle {
+  margin: 6px 0 20px;
+  color: #222;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.pid-credit-update-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pid-expiry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.pid-expiry-row > span {
+  color: #666;
+  font-size: 13px;
+}
+
+.pid-help-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #2f80ed;
+  color: #2f80ed;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  margin-left: 4px;
+}
+
+.pid-cvc-input {
+  max-width: 220px;
+}
+
+.pid-credit-default-check {
+  margin-top: 0;
+}
+
+@media (max-width: 960px) {
+  .pid-shell-delivery {
+    max-width: 760px;
+  }
+
+  .pid-delivery-shell {
+    padding: 24px;
+    min-height: 0;
+  }
+
+  .pid-delivery-title {
+    font-size: 30px;
+    margin-bottom: 18px;
+  }
+
+  .pid-delivery-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .pid-delivery-add-card,
+  .pid-delivery-address-card {
+    min-height: 0;
+  }
+
+  .pid-delivery-plus {
+    font-size: 40px;
+  }
+
+  .pid-delivery-add-text {
+    font-size: 22px;
+  }
+
+  .pid-delivery-card-head h3 {
+    font-size: 28px;
+  }
+
+  .pid-delivery-card-head span {
+    font-size: 16px;
+  }
+
+  .pid-delivery-address-card p {
+    font-size: 18px;
+  }
+
+  .pid-delivery-change-btn {
+    height: 46px;
+    min-width: 170px;
+    font-size: 21px;
+  }
+
+  .pid-credit-update-title {
+    font-size: 28px;
+  }
+
+  .pid-expiry-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .pid-expiry-row > span {
+    display: none;
+  }
+
+  .pid-segmented,
+  .pid-segmented-4 {
+    gap: 6px;
+  }
+
+  .pid-delivery-wireframe-title {
+    font-size: 28px;
+  }
 }
