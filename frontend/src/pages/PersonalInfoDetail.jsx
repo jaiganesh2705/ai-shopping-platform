@@ -7,7 +7,7 @@ const SECTIONS = {
   email: { title: 'Email Address', subtitle: 'Update the email address used to sign in and receive notifications.', icon: 'email' },
   password: { title: 'Password', subtitle: 'Change your password to keep your account secure.', icon: 'password' },
   customer: { title: 'Customer Information', subtitle: 'Edit your name, phone number, and profile details.', icon: 'customer' },
-  delivery: { title: 'Delivery Address', subtitle: 'Manage the shipping addresses used at checkout.', icon: 'delivery' },
+  delivery: { title: 'Delivery Address', subtitle: 'Add or update detailed shipping information.', icon: 'delivery' },
   'credit-card': { title: 'Credit Card Information', subtitle: 'Add, remove, or update your saved payment methods.', icon: 'card' },
   withdrawal: { title: 'Account Cancellation', subtitle: 'Close your account and delete your registered data.', icon: 'withdrawal', danger: true },
 }
@@ -119,7 +119,7 @@ function PasswordForm() {
       <div className="pid-field">
         <label className="pid-label">New password</label>
         <input className="pid-input" type="password" required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 6 characters" />
-        <span className="pid-hint">Use 6–64 characters.</span>
+        <span className="pid-hint">Use 6-64 characters.</span>
       </div>
       <div className="pid-field">
         <label className="pid-label">Confirm new password</label>
@@ -127,7 +127,7 @@ function PasswordForm() {
       </div>
       <div className="pid-actions">
         <button type="submit" className="pid-btn pid-btn-primary" disabled={loading}>
-          {loading ? 'Saving…' : 'Update password'}
+          {loading ? 'Saving...' : 'Update password'}
         </button>
       </div>
       <Alert status={status} />
@@ -179,128 +179,296 @@ function CustomerForm() {
 }
 
 function DeliveryForm() {
-  const [addresses, setAddresses] = useState([])
-  const [form, setForm] = useState({ line1: '', line2: '', city: '', state: '', postal: '', country: 'Japan' })
+  const [form, setForm] = useState({
+    registrationName: '',
+    lastName: '',
+    firstName: '',
+    lastNamePhonetic: '',
+    firstNamePhonetic: '',
+    phone1a: '',
+    phone1b: '',
+    phone1c: '',
+    phone2a: '',
+    phone2b: '',
+    phone2c: '',
+    postalCode: '',
+    prefecture: 'Tokyo',
+    cityWard: '',
+    town: '',
+    block1: '',
+    block2: '',
+    block3: '',
+    block4: '',
+    noBlockNumber: false,
+    buildingName: '',
+    roomNumber: '',
+    buildingType: 'detached',
+    elevator: 'none',
+    setDefault: true,
+  })
   const [status, setStatus] = useState({ type: '', msg: '' })
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const summary = [form.line1, form.line2, form.city, form.state, form.postal, form.country].filter(Boolean).join(', ')
-    setAddresses((list) => [...list, { id: Date.now(), summary }])
-    setForm({ line1: '', line2: '', city: '', state: '', postal: '', country: 'Japan' })
-    setStatus({ type: 'ok', msg: 'Delivery address added.' })
+    setStatus({ type: 'ok', msg: 'Delivery information saved successfully.' })
   }
 
-  const removeAddress = (id) => setAddresses((list) => list.filter((a) => a.id !== id))
-
   return (
-    <>
-      {addresses.length > 0 && (
-        <div className="pid-saved-list">
-          {addresses.map((a) => (
-            <div key={a.id} className="pid-saved-item">
-              <span>{a.summary}</span>
-              <button type="button" className="pid-saved-remove" onClick={() => removeAddress(a.id)}>Remove</button>
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="pid-delivery-wireframe">
+      <h1 className="pid-delivery-wireframe-title">Delivery Address Update</h1>
       <form onSubmit={handleSubmit}>
         <div className="pid-field">
-          <label className="pid-label">Address line 1</label>
-          <input className="pid-input" type="text" required value={form.line1} onChange={update('line1')} placeholder="1-2-3 Shibuya" />
+          <label className="pid-label">Registration name <span className="pid-required">Required</span></label>
+          <span className="pid-note">Name shown in address list (for example, Home).</span>
+          <input className="pid-input" type="text" required value={form.registrationName} onChange={update('registrationName')} placeholder="Home" />
         </div>
+
         <div className="pid-field">
-          <label className="pid-label">Address line 2 (optional)</label>
-          <input className="pid-input" type="text" value={form.line2} onChange={update('line2')} placeholder="Apartment, suite, etc." />
+          <label className="pid-label">Name <span className="pid-required">Required</span></label>
+          <span className="pid-note">Enter first and last name.</span>
+          <div className="pid-row">
+            <input className="pid-input" type="text" required value={form.lastName} onChange={update('lastName')} placeholder="Last name" />
+            <input className="pid-input" type="text" required value={form.firstName} onChange={update('firstName')} placeholder="First name" />
+          </div>
         </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Name (Phonetic) <span className="pid-required">Required</span></label>
+          <span className="pid-note">Use phonetic characters for shipping staff.</span>
+          <div className="pid-row">
+            <input className="pid-input" type="text" required value={form.lastNamePhonetic} onChange={update('lastNamePhonetic')} placeholder="SEI" />
+            <input className="pid-input" type="text" required value={form.firstNamePhonetic} onChange={update('firstNamePhonetic')} placeholder="MEI" />
+          </div>
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Phone number 1 <span className="pid-required">Required</span></label>
+          <span className="pid-note">Primary contact number.</span>
+          <div className="pid-segmented">
+            <input className="pid-input pid-seg-input" type="text" required value={form.phone1a} onChange={update('phone1a')} placeholder="090" />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" required value={form.phone1b} onChange={update('phone1b')} placeholder="1234" />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" required value={form.phone1c} onChange={update('phone1c')} placeholder="5678" />
+          </div>
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Phone number 2</label>
+          <span className="pid-note">Optional secondary number.</span>
+          <div className="pid-segmented">
+            <input className="pid-input pid-seg-input" type="text" value={form.phone2a} onChange={update('phone2a')} placeholder="03" />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" value={form.phone2b} onChange={update('phone2b')} placeholder="1234" />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" value={form.phone2c} onChange={update('phone2c')} placeholder="5678" />
+          </div>
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Postal code <span className="pid-required">Required</span></label>
+          <span className="pid-note">Enter 7 digits without spaces.</span>
+          <input className="pid-input" type="text" required value={form.postalCode} onChange={update('postalCode')} placeholder="1234567" />
+          <button type="button" className="pid-inline-link">Search address by postal code</button>
+        </div>
+
         <div className="pid-row">
           <div className="pid-field">
-            <label className="pid-label">City</label>
-            <input className="pid-input" type="text" required value={form.city} onChange={update('city')} placeholder="Shibuya-ku" />
+            <label className="pid-label">Prefecture <span className="pid-required">Required</span></label>
+            <input className="pid-input" type="text" required value={form.prefecture} onChange={update('prefecture')} />
           </div>
           <div className="pid-field">
-            <label className="pid-label">State / Prefecture</label>
-            <input className="pid-input" type="text" value={form.state} onChange={update('state')} placeholder="Tokyo" />
+            <label className="pid-label">City / Ward <span className="pid-required">Required</span></label>
+            <select className="pid-select" required value={form.cityWard} onChange={update('cityWard')}>
+              <option value="">Select city / ward</option>
+              <option value="Shibuya-ku">Shibuya-ku</option>
+              <option value="Shinjuku-ku">Shinjuku-ku</option>
+              <option value="Chiyoda-ku">Chiyoda-ku</option>
+              <option value="Setagaya-ku">Setagaya-ku</option>
+              <option value="Minato-ku">Minato-ku</option>
+            </select>
           </div>
         </div>
-        <div className="pid-row">
-          <div className="pid-field">
-            <label className="pid-label">Postal code</label>
-            <input className="pid-input" type="text" required value={form.postal} onChange={update('postal')} placeholder="150-0002" />
+
+        <div className="pid-field">
+          <label className="pid-label">Town <span className="pid-required">Required</span></label>
+          <span className="pid-note">Enter town or district name.</span>
+          <input className="pid-input" type="text" required value={form.town} onChange={update('town')} placeholder="Nitori" />
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Block number <span className="pid-required">Required</span></label>
+          <span className="pid-note">Use half-width numerals.</span>
+          <div className="pid-segmented pid-segmented-4">
+            <input className="pid-input pid-seg-input" type="text" value={form.block1} onChange={update('block1')} placeholder="1" disabled={form.noBlockNumber} required={!form.noBlockNumber} />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" value={form.block2} onChange={update('block2')} placeholder="2" disabled={form.noBlockNumber} required={!form.noBlockNumber} />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" value={form.block3} onChange={update('block3')} placeholder="3" disabled={form.noBlockNumber} required={!form.noBlockNumber} />
+            <span>-</span>
+            <input className="pid-input pid-seg-input" type="text" value={form.block4} onChange={update('block4')} placeholder="4" disabled={form.noBlockNumber} required={!form.noBlockNumber} />
           </div>
-          <div className="pid-field">
-            <label className="pid-label">Country</label>
-            <input className="pid-input" type="text" required value={form.country} onChange={update('country')} />
+          <label className="pid-inline-check">
+            <input type="checkbox" checked={form.noBlockNumber} onChange={(e) => setForm((f) => ({ ...f, noBlockNumber: e.target.checked }))} />
+            <span>No block number available for this address.</span>
+          </label>
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Building name (Apartment / Condo)</label>
+          <input className="pid-input" type="text" value={form.buildingName} onChange={update('buildingName')} />
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Room number</label>
+          <span className="pid-note">If available, include room number.</span>
+          <input className="pid-input" type="text" value={form.roomNumber} onChange={update('roomNumber')} />
+        </div>
+
+        <div className="pid-field">
+          <label className="pid-label">Building type <span className="pid-required">Required</span></label>
+          <div className="pid-radio-row">
+            <label><input type="radio" name="buildingType" value="detached" checked={form.buildingType === 'detached'} onChange={update('buildingType')} /> Detached house</label>
+            <label><input type="radio" name="buildingType" value="apartment" checked={form.buildingType === 'apartment'} onChange={update('buildingType')} /> Apartment / Condo</label>
           </div>
         </div>
-        <div className="pid-actions">
-          <button type="submit" className="pid-btn pid-btn-primary">Add address</button>
+
+        <div className="pid-field">
+          <label className="pid-label">Elevator <span className="pid-required">Required</span></label>
+          <div className="pid-radio-row">
+            <label><input type="radio" name="elevator" value="none" checked={form.elevator === 'none'} onChange={update('elevator')} /> None</label>
+            <label><input type="radio" name="elevator" value="available" checked={form.elevator === 'available'} onChange={update('elevator')} /> Available</label>
+          </div>
+        </div>
+
+        <label className="pid-inline-check">
+          <input type="checkbox" checked={form.setDefault} onChange={(e) => setForm((f) => ({ ...f, setDefault: e.target.checked }))} />
+          <span>Set as default delivery destination.</span>
+        </label>
+
+        <div className="pid-actions pid-actions-single">
+          <button type="submit" className="pid-btn pid-btn-dark">Save</button>
         </div>
         <Alert status={status} />
       </form>
-    </>
+    </div>
   )
 }
 
 function CreditCardForm() {
-  const [cards, setCards] = useState([])
-  const [form, setForm] = useState({ number: '', name: '', expiry: '', cvc: '' })
+  const [form, setForm] = useState({
+    cardNumber: '',
+    cardholderName: '',
+    expiryMonth: '',
+    expiryYear: '',
+    securityCode: '',
+    setDefaultPayment: true,
+  })
   const [status, setStatus] = useState({ type: '', msg: '' })
   const update = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    const digits = form.number.replace(/\D/g, '')
+    const digits = form.cardNumber.replace(/\D/g, '')
     if (digits.length < 13) {
       setStatus({ type: 'err', msg: 'Please enter a valid card number.' })
       return
     }
-    setCards((list) => [...list, { id: Date.now(), last4: digits.slice(-4), name: form.name, expiry: form.expiry }])
-    setForm({ number: '', name: '', expiry: '', cvc: '' })
-    setStatus({ type: 'ok', msg: 'Payment method saved.' })
+    if (!form.expiryMonth || !form.expiryYear) {
+      setStatus({ type: 'err', msg: 'Please select expiry month and year.' })
+      return
+    }
+    if (form.securityCode.trim().length < 3) {
+      setStatus({ type: 'err', msg: 'Security code must be at least 3 digits.' })
+      return
+    }
+    setStatus({ type: 'ok', msg: 'Credit card information saved.' })
   }
 
-  const removeCard = (id) => setCards((list) => list.filter((c) => c.id !== id))
-
   return (
-    <>
-      {cards.length > 0 && (
-        <div className="pid-saved-list">
-          {cards.map((c) => (
-            <div key={c.id} className="pid-saved-item">
-              <span>•••• •••• •••• {c.last4} &nbsp;·&nbsp; {c.name || 'Card'} &nbsp;·&nbsp; {c.expiry || '—'}</span>
-              <button type="button" className="pid-saved-remove" onClick={() => removeCard(c.id)}>Remove</button>
-            </div>
-          ))}
-        </div>
-      )}
-      <form onSubmit={handleSubmit}>
+    <div className="pid-credit-update-shell">
+      <h1 className="pid-credit-update-title">Credit Card Information Update</h1>
+      <p className="pid-credit-update-subtitle">You can register a new credit card from this screen.</p>
+
+      <form className="pid-credit-update-form" onSubmit={handleSubmit}>
         <div className="pid-field">
-          <label className="pid-label">Card number</label>
-          <input className="pid-input" type="text" inputMode="numeric" required value={form.number} onChange={update('number')} placeholder="1234 5678 9012 3456" maxLength={19} />
+          <label className="pid-label">Card number <span className="pid-required">Required</span></label>
+          <input
+            className="pid-input"
+            type="text"
+            inputMode="numeric"
+            required
+            value={form.cardNumber}
+            onChange={update('cardNumber')}
+            placeholder="1234 5678 9012 3456"
+            maxLength={19}
+          />
         </div>
+
         <div className="pid-field">
-          <label className="pid-label">Name on card</label>
-          <input className="pid-input" type="text" required value={form.name} onChange={update('name')} placeholder="TARO YAMADA" />
+          <label className="pid-label">Cardholder name <span className="pid-required">Required</span></label>
+          <input
+            className="pid-input"
+            type="text"
+            required
+            value={form.cardholderName}
+            onChange={update('cardholderName')}
+            placeholder="TARO YAMADA"
+          />
         </div>
-        <div className="pid-row">
-          <div className="pid-field">
-            <label className="pid-label">Expiry (MM/YY)</label>
-            <input className="pid-input" type="text" required value={form.expiry} onChange={update('expiry')} placeholder="12/28" maxLength={5} />
+
+        <div className="pid-field">
+          <label className="pid-label">Expiry date <span className="pid-required">Required</span></label>
+          <div className="pid-expiry-row">
+            <select className="pid-select" required value={form.expiryMonth} onChange={update('expiryMonth')}>
+              <option value="">Month</option>
+              {Array.from({ length: 12 }, (_, i) => {
+                const m = String(i + 1).padStart(2, '0')
+                return <option key={m} value={m}>{m}</option>
+              })}
+            </select>
+            <span>Month</span>
+            <select className="pid-select" required value={form.expiryYear} onChange={update('expiryYear')}>
+              <option value="">Year</option>
+              {Array.from({ length: 12 }, (_, i) => {
+                const y = String(new Date().getFullYear() + i)
+                return <option key={y} value={y}>{y}</option>
+              })}
+            </select>
+            <span>Year</span>
           </div>
-          <div className="pid-field">
-            <label className="pid-label">CVC</label>
-            <input className="pid-input" type="text" inputMode="numeric" required value={form.cvc} onChange={update('cvc')} placeholder="123" maxLength={4} />
-          </div>
         </div>
-        <div className="pid-actions">
-          <button type="submit" className="pid-btn pid-btn-primary">Save card</button>
+
+        <div className="pid-field">
+          <label className="pid-label">Security code <span className="pid-required">Required</span> <span className="pid-help-dot" aria-hidden="true">i</span></label>
+          <input
+            className="pid-input pid-cvc-input"
+            type="text"
+            inputMode="numeric"
+            required
+            value={form.securityCode}
+            onChange={update('securityCode')}
+            maxLength={4}
+          />
         </div>
-        <Alert status={status} />
+
+        <label className="pid-inline-check pid-credit-default-check">
+          <input
+            type="checkbox"
+            checked={form.setDefaultPayment}
+            onChange={(e) => setForm((f) => ({ ...f, setDefaultPayment: e.target.checked }))}
+          />
+          <span>Set as the default payment method.</span>
+        </label>
+
+        <div className="pid-actions pid-actions-single">
+          <button type="submit" className="pid-btn pid-btn-dark">Save</button>
+        </div>
       </form>
-    </>
+
+      <Alert status={status} />
+    </div>
   )
 }
 
@@ -384,16 +552,20 @@ export default function PersonalInfoDetail() {
         <button type="button" className="pid-back" onClick={() => navigate('/mypage/personal-information')}>
           <span aria-hidden="true">&larr;</span> Back to Personal Information
         </button>
-        <div className="pid-card">
-          <div className="pid-header">
-            <span className={`pid-icon${meta.danger ? ' pid-danger' : ''}`}>
-              <SectionIcon type={meta.icon} />
-            </span>
-            <h1 className="pid-title">{meta.title}</h1>
-          </div>
-          <p className="pid-subtitle">{meta.subtitle}</p>
+        {section === 'delivery' || section === 'credit-card' ? (
           <FormComponent />
-        </div>
+        ) : (
+          <div className="pid-card">
+            <div className="pid-header">
+              <span className={`pid-icon${meta.danger ? ' pid-danger' : ''}`}>
+                <SectionIcon type={meta.icon} />
+              </span>
+              <h1 className="pid-title">{meta.title}</h1>
+            </div>
+            <p className="pid-subtitle">{meta.subtitle}</p>
+            <FormComponent />
+          </div>
+        )}
       </section>
     </main>
   )
