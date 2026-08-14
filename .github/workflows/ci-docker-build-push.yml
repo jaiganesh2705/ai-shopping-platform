@@ -1,4 +1,4 @@
-name: Build and Push Single Docker Image to JFrog
+name: CI - Build and Push Docker Image
 
 on:
   workflow_dispatch:
