@@ -1,11 +1,13 @@
-name: Trigger CI on Push
+name: Trigger CI on Merge
 
-# This bridge workflow runs on feature/cosmetic-aem-merge and main
+# This bridge workflow runs when a PR is merged into feature/cosmetic-aem-merge or main.
 # It detects changes and triggers the CI workflow on feature/cd-jfrog-gke-deploy
 # The actual CI logic is maintained in feature/cd-jfrog-gke-deploy branch
 
 on:
-  push:
+  pull_request:
+    types:
+      - closed
     branches:
       - feature/cosmetic-aem-merge
       - main
@@ -19,34 +21,43 @@ on:
 jobs:
   trigger-ci:
     name: Trigger CI workflow
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
 
+    steps:
       - name: Detect changed service
         id: detect
-        shell: bash
-        run: |
-          CHANGED_FILES=$(git diff --name-only ${{ github.event.before }} ${{ github.event.after }})
-          echo "Changed files: $CHANGED_FILES"
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+              per_page: 100
+            });
+            const changedFiles = files.map(file => file.filename);
+            console.log(`Changed files: ${changedFiles.join(', ')}`);
 
-          if echo "$CHANGED_FILES" | grep -q "^backend/user-service/"; then
-            echo "service=user-service" >> "$GITHUB_OUTPUT"
-          elif echo "$CHANGED_FILES" | grep -q "^backend/product-service/"; then
-            echo "service=product-service" >> "$GITHUB_OUTPUT"
-          elif echo "$CHANGED_FILES" | grep -q "^backend/cart-service/"; then
-            echo "service=cart-service" >> "$GITHUB_OUTPUT"
-          elif echo "$CHANGED_FILES" | grep -q "^backend/checkout-service/"; then
-            echo "service=checkout-service" >> "$GITHUB_OUTPUT"
-          elif echo "$CHANGED_FILES" | grep -q "^frontend/"; then
-            echo "service=frontend" >> "$GITHUB_OUTPUT"
-          else
-            echo "service=" >> "$GITHUB_OUTPUT"
-          fi
+            let service = '';
+            if (changedFiles.some(file => file.startsWith('backend/user-service/'))) {
+              service = 'user-service';
+            } else if (changedFiles.some(file => file.startsWith('backend/product-service/'))) {
+              service = 'product-service';
+            } else if (changedFiles.some(file => file.startsWith('backend/cart-service/'))) {
+              service = 'cart-service';
+            } else if (changedFiles.some(file => file.startsWith('backend/checkout-service/'))) {
+              service = 'checkout-service';
+            } else if (changedFiles.some(file => file.startsWith('frontend/'))) {
+              service = 'frontend';
+            }
+
+            core.setOutput('service', service);
 
       - name: Trigger CI workflow on feature/cd-jfrog-gke-deploy
         if: steps.detect.outputs.service != ''
@@ -54,9 +65,9 @@ jobs:
         with:
           script: |
             const service = '${{ steps.detect.outputs.service }}';
-            const sourceBranch = '${{ github.ref_name }}';
+            const sourceBranch = '${{ github.event.pull_request.base.ref }}';
 
-            console.log(`Triggering CI for service=${service} on branch=${sourceBranch}`);
+            console.log(`Triggering CI for service=${service} from merged branch=${sourceBranch}`);
 
             github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner,
