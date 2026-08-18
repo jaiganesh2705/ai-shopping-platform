@@ -1,0 +1,1 @@
+# Product-service cosmetic branch auto-trigger validation marker.
