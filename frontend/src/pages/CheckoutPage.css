@@ -656,6 +656,16 @@
   line-height: 1.5;
 }
 
+.checkout-auth-note {
+  margin: 20px 0 0 !important;
+  padding: 12px;
+  background: #f7f7f7;
+  border-radius: 6px;
+  color: #666 !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
 .checkout-auth-options {
   display: grid;
   gap: 12px;

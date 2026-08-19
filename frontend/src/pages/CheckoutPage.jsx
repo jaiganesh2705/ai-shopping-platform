@@ -5,8 +5,6 @@ import { useLocation } from 'react-router-dom'
 import { getCheckout, getCheckoutQuote, getMyCoupons, placeOrder, getCart } from '../services/api'
 import { inlineProductFallback } from '../utils/productHelpers'
 import { SCRATCH_POINTS_STORAGE_KEY } from '../components/AemCartScratchBanner'
-import Login from '../components/Login'
-import Register from '../components/Register'
 
 const formatPrice = (price, currency = 'JPY') => new Intl.NumberFormat('ja-JP', {
   style: 'currency',
@@ -28,7 +26,6 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
     return hasValidAuthToken(token)
   })
   const [showAuthModal, setShowAuthModal] = useState(!isLoggedIn)
-  const [authStep, setAuthStep] = useState('choice') // 'choice', 'login', 'register'
   const [checkoutData, setCheckoutData] = useState(null)
   const [checkoutMessage, setCheckoutMessage] = useState('')
   const [couponCodeInput, setCouponCodeInput] = useState('')
@@ -188,7 +185,6 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
       if (loggedIn && showAuthModal) {
         // User just logged in, close modal and refresh cart to trigger merge
         setShowAuthModal(false)
-        setAuthStep('choice')
         // Refresh cart to ensure guest items are merged
         if (typeof getCart === 'function') {
           getCart().catch(() => {
@@ -541,68 +537,33 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
 
   return (
     <main className="checkout-page">
-      {/* Auth Modal - shown if user is not logged in */}
+      {/* Auth Modal - shown if user is not logged in. Redirects to /login with return URL. */}
       {showAuthModal && (
         <div className="checkout-auth-modal-overlay">
           <div className="checkout-auth-modal">
-            {authStep === 'choice' && (
-              <div className="checkout-auth-choice">
-                <h2>Complete Your Order</h2>
-                <p>To checkout, please sign in to your account or create a new one.</p>
-                <div className="checkout-auth-options">
-                  <button
-                    type="button"
-                    className="checkout-auth-button checkout-auth-login"
-                    onClick={() => setAuthStep('login')}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    className="checkout-auth-button checkout-auth-register"
-                    onClick={() => setAuthStep('register')}
-                  >
-                    Create Account
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {authStep === 'login' && (
-              <div className="checkout-auth-form">
+            <div className="checkout-auth-choice">
+              <h2>Complete Your Order</h2>
+              <p>To checkout, please sign in to your account or create a new one. Your cart and rewards will be waiting for you.</p>
+              <div className="checkout-auth-options">
                 <button
                   type="button"
-                  className="checkout-auth-back"
-                  onClick={() => setAuthStep('choice')}
-                  aria-label="Back to choices"
+                  className="checkout-auth-button checkout-auth-login"
+                  onClick={() => navigate('/login?returnTo=/checkout')}
                 >
-                  ← Back
+                  Sign In
                 </button>
-                <Login
-                  onLogin={(userIdentifier) => {
-                    // Login success - modal will close automatically via useEffect
-                  }}
-                />
-              </div>
-            )}
-
-            {authStep === 'register' && (
-              <div className="checkout-auth-form">
                 <button
                   type="button"
-                  className="checkout-auth-back"
-                  onClick={() => setAuthStep('choice')}
-                  aria-label="Back to choices"
+                  className="checkout-auth-button checkout-auth-register"
+                  onClick={() => navigate('/login?returnTo=/checkout')}
                 >
-                  ← Back
+                  Create Account
                 </button>
-                <Register
-                  onRegister={(userIdentifier) => {
-                    // Register success - modal will close automatically via useEffect
-                  }}
-                />
               </div>
-            )}
+              <p className="checkout-auth-note">
+                New here? Enter your email or phone and we'll guide you through account creation.
+              </p>
+            </div>
           </div>
         </div>
       )}

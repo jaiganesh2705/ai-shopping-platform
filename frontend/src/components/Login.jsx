@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   checkUserExists,
   loginUser,
@@ -25,6 +25,10 @@ const countries = [
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  // Return URL after successful login/register (Option A: checkout deep-link)
+  const returnTo = searchParams.get('returnTo') || '/'
+
   const handleLoginSuccess = async (userIdentifier) => {
     // Store email/phone for cart requests
     localStorage.setItem('userEmail', userIdentifier)
@@ -49,7 +53,8 @@ export default function Login({ onLogin }) {
     if (onLogin) {
       onLogin(userIdentifier)
     }
-    navigate('/')
+    // Navigate to return URL (e.g. /checkout) or home
+    navigate(returnTo)
   }
   const [step, setStep] = useState('identifier')
   // 'identifier' | 'password' | 'register' | 'otp-login'
@@ -291,6 +296,12 @@ export default function Login({ onLogin }) {
         {step === 'identifier' && (
           <div style={styles.identifierCard}>
             <h1 style={styles.title}>Sign In/Register</h1>
+
+            {returnTo === '/checkout' && (
+              <div style={styles.checkoutHint}>
+                🛒 <strong>Your cart is waiting!</strong> Sign in to complete your order and unlock member rewards.
+              </div>
+            )}
 
             <div style={styles.couponBox}>
               <div style={styles.couponItem}>
@@ -624,6 +635,19 @@ const styles = {
     gap: '12px',
     borderRadius: '6px',
     maxWidth: '500px',
+  },
+
+  checkoutHint: {
+    background: 'linear-gradient(135deg, #0d4d3f 0%, #175c4a 100%)',
+    color: '#fff',
+    padding: '14px 20px',
+    borderRadius: '10px',
+    marginBottom: '24px',
+    fontSize: '14px',
+    lineHeight: '1.5',
+    maxWidth: '500px',
+    border: '1px solid rgba(244, 208, 143, 0.4)',
+    boxShadow: '0 4px 12px rgba(13, 77, 63, 0.2)',
   },
 
   couponItem: {
