@@ -391,7 +391,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
                 <button
                   type="button"
                   className="hm010-header-promo-cta"
-                  onClick={() => navigate('/register')}
+                  onClick={() => navigate('/login')}
                 >
                   Join Now
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

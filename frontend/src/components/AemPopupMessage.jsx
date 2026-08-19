@@ -202,7 +202,7 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
     return () => {
       cancelled = true
     }
-  }, [popupUrl, tokenSnapshot, fallbackCopy, fallbackWheelOffers, isLoggedInUser])
+  }, [popupUrl, tokenSnapshot, fallbackCopy, fallbackWheelOffers, isLoggedInUser, location.pathname])
 
   const closePopup = () => {
     setVisible(false)
@@ -347,7 +347,7 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
         <div className="aem-popup-actions">
           <Link
             className="aem-popup-btn aem-popup-btn-secondary"
-            to="/search"
+            to="/"
             onClick={closePopup}
           >
             {copy.shopNowLabel}
