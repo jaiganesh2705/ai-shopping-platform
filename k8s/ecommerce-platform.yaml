@@ -355,7 +355,7 @@ spec:
       serviceAccountName: backend-ksa
       containers:
         - name: user-service
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/fromgithub/user-service:56
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/fromgithub/user-service:62
           command: ["uvicorn"]
           args: ["app.main:app", "--host", "0.0.0.0", "--port", "5000"]
           ports:
@@ -803,7 +803,7 @@ spec:
         - name: jfrog-secret
       containers:
         - name: frontend
-          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-4
+          image: infyartifactory.jfrog.io/docker-local/ai-shopping-platform/frontend:main-points-5
           ports:
             - containerPort: 3000
               name: http

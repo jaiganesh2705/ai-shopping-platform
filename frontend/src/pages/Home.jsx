@@ -947,34 +947,66 @@ export default function Home({ onAddToCart }) {
           )}
         </section>
 
-        {/* GUEST LOYALTY PROMOTION BANNER */}
+        {/* GUEST LOYALTY PROMOTION BANNER - Premium Ecommerce Design */}
         {!isLoggedIn && !guestPromoBannerDismissed && (
           <section className="hm010-section hm010-section--guest-promo">
             <div className="hm010-guest-promo-banner">
-              <div className="hm010-guest-promo-content">
-                <h3>🎉 Don't Miss Out!</h3>
-                <p>Join our Loyalty Program today and unlock:</p>
-                <ul className="hm010-guest-promo-benefits">
-                  <li>🎁 Earn points on every purchase</li>
-                  <li>🚚 Free shipping on orders over ¥3,000</li>
-                  <li>🎡 Exclusive spin-wheel rewards & coupons</li>
-                  <li>⭐ Exclusive member-only deals</li>
-                </ul>
-                <div className="hm010-guest-promo-actions">
-                  <button 
-                    type="button" 
+              <button
+                type="button"
+                className="hm010-guest-promo-dismiss"
+                onClick={handleDismissGuestPromo}
+                aria-label="Dismiss promotion"
+              >
+                ✕
+              </button>
+              <div className="hm010-guest-promo-badge">MEMBERS ONLY</div>
+              <div className="hm010-guest-promo-main">
+                <div className="hm010-guest-promo-left">
+                  <div className="hm010-guest-promo-headline">
+                    <span className="hm010-guest-promo-tagline">Unlock Exclusive Rewards</span>
+                    <h2 className="hm010-guest-promo-title">
+                      Get <span className="hm010-guest-promo-highlight">¥500 OFF</span> Your First Order
+                    </h2>
+                    <p className="hm010-guest-promo-subtitle">
+                      Join HomeDeco Rewards — earn points, unlock coupons, and enjoy free shipping.
+                    </p>
+                  </div>
+                  <div className="hm010-guest-promo-perks">
+                    <div className="hm010-guest-promo-perk">
+                      <span className="hm010-guest-promo-perk-icon">🎁</span>
+                      <span>Earn Points</span>
+                    </div>
+                    <div className="hm010-guest-promo-perk">
+                      <span className="hm010-guest-promo-perk-icon">🚚</span>
+                      <span>Free Shipping</span>
+                    </div>
+                    <div className="hm010-guest-promo-perk">
+                      <span className="hm010-guest-promo-perk-icon">🎡</span>
+                      <span>Spin & Win</span>
+                    </div>
+                    <div className="hm010-guest-promo-perk">
+                      <span className="hm010-guest-promo-perk-icon">⭐</span>
+                      <span>Member Deals</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="hm010-guest-promo-right">
+                  <button
+                    type="button"
                     className="hm010-guest-promo-cta"
                     onClick={() => navigate('/register')}
                   >
-                    Sign Up Now
+                    <span>Join Free — It Takes 30 Seconds</span>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
                   </button>
-                  <button 
-                    type="button" 
-                    className="hm010-guest-promo-dismiss"
-                    onClick={handleDismissGuestPromo}
-                    aria-label="Dismiss promotion"
+                  <button
+                    type="button"
+                    className="hm010-guest-promo-signin"
+                    onClick={() => navigate('/login')}
                   >
-                    ✕
+                    Already a member? <strong>Sign In</strong>
                   </button>
                 </div>
               </div>
@@ -982,7 +1014,9 @@ export default function Home({ onAddToCart }) {
           </section>
         )}
 
-        {/* CATEGORIES — clicking navigates to /category/:slug */}\n        <section className="hm010-section hm010-section--categories">\n          <h2>Category</h2>
+        {/* CATEGORIES — clicking navigates to /category/:slug */}
+        <section className="hm010-section hm010-section--categories">
+          <h2>Category</h2>
           <div className="hm010-category-grid">
             {categories.map((category) => (
               <article

@@ -265,6 +265,147 @@ body {
   border-bottom: 2px solid var(--tm-primary, #0058a3) !important;
 }
 
+/* ============================================================================
+   HEADER PROMO STRIP — slim ecommerce ribbon that fills empty header space
+   Guest-only, rotating messages, glossy CTA. Amazon Prime / Rakuten inspired.
+   ============================================================================ */
+.hm010-header-promo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background:
+    linear-gradient(135deg, rgba(255, 193, 7, 0.10) 0%, rgba(255, 111, 0, 0.06) 100%),
+    linear-gradient(90deg, #0a1929 0%, #1a2b4e 100%);
+  border: 1px solid rgba(255, 193, 7, 0.35);
+  box-shadow:
+    0 2px 8px rgba(10, 25, 41, 0.15),
+    0 0 0 3px rgba(255, 193, 7, 0.06);
+  max-width: 560px;
+  min-width: 0;
+  flex: 1 1 380px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hm010-header-promo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 215, 130, 0.08) 50%, transparent 100%);
+  animation: hm010HeaderPromoShimmer 3.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes hm010HeaderPromoShimmer {
+  0%, 100% { transform: translateX(-100%); }
+  50% { transform: translateX(100%); }
+}
+
+.hm010-header-promo-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+}
+
+.hm010-header-promo-item {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 400ms ease, transform 400ms ease;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hm010-header-promo-item--active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hm010-header-promo-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.hm010-header-promo-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hm010-header-promo-highlight {
+  background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.hm010-header-promo-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px !important;
+  background: linear-gradient(135deg, #ffc107 0%, #ff8f00 100%) !important;
+  color: #1a1a1a !important;
+  border: none !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 3px 10px rgba(255, 152, 0, 0.4);
+  flex-shrink: 0;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.hm010-header-promo-cta:hover {
+  background: linear-gradient(135deg, #ffb300 0%, #ff6f00 100%) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(255, 152, 0, 0.55);
+}
+
+.hm010-header-promo-cta:active {
+  transform: translateY(0);
+}
+
+/* Responsive: Hide on smaller screens, show simplified below */
+@media (max-width: 1100px) {
+  .hm010-header-promo {
+    max-width: 420px;
+    flex-basis: 300px;
+  }
+
+  .hm010-header-promo-text {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 860px) {
+  .hm010-header-promo {
+    display: none;
+  }
+}
+
 .hm010-main {
   max-width: 1440px;
   width: 100%;
@@ -1898,150 +2039,328 @@ body {
     gap: 18px;
   }
 
-/* Guest Loyalty Promotion Banner */
+/* ============================================================================
+   GUEST LOYALTY PROMOTION BANNER — Premium Ecommerce Design
+   Inspired by Amazon Prime / Rakuten / Temu member acquisition banners
+   ============================================================================ */
 .hm010-section--guest-promo {
-  background: linear-gradient(135deg, rgba(0, 88, 163, 0.08) 0%, rgba(209, 185, 132, 0.06) 100%);
   padding: 0;
-  margin: 20px 0;
-  border-top: 2px solid rgba(0, 88, 163, 0.2);
-  border-bottom: 2px solid rgba(0, 88, 163, 0.2);
+  margin: 32px auto;
+  max-width: 1400px;
+  width: calc(100% - 40px);
 }
 
 .hm010-guest-promo-banner {
-  padding: 24px 20px;
-  max-width: 100%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 36px 44px;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(255, 215, 130, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(0, 180, 216, 0.15) 0%, transparent 40%),
+    linear-gradient(135deg, #0a1929 0%, #1a2b4e 50%, #0a1929 100%);
+  box-shadow:
+    0 10px 40px rgba(10, 25, 41, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  color: #fff;
 }
 
-.hm010-guest-promo-content {
-  max-width: 900px;
-  margin: 0 auto;
+/* Decorative shimmer effect */
+.hm010-guest-promo-banner::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -20%;
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(255, 193, 7, 0.12) 0%, transparent 60%);
+  animation: hm010GuestPromoFloat 8s ease-in-out infinite;
+  pointer-events: none;
 }
 
-.hm010-guest-promo-content h3 {
-  font-size: clamp(20px, 4vw, 28px);
-  margin: 0 0 8px 0;
-  color: #0058a3;
-  font-weight: 700;
-  font-family: 'Cormorant Garamond', serif;
-  letter-spacing: 0.3px;
+@keyframes hm010GuestPromoFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-30px, 20px) scale(1.1); }
 }
 
-.hm010-guest-promo-content > p {
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  margin: 0 0 12px 0;
+/* MEMBERS ONLY badge */
+.hm010-guest-promo-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+  color: #1a1a1a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  border-radius: 20px;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+  box-shadow: 0 4px 12px rgba(255, 152, 0, 0.35);
+  position: relative;
+  z-index: 2;
 }
 
-.hm010-guest-promo-benefits {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 16px 0;
+.hm010-guest-promo-main {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 10px;
-}
-
-.hm010-guest-promo-benefits li {
-  font-size: 13px;
-  color: #444;
-  padding-left: 0;
-  margin: 0;
-  line-height: 1.4;
-}
-
-.hm010-guest-promo-actions {
-  display: flex;
-  gap: 10px;
+  grid-template-columns: 1fr auto;
+  gap: 40px;
   align-items: center;
-  flex-wrap: wrap;
+  position: relative;
+  z-index: 2;
+}
+
+.hm010-guest-promo-left {
+  min-width: 0;
+}
+
+.hm010-guest-promo-headline {
+  margin-bottom: 20px;
+}
+
+.hm010-guest-promo-tagline {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: rgba(255, 215, 130, 0.9);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.hm010-guest-promo-title {
+  font-family: 'Cormorant Garamond', 'Georgia', serif;
+  font-size: clamp(26px, 3.5vw, 40px);
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0 0 10px 0;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+
+.hm010-guest-promo-highlight {
+  background: linear-gradient(135deg, #ffd700 0%, #ffa500 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+  font-style: italic;
+}
+
+.hm010-guest-promo-subtitle {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.8);
+  margin: 0;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+/* Perks grid — like premium feature callouts */
+.hm010-guest-promo-perks {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 20px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hm010-guest-promo-perk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+  white-space: nowrap;
+}
+
+.hm010-guest-promo-perk-icon {
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  backdrop-filter: blur(4px);
+}
+
+.hm010-guest-promo-right {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 260px;
 }
 
 .hm010-guest-promo-cta {
-  padding: 10px 24px;
-  background: linear-gradient(135deg, #0058a3 0%, #004080 100%);
-  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 28px;
+  background: linear-gradient(135deg, #ffc107 0%, #ff8f00 100%);
+  color: #1a1a1a;
   border: none;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 700;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 800;
   cursor: pointer;
-  transition: all 200ms ease;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  box-shadow: 0 2px 8px rgba(0, 88, 163, 0.15);
+  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  letter-spacing: 0.3px;
+  box-shadow:
+    0 6px 20px rgba(255, 152, 0, 0.45),
+    0 0 0 0 rgba(255, 193, 7, 0.4);
+  animation: hm010GuestPromoPulse 2.5s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+}
+
+.hm010-guest-promo-cta::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  transition: left 600ms ease;
 }
 
 .hm010-guest-promo-cta:hover {
-  background: linear-gradient(135deg, #004080 0%, #003060 100%);
-  box-shadow: 0 4px 12px rgba(0, 88, 163, 0.25);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, #ffb300 0%, #ff6f00 100%);
+  box-shadow:
+    0 10px 30px rgba(255, 152, 0, 0.55),
+    0 0 0 4px rgba(255, 193, 7, 0.15);
+}
+
+.hm010-guest-promo-cta:hover::after {
+  left: 100%;
 }
 
 .hm010-guest-promo-cta:active {
   transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(0, 88, 163, 0.15);
+}
+
+@keyframes hm010GuestPromoPulse {
+  0%, 100% { box-shadow: 0 6px 20px rgba(255, 152, 0, 0.45), 0 0 0 0 rgba(255, 193, 7, 0.4); }
+  50% { box-shadow: 0 6px 20px rgba(255, 152, 0, 0.45), 0 0 0 10px rgba(255, 193, 7, 0); }
+}
+
+.hm010-guest-promo-signin {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px;
+  text-align: center;
+  transition: color 150ms ease;
+}
+
+.hm010-guest-promo-signin:hover {
+  color: #ffd700;
+}
+
+.hm010-guest-promo-signin strong {
+  color: #ffd700;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .hm010-guest-promo-dismiss {
-  padding: 6px 10px;
-  background: transparent;
-  color: #999;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 18px;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.7);
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
   cursor: pointer;
   transition: all 150ms ease;
-  line-height: 1;
-  min-width: 32px;
-  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
+  backdrop-filter: blur(4px);
 }
 
 .hm010-guest-promo-dismiss:hover {
-  color: #333;
-  border-color: #999;
-  background: rgba(0, 0, 0, 0.02);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  transform: rotate(90deg);
 }
 
-/* Mobile responsive adjustments */
+/* Responsive: Tablet */
+@media (max-width: 900px) {
+  .hm010-guest-promo-banner {
+    padding: 28px 24px;
+  }
+
+  .hm010-guest-promo-main {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .hm010-guest-promo-right {
+    min-width: 0;
+  }
+
+  .hm010-guest-promo-perks {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+/* Responsive: Mobile */
 @media (max-width: 640px) {
   .hm010-section--guest-promo {
-    margin: 12px 0;
+    margin: 20px auto;
+    width: calc(100% - 24px);
   }
 
   .hm010-guest-promo-banner {
-    padding: 16px 12px;
+    padding: 24px 20px;
+    border-radius: 12px;
   }
 
-  .hm010-guest-promo-content h3 {
-    font-size: 18px;
-    margin-bottom: 6px;
+  .hm010-guest-promo-title {
+    font-size: 22px;
   }
 
-  .hm010-guest-promo-benefits {
-    grid-template-columns: 1fr;
-    gap: 8px;
+  .hm010-guest-promo-subtitle {
+    font-size: 13px;
   }
 
-  .hm010-guest-promo-benefits li {
+  .hm010-guest-promo-perks {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding-top: 14px;
+  }
+
+  .hm010-guest-promo-perk {
     font-size: 12px;
+    gap: 6px;
   }
 
-  .hm010-guest-promo-actions {
-    gap: 8px;
+  .hm010-guest-promo-perk-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 15px;
   }
 
   .hm010-guest-promo-cta {
-    padding: 8px 16px;
-    font-size: 12px;
-    flex: 1;
-    min-width: 140px;
+    padding: 14px 20px;
+    font-size: 13px;
   }
 }
-
 
 
   .hm010-modal-products,
