@@ -43,6 +43,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const hidePrimaryNav = location.pathname === '/mypage'
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '')
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [headerVisible, setHeaderVisible] = useState(true)
@@ -361,44 +362,46 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
           </div>
         </div>
 
-        <nav className="hm010-header-nav" aria-label="Primary navigation">
-          <button type="button" className="hm010-category-menu" onClick={() => navigate('/')}>Products</button>
-          <button type="button" onClick={() => navigate('/#todays-deals')}>Today's Deals</button>
-          <button type="button">Offers</button>
-          <button type="button" onClick={() => navigate('/help')}>Support</button>
+        {!hidePrimaryNav && (
+          <nav className="hm010-header-nav" aria-label="Primary navigation">
+            <button type="button" className="hm010-category-menu" onClick={() => navigate('/')}>Products</button>
+            <button type="button" onClick={() => navigate('/#todays-deals')}>Today's Deals</button>
+            <button type="button">Offers</button>
+            <button type="button" onClick={() => navigate('/help')}>Support</button>
 
-          {/* Premium Guest Promo Strip — fills empty header space, converts guests */}
-          {!isLoggedIn && (
-            <div className="hm010-header-promo" role="region" aria-label="Membership offers">
-              <div className="hm010-header-promo-track">
-                {promoMessages.map((msg, idx) => (
-                  <div
-                    key={idx}
-                    className={`hm010-header-promo-item${idx === promoIndex ? ' hm010-header-promo-item--active' : ''}`}
-                    aria-hidden={idx !== promoIndex}
-                  >
-                    <span className="hm010-header-promo-icon">{msg.icon}</span>
-                    <span className="hm010-header-promo-text">
-                      {msg.text}{' '}
-                      <strong className="hm010-header-promo-highlight">{msg.highlight}</strong>{' '}
-                      {msg.suffix}
-                    </span>
-                  </div>
-                ))}
+            {/* Premium Guest Promo Strip — fills empty header space, converts guests */}
+            {!isLoggedIn && (
+              <div className="hm010-header-promo" role="region" aria-label="Membership offers">
+                <div className="hm010-header-promo-track">
+                  {promoMessages.map((msg, idx) => (
+                    <div
+                      key={idx}
+                      className={`hm010-header-promo-item${idx === promoIndex ? ' hm010-header-promo-item--active' : ''}`}
+                      aria-hidden={idx !== promoIndex}
+                    >
+                      <span className="hm010-header-promo-icon">{msg.icon}</span>
+                      <span className="hm010-header-promo-text">
+                        {msg.text}{' '}
+                        <strong className="hm010-header-promo-highlight">{msg.highlight}</strong>{' '}
+                        {msg.suffix}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="hm010-header-promo-cta"
+                  onClick={() => navigate('/register')}
+                >
+                  Join Now
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                </button>
               </div>
-              <button
-                type="button"
-                className="hm010-header-promo-cta"
-                onClick={() => navigate('/register')}
-              >
-                Join Now
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M5 12h14M12 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-          )}
-        </nav>
+            )}
+          </nav>
+        )}
       </header>
 
       {/* Each page renders here — header and footer stay constant */}

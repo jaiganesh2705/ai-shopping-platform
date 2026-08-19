@@ -1,0 +1,83 @@
+name: Trigger CI/CD on Merge
+run-name: Trigger CI/CD on Merge - ${{ github.event.pull_request.base.ref }}
+
+# This bridge workflow runs when a PR is merged into feature/cosmetic-aem-merge or main.
+# It detects changes and triggers the CI workflow on feature/cd-jfrog-gke-deploy
+# The actual CI logic is maintained in feature/cd-jfrog-gke-deploy branch
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - feature/cosmetic-aem-merge
+      - main
+    paths:
+      - 'backend/user-service/**'
+      - 'backend/product-service/**'
+      - 'backend/cart-service/**'
+      - 'backend/checkout-service/**'
+      - 'frontend/**'
+
+jobs:
+  trigger-ci:
+    name: Trigger CI workflow
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Detect changed service
+        id: detect
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+              per_page: 100
+            });
+            const changedFiles = files.map(file => file.filename);
+            console.log(`Changed files: ${changedFiles.join(', ')}`);
+
+            let service = '';
+            if (changedFiles.some(file => file.startsWith('backend/user-service/'))) {
+              service = 'user-service';
+            } else if (changedFiles.some(file => file.startsWith('backend/product-service/'))) {
+              service = 'product-service';
+            } else if (changedFiles.some(file => file.startsWith('backend/cart-service/'))) {
+              service = 'cart-service';
+            } else if (changedFiles.some(file => file.startsWith('backend/checkout-service/'))) {
+              service = 'checkout-service';
+            } else if (changedFiles.some(file => file.startsWith('frontend/'))) {
+              service = 'frontend';
+            }
+
+            core.setOutput('service', service);
+
+      - name: Trigger CI/CD workflow on feature/cd-jfrog-gke-deploy
+        if: steps.detect.outputs.service != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const service = '${{ steps.detect.outputs.service }}';
+            const sourceBranch = '${{ github.event.pull_request.base.ref }}';
+
+            console.log(`Triggering CI for service=${service} from merged branch=${sourceBranch}`);
+
+            github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: 'ci-docker-build-push.yml',
+              ref: 'feature/cd-jfrog-gke-deploy',
+              inputs: {
+                service: service,
+                source_ref: sourceBranch,
+                auto_deploy: 'true'
+              }
+            });
