@@ -9,6 +9,8 @@ from app.reward_service import get_active_tier_rules, get_or_create_account, pos
 from app.schemas import (
     EarnOrderRequest,
     EarnOrderResponse,
+    LinkSessionRequest,
+    LinkSessionResponse,
     LoyaltyLedgerItem,
     LoyaltyLedgerResponse,
     LoyaltyMeResponse,
@@ -19,6 +21,7 @@ from app.schemas import (
     RedeemReleaseRequest,
     RedeemReleaseResponse,
 )
+from app.models import EngagementClaim, UserCoupon
 
 router = APIRouter(prefix="/api/v1/loyalty", tags=["loyalty"])
 
@@ -231,4 +234,78 @@ def earn_order_points(
         points_credited=earned,
         current_points=int(account.current_points),
         tier=account.tier_code,
+    )
+
+
+@router.post("/link-session", response_model=LinkSessionResponse)
+def link_session_to_user(
+    payload: LinkSessionRequest,
+    x_user_id: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+):
+    """Migrate a guest session's loyalty data (coupons, points, claims) to a logged-in user.
+
+    Called after successful login/registration to prevent guests from losing their spin
+    wheel rewards. Idempotent - can be called multiple times safely.
+    """
+    if not x_user_id:
+        return LinkSessionResponse(status="SKIPPED", user_id=0)
+
+    session_id = (payload.session_id or "").strip()
+    if not session_id:
+        return LinkSessionResponse(status="SKIPPED", user_id=0)
+
+    user_key = resolve_member_key(x_user_id, None)
+    session_key = resolve_member_key(None, session_id)
+
+    if user_key == session_key:
+        return LinkSessionResponse(status="NOOP", user_id=user_key)
+
+    # Ensure destination user account exists
+    user_account = get_or_create_account(db, user_key)
+
+    # 1. Link guest coupons to the user
+    coupons_query = db.query(UserCoupon).filter(
+        (UserCoupon.session_id == session_id) | (UserCoupon.user_id == session_key)
+    )
+    coupons_linked = 0
+    for coupon in coupons_query.all():
+        coupon.user_id = user_key
+        coupons_linked += 1
+
+    # 2. Transfer guest loyalty points to user (from session_key account)
+    guest_account = db.query(type(user_account)).filter_by(user_id=session_key).first()
+    points_transferred = 0
+    ledger_linked = 0
+    if guest_account and int(guest_account.current_points) > 0:
+        points_transferred = int(guest_account.current_points)
+        user_account.current_points = int(user_account.current_points) + points_transferred
+        user_account.lifetime_points = int(user_account.lifetime_points) + points_transferred
+        guest_account.current_points = 0
+
+    # 3. Re-key ledger entries so history shows on user's account
+    ledger_rows = db.query(LoyaltyLedger).filter(LoyaltyLedger.user_id == session_key).all()
+    for row in ledger_rows:
+        row.user_id = user_key
+        ledger_linked += 1
+
+    # 4. Re-key engagement claims (spin history)
+    claims_linked = 0
+    claim_rows = db.query(EngagementClaim).filter(
+        (EngagementClaim.session_id == session_id) | (EngagementClaim.user_id == session_key)
+    ).all()
+    for claim in claim_rows:
+        claim.user_id = user_key
+        claims_linked += 1
+
+    db.commit()
+    db.refresh(user_account)
+
+    return LinkSessionResponse(
+        status="LINKED",
+        user_id=user_key,
+        coupons_linked=coupons_linked,
+        points_transferred=points_transferred,
+        ledger_entries_linked=ledger_linked,
+        engagement_claims_linked=claims_linked,
     )

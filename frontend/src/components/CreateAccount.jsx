@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { registerUser, sendOtp, getCart } from '../services/api'
+import { registerUser, sendOtp, getCart, linkLoyaltySession } from '../services/api'
 
 const AUTO_SEND_DEDUPE_MS = 4000
 
@@ -99,12 +99,22 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
       // Store email/phone for cart requests
       localStorage.setItem('userEmail', identifier)
 
+      // Fix #2: Migrate guest loyalty (coupons/points/spin history) to user account
+      try {
+        await linkLoyaltySession()
+      } catch {
+        // Silent fail - user still registered, but guest rewards may not transfer
+      }
+
       // Refresh cart to trigger guest→user merge in backend
       try {
         await getCart()
       } catch {
         // Silent fail - cart will be loaded normally
       }
+
+      // Notify checkout page to refresh its coupon wallet
+      window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'REGISTER' } }))
 
       onLogin?.(identifier)
     } catch (err) {

@@ -65,7 +65,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   const shippingFee = checkoutSummary?.shipping_fee ?? (checkoutItems.length && !qualifiesForFreeShipping ? standardShippingFee : 0)
   const orderTotal = checkoutSummary?.order_total ?? (checkoutItems.length ? productTotal + shippingFee : 0)
   const pointsToEarn = checkoutSummary?.points_to_earn ?? (checkoutItems.length ? Math.floor(productTotal / 100) : 0)
-  const availablePoints = checkoutSummary?.available_points ?? 4180
+  const availablePoints = checkoutSummary?.available_points ?? 0
   const effectiveCouponDiscount = quoteData?.coupon_discount ?? 0
   const effectivePointsDiscount = quoteData?.points_discount ?? 0
   const effectiveOrderTotal = quoteData?.order_total ?? orderTotal
@@ -211,12 +211,24 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     const linkedCoupon = (params.get('coupon') || '').trim().toUpperCase()
-    if (!linkedCoupon) return
+    if (linkedCoupon) {
+      setCouponTouched(true)
+      setCouponCodeInput(linkedCoupon)
+      setDeepLinkCouponCode(linkedCoupon)
+      setQuoteMessage(`Coupon ${linkedCoupon} pre-selected from your wallet. Validating now...`)
+      return
+    }
 
-    setCouponTouched(true)
-    setCouponCodeInput(linkedCoupon)
-    setDeepLinkCouponCode(linkedCoupon)
-    setQuoteMessage(`Coupon ${linkedCoupon} pre-selected from your wallet. Validating now...`)
+    // Fix #1: Auto-apply coupon won from spin wheel
+    const spinWonCode = (sessionStorage.getItem('wknd-spin-won-code') || '').trim().toUpperCase()
+    if (spinWonCode && !couponCodeInput) {
+      setCouponTouched(true)
+      setCouponCodeInput(spinWonCode)
+      setDeepLinkCouponCode(spinWonCode)
+      setQuoteMessage(`🎉 Your spin-wheel reward ${spinWonCode} is being applied...`)
+      // Clear from session so it doesn't reapply on future visits
+      sessionStorage.removeItem('wknd-spin-won-code')
+    }
   }, [location.search])
 
   useEffect(() => {
@@ -261,26 +273,38 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
 
   useEffect(() => {
     let isMounted = true
-    setCouponLoading(true)
-    setCouponLoadError('')
-    getMyCoupons('ISSUED')
-      .then((res) => {
-        if (!isMounted) return
-        const list = Array.isArray(res?.data?.items) ? res.data.items : []
-        setAvailableCoupons(list)
-      })
-      .catch(() => {
-        if (!isMounted) return
-        setAvailableCoupons([])
-        setCouponLoadError('Could not load your coupon wallet right now.')
-      })
-      .finally(() => {
-        if (!isMounted) return
-        setCouponLoading(false)
-      })
+
+    const loadCoupons = () => {
+      setCouponLoading(true)
+      setCouponLoadError('')
+      getMyCoupons('ISSUED')
+        .then((res) => {
+          if (!isMounted) return
+          const list = Array.isArray(res?.data?.items) ? res.data.items : []
+          setAvailableCoupons(list)
+        })
+        .catch(() => {
+          if (!isMounted) return
+          setAvailableCoupons([])
+          setCouponLoadError('Could not load your coupon wallet right now.')
+        })
+        .finally(() => {
+          if (!isMounted) return
+          setCouponLoading(false)
+        })
+    }
+
+    loadCoupons()
+
+    // Fix #4: Refresh wallet when spin wheel awards a new coupon
+    const handleRewardEarned = () => loadCoupons()
+    window.addEventListener('loyalty:reward-earned', handleRewardEarned)
+    window.addEventListener('focus', handleRewardEarned)
 
     return () => {
       isMounted = false
+      window.removeEventListener('loyalty:reward-earned', handleRewardEarned)
+      window.removeEventListener('focus', handleRewardEarned)
     }
   }, [])
 
@@ -606,10 +630,10 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
               <div>
                 <h2>Paying with {paymentMethod?.type || 'Visa'} {paymentMethod?.last4 || '8845'}</h2>
                 <p>Installments available (depending on your card)</p>
-                <p className="checkout-payment-points">{availablePoints.toLocaleString()} pt available</p>
+                <p className="checkout-payment-points">{availablePoints > 0 ? `${availablePoints.toLocaleString()} pt available to redeem` : 'No points available yet — earn on your first order!'}</p>
                 {scratchBonusPoints > 0 && <p className="checkout-payment-points checkout-payment-points-bonus">Scratch bonus applied: +{scratchBonusPoints} pt</p>}
                 <div className="checkout-reward-controls">
-                  <label htmlFor="checkout-coupon">Coupon code</label>
+                  <label htmlFor="checkout-coupon">Enter coupon code (letters + numbers)</label>
                   <input
                     id="checkout-coupon"
                     type="text"
@@ -620,7 +644,7 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
                     }}
                     placeholder="e.g. SPIN20-AB12CD"
                   />
-                  <label htmlFor="checkout-coupon-wallet">Choose from your wallet</label>
+                  <label htmlFor="checkout-coupon-wallet">Or choose from your wallet</label>
                   <select
                     id="checkout-coupon-wallet"
                     value={couponCodeInput.trim()}
@@ -680,15 +704,17 @@ export default function CheckoutPage({ cartItems, onUpdateQuantity, onRemoveItem
                       Selected: {selectedCoupon.title} · Min order {formatPrice(selectedCoupon.min_order_amount || 0, currency)} · {selectedCoupon.is_stackable ? 'Stackable' : 'Non-stackable'} · {formatCouponExpiry(selectedCoupon.expires_at)}
                     </p>
                   )}
-                  <label htmlFor="checkout-points">Points to redeem</label>
+                  <label htmlFor="checkout-points">Points to redeem {availablePoints > 0 ? `(max ${availablePoints.toLocaleString()} pt)` : ''}</label>
                   <input
                     id="checkout-points"
                     type="number"
                     min="0"
+                    max={availablePoints}
                     step="100"
                     value={pointsInput}
                     onChange={(event) => setPointsInput(event.target.value)}
-                    placeholder="0"
+                    placeholder={availablePoints > 0 ? '0' : 'No points available'}
+                    disabled={availablePoints === 0}
                   />
                   <button
                     type="button"

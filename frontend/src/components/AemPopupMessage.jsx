@@ -244,8 +244,12 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
       if (claimResult?.outcome_type === 'COUPON' && claimResult?.coupon_code) {
         setSelectedOffer({ label: 'Coupon Reward', code: claimResult.coupon_code })
         sessionStorage.setItem('wknd-spin-won-code', claimResult.coupon_code)
+        // Notify other pages (checkout) to refresh coupon wallet
+        window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'COUPON', code: claimResult.coupon_code } }))
       } else if (claimResult?.outcome_type === 'POINTS' && Number.isFinite(claimResult?.points)) {
         setSelectedOffer({ label: `${claimResult.points} Points`, code: 'POINTS' })
+        // Notify other pages to refresh loyalty balance
+        window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'POINTS', points: claimResult.points } }))
       } else if (claimResult?.outcome_type === 'NONE') {
         setSelectedOffer({ label: 'No reward', code: 'NO_WIN' })
       } else {
@@ -253,6 +257,7 @@ export default function AemPopupMessage({ guestPopupFragmentPath, loggedInPopupF
         setSelectedOffer(fallbackOffer)
         if (fallbackOffer?.code) {
           sessionStorage.setItem('wknd-spin-won-code', fallbackOffer.code)
+          window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'COUPON', code: fallbackOffer.code } }))
         }
       }
 

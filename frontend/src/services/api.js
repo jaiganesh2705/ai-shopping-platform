@@ -172,6 +172,13 @@ export const claimScratchReward = ({
     idempotency_key: idempotencyKey,
   })
 
+// Fix #2: Migrate guest loyalty (coupons, points, spin history) to user after login
+export const linkLoyaltySession = () => {
+  const sessionId = localStorage.getItem('cart_session_id')
+  if (!sessionId) return Promise.resolve({ data: { status: 'SKIPPED' } })
+  return loyaltyApi.post('/loyalty/link-session', { session_id: sessionId })
+}
+
 // Search Service — v1
 export const searchProducts = ({
   q = '',

@@ -638,7 +638,7 @@ spec:
                   name: checkout-service-db
                   key: database_url
             - name: AVAILABLE_POINTS
-              value: "4180"
+              value: "0"
             - name: DEFAULT_CURRENCY
               value: "JPY"
             - name: LOYALTY_SERVICE_URL

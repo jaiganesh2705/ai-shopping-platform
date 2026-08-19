@@ -83,6 +83,19 @@ class EarnOrderResponse(BaseModel):
     tier: str
 
 
+class LinkSessionRequest(BaseModel):
+    session_id: str
+
+
+class LinkSessionResponse(BaseModel):
+    status: str
+    user_id: int
+    coupons_linked: int = 0
+    points_transferred: int = 0
+    ledger_entries_linked: int = 0
+    engagement_claims_linked: int = 0
+
+
 class CouponItem(BaseModel):
     coupon_code: str
     title: str

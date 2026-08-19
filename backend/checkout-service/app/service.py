@@ -12,7 +12,9 @@ from app.schemas import (
     ShippingOption,
 )
 
-DEFAULT_AVAILABLE_POINTS = int(os.getenv("AVAILABLE_POINTS", "4180"))
+# Fallback used only when loyalty service is unreachable AND explicit fallback is enabled.
+# Set to 0 by default to avoid showing phantom points that cannot actually be redeemed.
+DEFAULT_AVAILABLE_POINTS = int(os.getenv("AVAILABLE_POINTS", "0"))
 
 
 def build_checkout_response(cart: dict, available_points: int | None = None) -> CheckoutResponse:

@@ -6,6 +6,7 @@ import {
   sendLoginOtp,
   loginWithOtp,
   getCart,
+  linkLoyaltySession,
 } from '../services/api'
 import CreateAccount from './CreateAccount'
 import OtpCodeScreen from './OtpCodeScreen'
@@ -27,14 +28,24 @@ export default function Login({ onLogin }) {
   const handleLoginSuccess = async (userIdentifier) => {
     // Store email/phone for cart requests
     localStorage.setItem('userEmail', userIdentifier)
-    
+
+    // Fix #2: Migrate guest loyalty (coupons/points/spin history) to user account
+    try {
+      await linkLoyaltySession()
+    } catch {
+      // Silent fail - user still logged in, but guest rewards may not transfer
+    }
+
     // Refresh cart to trigger guest→user merge in backend
     try {
       await getCart()
     } catch {
       // Silent fail - cart will be loaded normally
     }
-    
+
+    // Notify checkout page to refresh its coupon wallet
+    window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'LOGIN' } }))
+
     if (onLogin) {
       onLogin(userIdentifier)
     }
