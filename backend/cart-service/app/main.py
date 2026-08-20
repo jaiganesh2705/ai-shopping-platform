@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base, engine
 from app.routes.cart_routes import router as cart_router
+from app.routes.wishlist_routes import router as wishlist_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [cart-service] %(message)s")
 logger = logging.getLogger("cart-service")
@@ -29,6 +30,7 @@ app.add_middleware(
 )
 
 app.include_router(cart_router)
+app.include_router(wishlist_router)
 
 
 @app.middleware("http")

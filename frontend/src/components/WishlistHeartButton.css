@@ -1,0 +1,65 @@
+/* Reusable Wishlist Heart Button */
+.wl-heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 50%;
+  cursor: pointer;
+  color: #757575;
+  padding: 0;
+  transition: all 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  flex-shrink: 0;
+}
+
+.wl-heart svg {
+  display: block;
+  width: 60%;
+  height: 60%;
+}
+
+.wl-heart:hover {
+  color: #e21b3c;
+  transform: scale(1.08);
+  box-shadow: 0 4px 12px rgba(226, 27, 60, 0.18);
+}
+
+.wl-heart:active {
+  transform: scale(0.94);
+}
+
+.wl-heart:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.wl-heart--active {
+  color: #e21b3c;
+  background: #fff;
+  border-color: rgba(226, 27, 60, 0.25);
+  animation: wl-heart-pop 300ms ease;
+}
+
+@keyframes wl-heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+/* Size variants */
+.wl-heart--small {
+  width: 28px;
+  height: 28px;
+}
+
+.wl-heart--medium {
+  width: 36px;
+  height: 36px;
+}
+
+.wl-heart--large {
+  width: 44px;
+  height: 44px;
+}

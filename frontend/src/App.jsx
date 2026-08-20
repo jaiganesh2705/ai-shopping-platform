@@ -16,6 +16,7 @@ import PointsCouponsPage from './pages/PointsCouponsPage'
 import PersonalInformation from './pages/PersonalInformation'
 import PersonalInfoDetail from './pages/PersonalInfoDetail'
 import AccountAccess from './pages/AccountAccess'
+import WishlistPage from './pages/WishlistPage'
 import { addCartItem, clearCart, deleteCartItem, getCart, refreshProductImages, updateCartItem } from './services/api'
 import AiCostPage from './pages/AiCostPage'
 import OrderHistoryPage from './pages/OrderHistoryPage'
@@ -312,6 +313,7 @@ export default function App() {
           />
           <Route path="/order-complete" element={<OrderCompletePage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/wishlist" element={<WishlistPage onAddToCart={handleAddToCart} />} />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}

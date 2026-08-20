@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import './pages/Home.css'
-import { getSearchSuggestions } from './services/api'
+import { getSearchSuggestions, getWishlist } from './services/api'
+import { setWishlistedIds, getWishlistCount } from './components/WishlistHeartButton'
 
 function HeartIcon() {
   return (
@@ -69,6 +70,7 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
     { icon: '⭐', text: 'Exclusive member deals —', highlight: 'earn points', suffix: 'on every purchase' },
   ]
   const [promoIndex, setPromoIndex] = useState(0)
+  const [wishlistCount, setWishlistCount] = useState(getWishlistCount())
 
   // Keep input in sync when URL q param changes (e.g. browser back/forward)
   useEffect(() => {
@@ -138,6 +140,31 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
     }, 4500)
     return () => window.clearInterval(timer)
   }, [isLoggedIn, promoMessages.length])
+
+  // Load wishlist count on mount and sync with global events
+  useEffect(() => {
+    const loadCount = async () => {
+      try {
+        const res = await getWishlist()
+        const items = res?.data?.items || []
+        setWishlistedIds(items.map((it) => it.product_id))
+        setWishlistCount(items.length)
+      } catch {
+        // Silent - guest with no wishlist yet
+      }
+    }
+    loadCount()
+
+    const handleChange = (event) => {
+      setWishlistCount(event?.detail?.count ?? getWishlistCount())
+    }
+    window.addEventListener('wishlist:changed', handleChange)
+    window.addEventListener('focus', loadCount)
+    return () => {
+      window.removeEventListener('wishlist:changed', handleChange)
+      window.removeEventListener('focus', loadCount)
+    }
+  }, [isLoggedIn])
 
   useEffect(() => {
     const query = searchInput.trim()
@@ -271,8 +298,14 @@ export default function Layout({ userEmail, isLoggedIn, onLogout, cartItemCount 
 
           <div className="hm010-actions">
             <div className="hm010-action-icons" aria-label="Quick actions">
-              <button type="button" className="hm010-icon-action" aria-label="Wish List">
+              <button
+                type="button"
+                className="hm010-icon-action"
+                onClick={() => navigate('/wishlist')}
+                aria-label="My Favorites"
+              >
                 <HeartIcon />
+                {wishlistCount > 0 && <span className="hm010-cart-count">{wishlistCount}</span>}
               </button>
               <button type="button" className="hm010-icon-action" onClick={() => navigate('/cart')} aria-label="Cart">
                 <CartIcon />

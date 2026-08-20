@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { registerUser, sendOtp, getCart, linkLoyaltySession } from '../services/api'
+import { registerUser, sendOtp, getCart, linkLoyaltySession, mergeSessionWishlist } from '../services/api'
 
 const AUTO_SEND_DEDUPE_MS = 4000
 
@@ -106,6 +106,13 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
         // Silent fail - user still registered, but guest rewards may not transfer
       }
 
+      // Migrate guest wishlist to user account
+      try {
+        await mergeSessionWishlist()
+      } catch {
+        // Silent fail
+      }
+
       // Refresh cart to trigger guest→user merge in backend
       try {
         await getCart()
@@ -115,6 +122,8 @@ export default function CreateAccount({ identifier, onBack, onLogin }) {
 
       // Notify checkout page to refresh its coupon wallet
       window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'REGISTER' } }))
+      // Notify header to refresh wishlist badge
+      window.dispatchEvent(new CustomEvent('wishlist:changed'))
 
       onLogin?.(identifier)
     } catch (err) {

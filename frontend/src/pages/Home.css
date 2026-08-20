@@ -1366,6 +1366,14 @@ body {
   background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
 }
 
+/* Wishlist heart — top-right overlay on product image */
+.hm010-product-heart-wrap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+}
+
 /* Price block with strikethrough compare-at-price */
 .hm010-product-price-block {
   display: flex;

@@ -179,6 +179,31 @@ export const linkLoyaltySession = () => {
   return loyaltyApi.post('/loyalty/link-session', { session_id: sessionId })
 }
 
+// ─── Wishlist Service (cart-service backend) ─────────────────────────────
+export const getWishlist = () => cartApi.get('/wishlist')
+
+export const addToWishlist = (product) =>
+  cartApi.post('/wishlist/items', {
+    product_id: product.product_id ?? product.id,
+    product_name: product.product_name ?? product.name,
+    product_image_url: product.product_image_url ?? product.image,
+    product_price: product.product_price ?? product.price,
+    currency: product.currency || 'JPY',
+    variant_label: product.variant_label || null,
+  })
+
+export const removeFromWishlist = (productId) =>
+  cartApi.delete(`/wishlist/items/${productId}`)
+
+export const moveWishlistItemToCart = (productId) =>
+  cartApi.post(`/wishlist/items/${productId}/move-to-cart`)
+
+export const mergeSessionWishlist = () => {
+  const sessionId = localStorage.getItem('cart_session_id')
+  if (!sessionId) return Promise.resolve({ data: { wishlist_id: 0, item_count: 0, items: [] } })
+  return cartApi.post('/wishlist/merge-session', { session_id: sessionId })
+}
+
 // Search Service — v1
 export const searchProducts = ({
   q = '',

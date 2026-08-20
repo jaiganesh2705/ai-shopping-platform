@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { getCurrentUserId, getSessionId, logClickEvent } from '../services/api'
+import WishlistHeartButton from '../components/WishlistHeartButton'
 
 function ProductCartIcon() {
   return (
@@ -206,6 +207,20 @@ export function ProductCard({ product, onSelect, onAddToCart, trackingContext = 
           ★ Editor
         </span>
       )}
+
+      {/* Wishlist heart button - top-right overlay on product image */}
+      <div className="hm010-product-heart-wrap" onClick={(e) => e.stopPropagation()}>
+        <WishlistHeartButton
+          product={{
+            id: product.id,
+            name: product.title,
+            image: product.primary_image_url,
+            price: product.price,
+            currency: product.currency,
+          }}
+          size="small"
+        />
+      </div>
 
       <img
         className="hm010-product-image"

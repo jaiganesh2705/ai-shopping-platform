@@ -7,6 +7,7 @@ import {
   loginWithOtp,
   getCart,
   linkLoyaltySession,
+  mergeSessionWishlist,
 } from '../services/api'
 import CreateAccount from './CreateAccount'
 import OtpCodeScreen from './OtpCodeScreen'
@@ -40,6 +41,13 @@ export default function Login({ onLogin }) {
       // Silent fail - user still logged in, but guest rewards may not transfer
     }
 
+    // Migrate guest wishlist to user account
+    try {
+      await mergeSessionWishlist()
+    } catch {
+      // Silent fail
+    }
+
     // Refresh cart to trigger guest→user merge in backend
     try {
       await getCart()
@@ -49,6 +57,8 @@ export default function Login({ onLogin }) {
 
     // Notify checkout page to refresh its coupon wallet
     window.dispatchEvent(new CustomEvent('loyalty:reward-earned', { detail: { type: 'LOGIN' } }))
+    // Notify header to refresh wishlist badge
+    window.dispatchEvent(new CustomEvent('wishlist:changed'))
 
     if (onLogin) {
       onLogin(userIdentifier)
