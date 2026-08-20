@@ -16,7 +16,7 @@ const formatPrice = (price, currency = 'JPY') =>
     maximumFractionDigits: 0,
   }).format(Number(price) || 0)
 
-export default function WishlistPage({ onAddToCart }) {
+export default function WishlistPage() {
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -83,24 +83,18 @@ export default function WishlistPage({ onAddToCart }) {
     markBusy(item.product_id, true)
     try {
       // Move to cart via backend (adds to cart, removes from wishlist)
+      // Backend already handles the cart add - DO NOT call onAddToCart here
+      // or the item will be added TWICE (once by backend, once by App.jsx)
       await moveWishlistItemToCart(item.product_id)
 
-      // Update local state
+      // Update local state - remove from wishlist view
       const nextItems = items.filter((it) => it.product_id !== item.product_id)
       setItems(nextItems)
       setWishlistedIds(nextItems.map((it) => it.product_id))
 
-      // Notify parent to refresh cart count in header
-      if (onAddToCart) {
-        onAddToCart({
-          id: item.product_id,
-          name: item.product_name,
-          price: item.product_price,
-          image: item.product_image_url,
-        })
-      }
-      // Fire event for other pages
-      window.dispatchEvent(new CustomEvent('cart:changed'))
+      // Fire event so App.jsx can refresh cart count in header
+      // (App.jsx listens for 'cart:refresh' and calls refreshCart)
+      window.dispatchEvent(new CustomEvent('cart:refresh'))
     } catch {
       setError('Could not add item to cart. Please try again.')
     } finally {

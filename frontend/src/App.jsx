@@ -176,8 +176,15 @@ export default function App() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') onFocus()
     })
+    // Listen for cart:refresh events (e.g. from wishlist "Add to Cart")
+    // The backend already added the item - we just need to reload the UI.
+    const onCartRefresh = () => {
+      refreshCart({ silent: true }).catch(() => {})
+    }
+    window.addEventListener('cart:refresh', onCartRefresh)
     return () => {
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener('cart:refresh', onCartRefresh)
     }
   }, [])
 
@@ -313,7 +320,7 @@ export default function App() {
           />
           <Route path="/order-complete" element={<OrderCompletePage />} />
           <Route path="/help" element={<HelpPage />} />
-          <Route path="/wishlist" element={<WishlistPage onAddToCart={handleAddToCart} />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
         </Route>
 
         {/* Auth pages — standalone, no shared layout */}

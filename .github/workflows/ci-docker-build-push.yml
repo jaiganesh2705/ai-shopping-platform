@@ -12,6 +12,9 @@ on:
           - all-in-one
           - user-service
           - product-service
+          - cart-service
+          - checkout-service
+          - loyalty-service
           - frontend
 
 env:
@@ -52,6 +55,24 @@ jobs:
               echo "context=./backend/product-service" >> "$GITHUB_OUTPUT"
               echo "dockerfile=./backend/product-service/Dockerfile" >> "$GITHUB_OUTPUT"
               echo "image_name=product-service" >> "$GITHUB_OUTPUT"
+              echo "needs_frontend_build=false" >> "$GITHUB_OUTPUT"
+              ;;
+            cart-service)
+              echo "context=./backend/cart-service" >> "$GITHUB_OUTPUT"
+              echo "dockerfile=./backend/cart-service/Dockerfile" >> "$GITHUB_OUTPUT"
+              echo "image_name=cart-service" >> "$GITHUB_OUTPUT"
+              echo "needs_frontend_build=false" >> "$GITHUB_OUTPUT"
+              ;;
+            checkout-service)
+              echo "context=./backend/checkout-service" >> "$GITHUB_OUTPUT"
+              echo "dockerfile=./backend/checkout-service/Dockerfile" >> "$GITHUB_OUTPUT"
+              echo "image_name=checkout-service" >> "$GITHUB_OUTPUT"
+              echo "needs_frontend_build=false" >> "$GITHUB_OUTPUT"
+              ;;
+            loyalty-service)
+              echo "context=./backend/loyalty-service" >> "$GITHUB_OUTPUT"
+              echo "dockerfile=./backend/loyalty-service/Dockerfile" >> "$GITHUB_OUTPUT"
+              echo "image_name=loyalty-service" >> "$GITHUB_OUTPUT"
               echo "needs_frontend_build=false" >> "$GITHUB_OUTPUT"
               ;;
             frontend)
